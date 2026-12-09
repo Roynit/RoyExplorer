@@ -109,12 +109,20 @@ pub(crate) fn run_api_cli(json: &str) -> std::process::ExitCode {
 /// How long `royexplorer.exe --api` waits for an RoyExplorer it started to answer.
 const API_START_TIMEOUT: Duration = Duration::from_secs(20);
 
-fn api_cli_reply(json: &str) -> Vec<u8> {
+pub(crate) fn api_cli_reply(json: &str) -> Vec<u8> {
     let request = match api::parse(json.as_bytes()) {
         Ok(request) => request,
         Err(error) => return api::error_reply(&error),
     };
+    // Plain disk reads: answered here, no RoyExplorer needed.
+    let reads_disk = matches!(
+        request,
+        api::Request::List { .. } | api::Request::Stat { .. }
+    );
     let message = api::encode_request(&api::absolute(request));
+    if reads_disk {
+        return api::answer(message.as_bytes(), api::Target::LastUsed, &api::NotRunning).reply;
+    }
     match instance::ask(&message, instance::CLIENT_TIMEOUT) {
         instance::Asked::Replied(reply) => return reply,
         instance::Asked::Failed => return api_unavailable(),

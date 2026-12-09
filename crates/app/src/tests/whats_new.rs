@@ -676,11 +676,6 @@ fn about_has_whats_new_under_the_update_card(cx: &mut TestAppContext) {
     assert!(auto.origin.y > link.origin.y, "then its switch");
 }
 
-/// What `update_page::open_url` was asked to open (tests open no browser).
-fn opened_urls(cx: &mut VisualTestContext) -> Vec<String> {
-    cx.update(|_, cx| crate::workspace::update_page::opened_urls_for_test(cx))
-}
-
 fn release(version: &str) -> Release {
     Release {
         version: version.into(),

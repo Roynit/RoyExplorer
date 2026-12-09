@@ -85,6 +85,7 @@ mod layout;
 #[cfg(windows)]
 mod legacy_tools;
 mod localized;
+mod mcp;
 mod media;
 mod media_budget;
 mod menu_order;
@@ -198,6 +199,10 @@ pub fn run() -> std::process::ExitCode {
     // `royexplorer.exe --api <json>`: asks the running RoyExplorer, prints its reply and exits (`api.rs`).
     // `--api -` reads the request from stdin: Windows PowerShell 5.1 drops the quotes inside an
     // argument it passes to a program, so piping the JSON is the way that works everywhere.
+    // `royexplorer.exe --mcp`: an MCP server on stdin and stdout, for AI tools (`mcp.rs`).
+    if args.get(1).map(String::as_str) == Some(mcp::ARG) {
+        return mcp::run();
+    }
     if args.get(1).map(String::as_str) == Some(api::ARG) {
         let json = match args.get(2).map(String::as_str) {
             Some("-") => {

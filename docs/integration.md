@@ -208,6 +208,44 @@ For the request `{"v":1,"cmd":"search","query":"report ext:pdf","limit":50,"scop
 There is no `ok` field (as in `state` and `commands`). `path` is a full path, `size` is in bytes
 and `null` for a folder, or when the index doesn't know it. No match is an empty `hits` list.
 
+### `list` and `stat`
+
+Read a local folder or file straight from the disk; no RoyExplorer window is needed. `path` must be
+a full path to a local location (not SFTP or WebDAV).
+
+```json
+{ "v": 1, "cmd": "list", "path": "C:\docs", "limit": 200 }
+```
+
+```json
+{
+  "v": 1,
+  "path": "C:\docs",
+  "items": [
+    { "name": "reports", "is_dir": true, "size": null, "modified": 1796816730 },
+    { "name": "a.txt", "is_dir": false, "size": 5, "modified": 1796816730 }
+  ],
+  "total": 2,
+  "truncated": false
+}
+```
+
+Folders come first, then files, each by name. `limit` is 1 to 5000 (default 200); `truncated` is
+`true` when `total` is more than was returned. `modified` and `created` are seconds since 1970, or
+`null`. `stat` takes `path` only and answers with `name`, `is_dir`, `size`, `modified`, `created`,
+`read_only`, `is_symlink`. A missing path is `not_found`. Neither is answered over `WM_COPYDATA`.
+
+## MCP server for AI tools
+
+`royexplorer.exe --mcp` speaks the Model Context Protocol on stdin and stdout, so an AI client can
+use RoyExplorer. Its tools are the commands above (`state`, `commands`, `open`, `run`, `search`,
+`list`, `stat`), each taking the request's fields as arguments, and all read-only. Example client
+setting:
+
+```json
+{ "mcpServers": { "royexplorer": { "command": "C:\Program Files\RoyExplorer\royexplorer.exe", "args": ["--mcp"] } } }
+```
+
 ### Errors
 
 ```json

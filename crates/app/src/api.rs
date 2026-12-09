@@ -112,6 +112,16 @@ pub(crate) enum Request {
     Run {
         id: String,
     },
+    /// The items of one local folder, read from the disk (no window needed)
+    List {
+        path: PathBuf,
+        /// Most items to return, 1 to [`MAX_LIST_LIMIT`]
+        limit: usize,
+    },
+    /// What one local file or folder is
+    Stat {
+        path: PathBuf,
+    },
     /// A search of the whole computer's index, as the This PC search runs it
     Search {
         /// RoyExplorer's own search syntax (`report ext:pdf`)
@@ -120,6 +130,11 @@ pub(crate) enum Request {
         limit: usize,
     },
 }
+
+/// How many items a `list` returns when it doesn't say.
+const DEFAULT_LIST_LIMIT: usize = 200;
+/// The most items one `list` returns; a larger `limit` is cut to this.
+const MAX_LIST_LIMIT: usize = 5_000;
 
 /// How many hits a `search` returns when it doesn't say.
 const DEFAULT_SEARCH_LIMIT: usize = 50;
@@ -223,10 +238,40 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Request, ApiError> {
             Some(_) => Err(bad("\"id\" is not a string")),
         },
         "search" => parse_search(object),
+        "list" => Ok(Request::List {
+            path: parse_path(object)?,
+            limit: parse_limit(object, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT)?,
+        }),
+        "stat" => Ok(Request::Stat {
+            path: parse_path(object)?,
+        }),
         other => Err(ApiError::new(
             ErrorCode::UnknownCommand,
             format!("unknown cmd \"{other}\""),
         )),
+    }
+}
+
+/// `limit`: a whole number of 1 or more, cut to `max`; `default` when it is missing.
+fn parse_limit(object: &Map<String, Value>, default: usize, max: usize) -> Result<usize, ApiError> {
+    match object.get("limit") {
+        None | Some(Value::Null) => Ok(default),
+        // A larger one is cut, not refused.
+        Some(Value::Number(n)) => match (n.as_u64(), n.as_i64()) {
+            (Some(0), _) | (None, Some(_)) => Err(bad("\"limit\" is less than 1")),
+            (Some(limit), _) => Ok(usize::try_from(limit).map_or(max, |l| l.min(max))),
+            (None, None) => Err(bad("\"limit\" is not a whole number")),
+        },
+        Some(_) => Err(bad("\"limit\" is not a number")),
+    }
+}
+
+fn parse_path(object: &Map<String, Value>) -> Result<PathBuf, ApiError> {
+    match object.get("path") {
+        Some(Value::String(path)) if !path.trim().is_empty() => Ok(PathBuf::from(path)),
+        Some(Value::String(_)) => Err(bad("\"path\" is empty")),
+        None => Err(bad("\"path\" is missing")),
+        Some(_) => Err(bad("\"path\" is not a string")),
     }
 }
 
@@ -237,18 +282,7 @@ fn parse_search(object: &Map<String, Value>) -> Result<Request, ApiError> {
         None => return Err(bad("\"query\" is missing")),
         Some(_) => return Err(bad("\"query\" is not a string")),
     };
-    let limit = match object.get("limit") {
-        None | Some(Value::Null) => DEFAULT_SEARCH_LIMIT,
-        // A larger one is cut, not refused.
-        Some(Value::Number(n)) => match (n.as_u64(), n.as_i64()) {
-            (Some(0), _) | (None, Some(_)) => return Err(bad("\"limit\" is less than 1")),
-            (Some(limit), _) => {
-                usize::try_from(limit).map_or(MAX_SEARCH_LIMIT, |l| l.min(MAX_SEARCH_LIMIT))
-            }
-            (None, None) => return Err(bad("\"limit\" is not a whole number")),
-        },
-        Some(_) => return Err(bad("\"limit\" is not a number")),
-    };
+    let limit = parse_limit(object, DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT)?;
     match object.get("scope") {
         None | Some(Value::Null) => {}
         Some(Value::String(scope)) if scope == "computer" => {}
@@ -318,6 +352,12 @@ pub(crate) fn encode_request(request: &Request) -> String {
             "select": select,
         }),
         Request::Run { id } => json!({ "v": VERSION, "cmd": "run", "id": id }),
+        Request::List { path, limit } => {
+            json!({ "v": VERSION, "cmd": "list", "path": path.to_string_lossy(), "limit": limit })
+        }
+        Request::Stat { path } => {
+            json!({ "v": VERSION, "cmd": "stat", "path": path.to_string_lossy() })
+        }
         Request::Search { query, limit } => json!({
             "v": VERSION,
             "cmd": "search",
@@ -341,6 +381,13 @@ pub(crate) fn absolute(request: Request) -> Request {
             path: std::path::absolute(&path).unwrap_or(path),
             new_tab,
             select,
+        },
+        Request::List { path, limit } if !path.is_absolute() => Request::List {
+            path: std::path::absolute(&path).unwrap_or(path),
+            limit,
+        },
+        Request::Stat { path } if !path.is_absolute() => Request::Stat {
+            path: std::path::absolute(&path).unwrap_or(path),
         },
         request => request,
     }
@@ -371,6 +418,110 @@ pub(crate) fn is_error(reply: &[u8]) -> bool {
 }
 
 /// The commands `run` takes, with their names in the current language.
+/// `list` and `stat` read the disk, which a window procedure (the UI thread) must never wait on.
+fn window_refused(target: Target, cmd: &str) -> Result<(), ApiError> {
+    if matches!(target, Target::Window(_)) {
+        return Err(ApiError::new(
+            ErrorCode::Unavailable,
+            format!(
+                "{cmd} is not answered over WM_COPYDATA, use royexplorer.exe --api or its pipe"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn io_error(path: &Path, err: &std::io::Error) -> ApiError {
+    let code = if err.kind() == std::io::ErrorKind::NotFound {
+        ErrorCode::NotFound
+    } else {
+        ErrorCode::Unavailable
+    };
+    ApiError::new(code, format!("{}: {err}", path.display()))
+}
+
+/// Seconds since 1970 (`null` when the file system doesn't say).
+fn unix_seconds(time: std::io::Result<std::time::SystemTime>) -> Value {
+    time.ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(Value::Null, |d| json!(d.as_secs()))
+}
+
+fn item_json(name: &str, meta: &std::fs::Metadata) -> Value {
+    json!({
+        "name": name,
+        "is_dir": meta.is_dir(),
+        "size": (!meta.is_dir()).then_some(meta.len()),
+        "modified": unix_seconds(meta.modified()),
+    })
+}
+
+/// The `list` reply: folders first, then files, each by name.
+fn list_json(path: &Path, limit: usize) -> Result<Value, ApiError> {
+    if !path.is_absolute() {
+        return Err(bad("\"path\" is not a full path"));
+    }
+    if royexplorer_core::remote::is_remote(path) {
+        return Err(ApiError::new(
+            ErrorCode::Unavailable,
+            "list reads local folders only",
+        ));
+    }
+    let read = std::fs::read_dir(path).map_err(|e| io_error(path, &e))?;
+    let mut items: Vec<(String, std::fs::Metadata)> = read
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            Some((
+                e.file_name().to_string_lossy().into_owned(),
+                e.metadata().ok()?,
+            ))
+        })
+        .collect();
+    items.sort_by_cached_key(|(name, meta)| (!meta.is_dir(), name.to_lowercase()));
+    let total = items.len();
+    let items: Vec<Value> = items
+        .iter()
+        .take(limit)
+        .map(|(name, meta)| item_json(name, meta))
+        .collect();
+    Ok(json!({
+        "v": VERSION,
+        "path": path.to_string_lossy(),
+        "items": items,
+        "total": total,
+        "truncated": total > limit,
+    }))
+}
+
+/// The `stat` reply.
+fn stat_json(path: &Path) -> Result<Value, ApiError> {
+    if !path.is_absolute() {
+        return Err(bad("\"path\" is not a full path"));
+    }
+    if royexplorer_core::remote::is_remote(path) {
+        return Err(ApiError::new(
+            ErrorCode::Unavailable,
+            "stat reads local paths only",
+        ));
+    }
+    let link = std::fs::symlink_metadata(path).map_err(|e| io_error(path, &e))?;
+    let meta = std::fs::metadata(path).unwrap_or_else(|_| link.clone());
+    let mut value = item_json(
+        &path
+            .file_name()
+            .map_or_else(|| path.to_string_lossy(), |n| n.to_string_lossy()),
+        &meta,
+    );
+    if let Some(object) = value.as_object_mut() {
+        object.insert("v".into(), json!(VERSION));
+        object.insert("path".into(), json!(path.to_string_lossy()));
+        object.insert("created".into(), unix_seconds(meta.created()));
+        object.insert("read_only".into(), json!(meta.permissions().readonly()));
+        object.insert("is_symlink".into(), json!(link.file_type().is_symlink()));
+    }
+    Ok(value)
+}
+
 fn commands_json() -> Value {
     let commands: Vec<Value> = crate::commands::runnable()
         .map(|c| json!({ "id": c.id, "name": c.label() }))
@@ -547,6 +698,14 @@ fn respond(
                 ));
             }
             Ok((search_json(&env.search(&query, limit)?), None))
+        }
+        Request::List { path, limit } => {
+            window_refused(target, "list")?;
+            Ok((list_json(&path, limit)?, None))
+        }
+        Request::Stat { path } => {
+            window_refused(target, "stat")?;
+            Ok((stat_json(&path)?, None))
         }
         Request::Open {
             path,
