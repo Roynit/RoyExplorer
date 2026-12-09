@@ -74,17 +74,31 @@ struct Inside {
     path: String,
 }
 
+/// Turns the bytes of a name that is not UTF-8 into text.
+pub type Decoder = Arc<dyn Fn(&[u8]) -> String + Send + Sync>;
+
 /// `inner` with the archives in its paths opened as folders.
 pub struct ArchiveFs {
     inner: Arc<dyn Fs>,
+    /// Reads names that are not UTF-8 (the system code page, by the shell).
+    decode: Decoder,
     kept: Mutex<HashMap<PathBuf, Arc<Contents>>>,
 }
 
 impl ArchiveFs {
     /// Opens the archives of `inner`'s paths as folders.
     pub fn new(inner: Arc<dyn Fs>) -> Self {
+        Self::with_decoder(
+            inner,
+            Arc::new(|raw| String::from_utf8_lossy(raw).into_owned()),
+        )
+    }
+
+    /// [`Self::new`] reading names that are not UTF-8 with `decode`.
+    pub fn with_decoder(inner: Arc<dyn Fs>, decode: Decoder) -> Self {
         Self {
             inner,
+            decode,
             kept: Mutex::new(HashMap::new()),
         }
     }
@@ -132,10 +146,9 @@ impl ArchiveFs {
         if let Some(kept) = cached.filter(|k| k.stamp == stamp) {
             return Ok(kept);
         }
-        let listing = crate::archive::list_path(at.kind, &at.archive, MAX_ITEMS, &|raw| {
-            String::from_utf8_lossy(raw).into_owned()
-        })
-        .map_err(|e| io::Error::other(e.to_string()))?;
+        let listing =
+            crate::archive::list_path(at.kind, &at.archive, MAX_ITEMS, &|raw| (self.decode)(raw))
+                .map_err(|e| io::Error::other(e.to_string()))?;
         let mut items = Items::new();
         for item in listing.items {
             let safe = !item.path.is_empty()
@@ -175,12 +188,12 @@ impl ArchiveFs {
     }
 
     /// Writes the file at `at` to `sink`.
-    fn read_into(at: &Inside, sink: &mut Vec<u8>, cap: EntryCap) -> io::Result<()> {
+    fn read_into(&self, at: &Inside, sink: &mut Vec<u8>, cap: EntryCap) -> io::Result<()> {
         let read = crate::archive::read_entry(
             at.kind,
             &at.archive,
             &at.path,
-            &|raw| String::from_utf8_lossy(raw).into_owned(),
+            &|raw| (self.decode)(raw),
             sink,
             cap,
         )
@@ -265,7 +278,7 @@ impl Fs for ArchiveFs {
         match self.split(path) {
             Some(at) if !at.path.is_empty() => {
                 let mut bytes = Vec::new();
-                Self::read_into(&at, &mut bytes, EntryCap::Whole(max_len))?;
+                self.read_into(&at, &mut bytes, EntryCap::Whole(max_len))?;
                 Ok(bytes)
             }
             _ => self.inner.read(path, max_len),
@@ -276,7 +289,7 @@ impl Fs for ArchiveFs {
         match self.split(path) {
             Some(at) if !at.path.is_empty() => {
                 let mut bytes = Vec::new();
-                Self::read_into(&at, &mut bytes, EntryCap::Head(len))?;
+                self.read_into(&at, &mut bytes, EntryCap::Head(len))?;
                 Ok(bytes)
             }
             _ => self.inner.read_head(path, len),
@@ -351,7 +364,7 @@ impl Fs for ArchiveFs {
                 let part = base.join(format!("{key:016x}-part"));
                 let _ = std::fs::remove_dir_all(&part);
                 let progress = |p: crate::archive::ExtractProgress| report(p.done, p.total);
-                let decode = |raw: &[u8]| String::from_utf8_lossy(raw).into_owned();
+                let decode = |raw: &[u8]| (self.decode)(raw);
                 crate::archive::extract(
                     &at.archive,
                     &part,
@@ -392,7 +405,7 @@ impl Fs for ArchiveFs {
             at.kind,
             &at.archive,
             &at.path,
-            &|raw| String::from_utf8_lossy(raw).into_owned(),
+            &|raw| (self.decode)(raw),
             &mut file,
             EntryCap::All,
         )

@@ -525,10 +525,16 @@ fn app_main(mut args: Args) {
                 });
         }
         let remotes = remote_shell::start(&store, cx);
+        let decode: royexplorer_core::archive_fs::Decoder =
+            Arc::new(|raw| <SystemShell as shell::Shell>::decode_ansi(&SystemShell, raw));
         let services = Services {
-            fs: Arc::new(royexplorer_core::archive_fs::ArchiveFs::new(Arc::new(
-                royexplorer_remote::RoutingFs::new(Arc::new(RealFs), Arc::clone(&remotes)),
-            ))),
+            fs: Arc::new(royexplorer_core::archive_fs::ArchiveFs::with_decoder(
+                Arc::new(royexplorer_remote::RoutingFs::new(
+                    Arc::new(RealFs),
+                    Arc::clone(&remotes),
+                )),
+                decode,
+            )),
             shell: Arc::new(remote_shell::RemoteShell::new(
                 Arc::new(SystemShell),
                 Arc::clone(&remotes),

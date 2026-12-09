@@ -93,6 +93,8 @@ pub(crate) enum StorageEvent {
     Open(PathBuf),
     /// Show this file in its folder, selected, so the user can look at it and delete it.
     Reveal(PathBuf),
+    /// Delete this file (to the Recycle Bin), once the user confirms.
+    Delete(PathBuf),
     /// Delete what is in this folder, once the user confirms.
     Clean(PathBuf),
 }
@@ -615,6 +617,15 @@ impl Workspace {
                     self.show_folder_from_storage(folder, name, window, cx);
                 }
             }
+            StorageEvent::Delete(file) => {
+                if let Some(folder) = file.parent() {
+                    self.show_folder_from_storage(folder, None, window, cx);
+                }
+                let view = self.active_view().clone();
+                view.update(cx, |e, cx| {
+                    e.delete_dropped(vec![file.clone()], false, window, cx)
+                });
+            }
             StorageEvent::Clean(path) => {
                 // Cleaning shows the folder first: the confirmation belongs to the folder's pane,
                 // which the page covers, and the user should see what is going.
@@ -1112,6 +1123,20 @@ impl StoragePage {
                                 .text_color(theme::text_subtle())
                                 .child(path.display().to_string()),
                         )
+                        .child({
+                            let file = path.clone();
+                            Button::new(
+                                ("storage-dup-delete", g * 1000 + k),
+                                t!("cmd.delete").into_owned(),
+                            )
+                            .variant(ButtonVariant::Subtle)
+                            .key_stop()
+                            .on_click(cx.listener(
+                                move |_, _, _, cx| {
+                                    cx.emit(StorageEvent::Delete(file.clone()));
+                                },
+                            ))
+                        })
                         .child(
                             Button::new(
                                 ("storage-dup-open", g * 1000 + k),
