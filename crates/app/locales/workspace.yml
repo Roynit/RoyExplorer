@@ -2887,6 +2887,17 @@ home.low_space_button:
   ru: "Что занимает место"
   fr: "Voir ce qui l'occupe"
   ko: "무엇이 차지하는지 보기"
+home.low_space_hide:
+  en: Hide
+  zh-TW: 隱藏
+  zh-CN: 隐藏
+  de: Ausblenden
+  es: Ocultar
+  pt-BR: Ocultar
+  ja: 非表示
+  ru: "Скрыть"
+  fr: Masquer
+  ko: 숨기기
 storage.dups:
   en: Files you have more than once
   zh-TW: 重複存放的檔案
@@ -2899,7 +2910,7 @@ storage.dups:
   fr: "Fichiers présents plusieurs fois"
   ko: "여러 번 저장된 파일"
 storage.dups_hint:
-  en: "Big files (1 MB or more) with exactly the same content in your Documents, Desktop, Downloads, Pictures, Videos and Music folders. Open a folder and delete the copies you do not need."
+  en: "Big files (1 MB or more) with exactly the same content in your Documents, Desktop, Downloads, Pictures, Videos and Music folders. Show one to see it in its folder, and delete the copies you do not need."
   zh-TW: 在「文件」、「桌面」、「下載」、「圖片」、「影片」與「音樂」資料夾中，內容完全相同的大型檔案（1 MB 以上）。請開啟資料夾並刪除不需要的複本。
   zh-CN: 在“文档”、“桌面”、“下载”、“图片”、“视频”和“音乐”文件夹中，内容完全相同的大文件（1 MB 以上）。请打开文件夹并删除不需要的副本。
   de: "Große Dateien (ab 1 MB) mit genau gleichem Inhalt in Ihren Ordnern Dokumente, Desktop, Downloads, Bilder, Videos und Musik. Öffnen Sie einen Ordner und löschen Sie die Kopien, die Sie nicht brauchen."

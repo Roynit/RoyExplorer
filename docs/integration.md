@@ -255,7 +255,7 @@ portable mode) to add commands to the command palette (Ctrl+Shift+P):
 
 `{files}` is replaced by each selected item's full path, as separate arguments (by none when
 nothing is selected); `{folder}` by the folder shown. The program starts in that folder, without a
-window, and RoyExplorer doesn't wait for it. The file is read when RoyExplorer starts. The API's `run`
+window, and RoyExplorer doesn't wait for it. The file is read again whenever it changes. The API's `run`
 doesn't take these.
 
 ## MCP server for AI tools

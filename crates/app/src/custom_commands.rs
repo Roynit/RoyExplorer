@@ -26,22 +26,31 @@ pub(crate) struct Custom {
     pub(crate) id: &'static str,
 }
 
-/// The commands of `commands.json`, read once: changes show after a restart. A missing or
-/// broken file means none.
+/// The commands of `commands.json`, read again whenever the file changes. A missing or broken
+/// file means none.
 pub(crate) fn all() -> &'static [Custom] {
-    static ALL: OnceLock<Vec<Custom>> = OnceLock::new();
-    ALL.get_or_init(|| {
-        crate::paths::roaming_file("commands.json")
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map_or_else(Vec::new, |text| {
-                let mut all = parse(&text);
-                for c in &mut all {
-                    // Leaked once: a handful of names that live for the whole run.
-                    c.id = Box::leak(format!("{PREFIX}{}", c.name).into_boxed_str());
-                }
-                all
-            })
-    })
+    type Read = (Option<std::time::SystemTime>, &'static [Custom]);
+    static READ: parking_lot::Mutex<Option<Read>> = parking_lot::Mutex::new(None);
+    let path = crate::paths::roaming_file("commands.json");
+    let stamp = path
+        .as_ref()
+        .and_then(|p| std::fs::metadata(p).ok()?.modified().ok());
+    let mut read = READ.lock();
+    if let Some((seen, list)) = *read
+        && seen == stamp
+    {
+        return list;
+    }
+    let mut list = path
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map_or_else(Vec::new, |text| parse(&text));
+    for c in &mut list {
+        // Leaked per change of the file: a handful of names.
+        c.id = Box::leak(format!("{PREFIX}{}", c.name).into_boxed_str());
+    }
+    let list: &'static [Custom] = Box::leak(list.into_boxed_slice());
+    *read = Some((stamp, list));
+    list
 }
 
 fn parse(text: &str) -> Vec<Custom> {

@@ -91,6 +91,8 @@ pub(crate) enum StorageEvent {
     Close,
     /// Show this folder in the tab under the page.
     Open(PathBuf),
+    /// Show this file in its folder, selected, so the user can look at it and delete it.
+    Reveal(PathBuf),
     /// Delete what is in this folder, once the user confirms.
     Clean(PathBuf),
 }
@@ -604,11 +606,19 @@ impl Workspace {
     ) {
         match event {
             StorageEvent::Close => self.close_storage(window, cx),
-            StorageEvent::Open(path) => self.show_folder_from_storage(path, window, cx),
+            StorageEvent::Open(path) => self.show_folder_from_storage(path, None, window, cx),
+            StorageEvent::Reveal(file) => {
+                let name = file
+                    .file_name()
+                    .map(|n| Arc::<str>::from(n.to_string_lossy().as_ref()));
+                if let Some(folder) = file.parent() {
+                    self.show_folder_from_storage(folder, name, window, cx);
+                }
+            }
             StorageEvent::Clean(path) => {
                 // Cleaning shows the folder first: the confirmation belongs to the folder's pane,
                 // which the page covers, and the user should see what is going.
-                self.show_folder_from_storage(path, window, cx);
+                self.show_folder_from_storage(path, None, window, cx);
                 self.delete_contents_of(path.clone(), window, cx);
             }
         }
@@ -618,6 +628,7 @@ impl Workspace {
     fn show_folder_from_storage(
         &mut self,
         path: &Path,
+        select: Option<Arc<str>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -626,7 +637,7 @@ impl Workspace {
         }
         let (view, path) = (self.active_view().clone(), path.to_path_buf());
         view.update(cx, |e, cx| {
-            e.navigate(path, royexplorer_core::NavKind::New, cx);
+            e.navigate_selecting(path, royexplorer_core::NavKind::New, select, cx);
         });
         self.focus_active(window, cx);
         cx.notify();
@@ -1086,7 +1097,7 @@ impl StoragePage {
                             ),
                     );
             for (k, path) in copies.paths.iter().enumerate() {
-                let folder = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+                let file = path.clone();
                 group = group.child(
                     div()
                         .flex()
@@ -1110,7 +1121,7 @@ impl StoragePage {
                             .key_stop()
                             .on_click(cx.listener(
                                 move |_, _, _, cx| {
-                                    cx.emit(StorageEvent::Open(folder.clone()));
+                                    cx.emit(StorageEvent::Reveal(file.clone()));
                                 },
                             )),
                         ),

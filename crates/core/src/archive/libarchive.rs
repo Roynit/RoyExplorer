@@ -417,6 +417,7 @@ pub(super) fn list(
             path: display_name(&header.name, decode_legacy),
             size: if is_dir { 0 } else { header.size },
             is_dir,
+            modified: None,
         };
         listing.push(item, max);
     }

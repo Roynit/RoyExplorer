@@ -475,6 +475,8 @@ pub(crate) struct HomePage {
     recent: Option<Vec<RecentFile>>,
     /// File Explorer's "Show recently used files" is on; off hides the recent section.
     show_recent: bool,
+    /// The nearly-full-drive note was hidden for this run.
+    low_dismissed: bool,
     /// The sidebar's places, shared with the pane they come from (see `Explorer::places`).
     places: Arc<[Place]>,
     /// The sidebar's favorites, in its order with its names (edited there, not here).
@@ -659,6 +661,7 @@ impl HomePage {
             shell,
             recent: None,
             show_recent: true,
+            low_dismissed: false,
             places,
             favorites,
             favorite_images: HashMap::new(),
@@ -944,6 +947,17 @@ impl HomePage {
                 )
                 .variant(crate::components::ButtonVariant::Primary)
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(HomeEvent::OpenStorage))),
+            )
+            .child(
+                crate::components::Button::new(
+                    "home-low-space-hide",
+                    t!("home.low_space_hide").into_owned(),
+                )
+                .variant(crate::components::ButtonVariant::Subtle)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.low_dismissed = true;
+                    cx.notify();
+                })),
             )
             .into_any_element()
     }
@@ -1957,7 +1971,8 @@ impl Render for HomePage {
             .collect();
         let cards =
             |items: Vec<AnyElement>| div().flex().flex_wrap().gap(theme::s_12()).children(items);
-        let low = low_space(&places, std::env::var("SystemDrive").ok().as_deref());
+        let low = low_space(&places, std::env::var("SystemDrive").ok().as_deref())
+            .filter(|_| !self.low_dismissed);
         let has_quick = !quick.is_empty();
         let has_net = !net.is_empty();
         let page = div()

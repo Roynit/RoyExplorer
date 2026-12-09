@@ -935,6 +935,8 @@ pub struct ArchiveItem {
     pub size: u64,
     /// Folder entry.
     pub is_dir: bool,
+    /// Last modified, when the archive says (zip and tar by the second, 7z finer).
+    pub modified: Option<std::time::SystemTime>,
 }
 
 /// Archive contents listing.
@@ -995,6 +997,7 @@ impl ArchiveListing {
                         path: parent.to_owned(),
                         size: 0,
                         is_dir: true,
+                        modified: None,
                     });
                 }
                 end += 1;
@@ -1034,6 +1037,32 @@ fn tree_cmp(a: &[String], x: &ArchiveItem, b: &[String], y: &ArchiveItem) -> std
     }
     // One path contains the other: the folder comes before what's in it.
     a.len().cmp(&b.len())
+}
+
+/// A zip entry's MS-DOS date and time (local time, which a zip doesn't say; read as if UTC).
+fn dos_time(d: &zip::DateTime) -> Option<std::time::SystemTime> {
+    let (y, m, day) = (
+        i64::from(d.year()),
+        i64::from(d.month()),
+        i64::from(d.day()),
+    );
+    if !(1..=12).contains(&m) || day < 1 {
+        return None;
+    }
+    // Days since 1970-01-01 of a civil date (Hinnant's algorithm).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * ((m + 9) % 12) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let secs = days * 86_400
+        + i64::from(d.hour()) * 3600
+        + i64::from(d.minute()) * 60
+        + i64::from(d.second());
+    u64::try_from(secs)
+        .ok()
+        .map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s))
 }
 
 /// A raw entry name for display: UTF-8 or the legacy code page, `/`-separated, no trailing `/`.
@@ -1094,6 +1123,7 @@ pub fn list(
                     path: name(entry.name_raw()),
                     size: entry.size(),
                     is_dir: entry.is_dir(),
+                    modified: entry.last_modified().and_then(|d| dos_time(&d)),
                 };
                 push(&mut listing, item);
             }
@@ -1158,6 +1188,12 @@ fn list_tar(
             path: display_name(&entry.path_bytes(), decode_legacy),
             size: entry.header().size().unwrap_or(0),
             is_dir,
+            modified: entry
+                .header()
+                .mtime()
+                .ok()
+                .filter(|&s| s > 0)
+                .map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s)),
         };
         listing.push(item, max);
     }
@@ -1233,6 +1269,29 @@ pub fn read_entry(
                     hit
                 };
                 if hit {
+                    let read_failed = |source| ArchiveError::Read {
+                        path: PathBuf::from(wanted),
+                        source,
+                    };
+                    #[expect(
+                        deprecated,
+                        reason = "the number names the methods the crate has no constant for"
+                    )]
+                    let method = zip
+                        .by_index_data(i)
+                        .map_err(|source| ArchiveError::CorruptZip { source })?
+                        .compression()
+                        .to_u16();
+                    // zstd is decoded here from the raw bytes (`zstd.rs`), as extraction does.
+                    if method == zstd::ZIP_ZSTD {
+                        let mut raw = zip
+                            .by_index_raw(i)
+                            .map_err(|source| ArchiveError::CorruptZip { source })?;
+                        let (size, packed, crc) = (raw.size(), raw.compressed_size(), raw.crc32());
+                        let mut decoded =
+                            zstd::ZstdEntry::new(&mut raw, packed, crc).map_err(read_failed)?;
+                        return pipe_entry(&mut decoded, size, sink, cap).map_err(read_failed);
+                    }
                     let mut entry = zip
                         .by_index(i)
                         .map_err(|source| ArchiveError::CorruptZip { source })?;
@@ -1977,6 +2036,7 @@ mod tests {
                     path: path.into(),
                     size: u64::from(!is_dir),
                     is_dir,
+                    modified: None,
                 })
                 .collect(),
             dirs: items.iter().filter(|i| i.1).count(),
@@ -2065,19 +2125,12 @@ mod tests {
         assert!(listing.complete);
         assert_eq!((listing.files, listing.dirs, listing.size), (2, 1, 7));
         assert_eq!(
-            listing.items,
-            [
-                ArchiveItem {
-                    path: "dir".into(),
-                    size: 0,
-                    is_dir: true
-                },
-                ArchiveItem {
-                    path: "dir/report.txt".into(),
-                    size: 5,
-                    is_dir: false
-                },
-            ]
+            listing
+                .items
+                .iter()
+                .map(|i| (i.path.as_str(), i.size, i.is_dir))
+                .collect::<Vec<_>>(),
+            [("dir", 0, true), ("dir/report.txt", 5, false)]
         );
         assert!(!sb.0.join("dir").exists(), "listing extracts nothing");
     }

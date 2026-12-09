@@ -619,14 +619,27 @@ impl JobEnv {
 
     /// A copy or move whose sources are in an archive, as a copy of the files taken out of it
     /// (an archive is read-only, so nothing is moved out of it). `None` when none is.
-    fn out_of_archives(&self, op: &FileOp) -> std::io::Result<Option<FileOp>> {
+    fn out_of_archives(
+        &self,
+        op: &FileOp,
+        progress: &OpProgress,
+    ) -> std::io::Result<Option<FileOp>> {
         let (FileOp::Copy { sources, dest } | FileOp::Move { sources, dest }) = op else {
             return Ok(None);
         };
         let mut taken = false;
         let mut real = Vec::with_capacity(sources.len());
         for source in sources {
-            match self.fs.materialize(source)? {
+            let report = |done: u64, total: u64| {
+                use std::sync::atomic::Ordering::Relaxed;
+                progress.work_in_bytes.store(true, Relaxed);
+                progress.work_total.store(total, Relaxed);
+                progress.work_done.store(done, Relaxed);
+            };
+            match self
+                .fs
+                .materialize_with(source, &progress.cancel, &report)?
+            {
                 Some(path) => {
                     taken = true;
                     real.push(path);
@@ -634,15 +647,40 @@ impl JobEnv {
                 None => real.push(source.clone()),
             }
         }
+        // The copy engine reports its own work from here.
+        {
+            use std::sync::atomic::Ordering::Relaxed;
+            progress.work_done.store(0, Relaxed);
+            progress.work_total.store(0, Relaxed);
+            progress.work_in_bytes.store(false, Relaxed);
+        }
         Ok(taken.then(|| FileOp::Copy {
             sources: real,
             dest: dest.clone(),
         }))
     }
 
+    /// The operation would put something in, rename or delete something of an archive, which is
+    /// read-only.
+    fn changes_archive(&self, op: &FileOp) -> bool {
+        let into = |p: &PathBuf| self.fs.is_read_only(p, true);
+        let item = |p: &PathBuf| self.fs.is_read_only(p, false);
+        match op {
+            FileOp::Copy { dest, .. } | FileOp::Move { dest, .. } => into(dest),
+            FileOp::Delete { paths, .. } => paths.iter().any(item),
+            FileOp::Rename { path, .. } => item(path),
+            FileOp::RenameMany { items } => items.iter().any(|(p, _)| item(p)),
+            FileOp::NewFolder { parent, .. } | FileOp::NewFile { parent, .. } => into(parent),
+        }
+    }
+
     fn run_job(&self, op: &FileOp, progress: &Arc<OpProgress>) -> JobOutcome {
+        if self.changes_archive(op) {
+            let refused = std::io::Error::other(t!("error.archive_read_only").into_owned());
+            return (Err(refused.into()), None, false, None, None);
+        }
         let taken_out;
-        let op = match self.out_of_archives(op) {
+        let op = match self.out_of_archives(op, progress) {
             Ok(Some(copy)) => {
                 taken_out = copy;
                 &taken_out

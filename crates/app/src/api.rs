@@ -296,7 +296,7 @@ fn parse_path(object: &Map<String, Value>) -> Result<PathBuf, ApiError> {
 const MAX_WAIT_MS: u64 = 60_000;
 const DEFAULT_WAIT_MS: u64 = 30_000;
 
-/// The `wait` reply: blocks until something in the folder changes or `timeout_ms` passes.
+/// The `wait` reply: blocks until something in the folder or below it changes, or `timeout_ms` passes.
 fn wait_json(path: &Path, timeout_ms: u64) -> Result<Value, ApiError> {
     use royexplorer_core::fs::Fs as _;
     if !path.is_absolute() || royexplorer_core::remote::is_remote(path) {
@@ -307,12 +307,12 @@ fn wait_json(path: &Path, timeout_ms: u64) -> Result<Value, ApiError> {
         return Err(bad("\"path\" is not a folder"));
     }
     let (tx, rx) = std::sync::mpsc::channel();
-    let tx = std::sync::Mutex::new(tx);
+    let tx = parking_lot::Mutex::new(tx);
     let _watch = royexplorer_core::RealFs
-        .watch(
+        .watch_tree(
             path,
             Box::new(move |event| {
-                let _ = tx.lock().map(|tx| tx.send(event));
+                let _ = tx.lock().send(event);
             }),
         )
         .map_err(|e| io_error(path, &e))?;

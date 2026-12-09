@@ -518,12 +518,11 @@ fn app_main(mut args: Args) {
         follow_api_changes(&store, cx);
         // Files taken out of archives for opening or copying, kept a week at most.
         if bench.is_none() {
-            std::thread::Builder::new()
+            let _ = std::thread::Builder::new()
                 .name("archive-temp-clean".into())
                 .spawn(|| {
-                    royexplorer_core::archive_fs::clean_temp(Duration::from_secs(7 * 86_400));
-                })
-                .ok();
+                    royexplorer_core::archive_fs::clean_temp(Duration::from_hours(7 * 24));
+                });
         }
         let remotes = remote_shell::start(&store, cx);
         let services = Services {

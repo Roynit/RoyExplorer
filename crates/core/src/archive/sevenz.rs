@@ -62,6 +62,9 @@ pub(super) fn list(
             path: display_name(entry.name.as_bytes(), decode_legacy),
             size: if entry.is_directory { 0 } else { entry.size },
             is_dir: entry.is_directory,
+            modified: entry
+                .has_last_modified_date
+                .then(|| std::time::SystemTime::from(entry.last_modified_date)),
         };
         listing.push(item, max);
     }

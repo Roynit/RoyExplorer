@@ -25,7 +25,10 @@ const MAX_ITEMS: usize = 500_000;
 const KEPT: usize = 8;
 
 /// One path inside an archive: a file, or a folder (made up by the paths below it too).
-type Items = BTreeMap<String, (bool, u64)>;
+type Items = BTreeMap<String, Item>;
+
+/// Whether it is a folder, its size and its time.
+type Item = (bool, u64, Option<SystemTime>);
 
 struct Contents {
     /// Size and time of the archive file when it was listed: another means list it again.
@@ -35,7 +38,7 @@ struct Contents {
 
 impl Contents {
     /// The names directly in `dir` (`""` is the top), with whether each is a folder and its size.
-    fn children(&self, dir: &str) -> Vec<(&str, bool, u64)> {
+    fn children(&self, dir: &str) -> Vec<(&str, Item)> {
         let prefix = if dir.is_empty() {
             String::new()
         } else {
@@ -44,9 +47,9 @@ impl Contents {
         self.items
             .range(prefix.clone()..)
             .take_while(|(k, _)| k.starts_with(&prefix))
-            .filter_map(|(k, &(is_dir, size))| {
+            .filter_map(|(k, &item)| {
                 let rest = &k[prefix.len()..];
-                (!rest.is_empty() && !rest.contains('/')).then_some((rest, is_dir, size))
+                (!rest.is_empty() && !rest.contains('/')).then_some((rest, item))
             })
             .collect()
     }
@@ -147,9 +150,9 @@ impl ArchiveFs {
                     folder.push('/');
                 }
                 folder.push_str(part);
-                items.entry(folder.clone()).or_insert((true, 0));
+                items.entry(folder.clone()).or_insert((true, 0, None));
             }
-            items.insert(item.path, (item.is_dir, item.size));
+            items.insert(item.path, (item.is_dir, item.size, item.modified));
         }
         let contents = Arc::new(Contents { stamp, items });
         {
@@ -162,13 +165,13 @@ impl ArchiveFs {
         Ok(contents)
     }
 
-    fn entry_of(name: &str, is_dir: bool, size: u64) -> Entry {
+    fn entry_of(name: &str, (is_dir, size, modified): Item) -> Entry {
         let kind = if is_dir {
             EntryKind::Dir
         } else {
             EntryKind::File
         };
-        Entry::new(name, kind, size, None, 0)
+        Entry::new(name, kind, size, modified, 0)
     }
 
     /// Writes the file at `at` to `sink`.
@@ -203,13 +206,13 @@ impl Fs for ArchiveFs {
             return self.inner.read_dir(path);
         };
         let contents = self.contents(&at)?;
-        if !at.path.is_empty() && !contents.items.get(&at.path).is_some_and(|&(dir, _)| dir) {
+        if !at.path.is_empty() && !contents.items.get(&at.path).is_some_and(|&(dir, ..)| dir) {
             return Err(io::Error::from(io::ErrorKind::NotFound));
         }
         let entries: Vec<_> = contents
             .children(&at.path)
             .into_iter()
-            .map(|(name, is_dir, size)| Ok(Self::entry_of(name, is_dir, size)))
+            .map(|(name, item)| Ok(Self::entry_of(name, item)))
             .collect();
         Ok(Box::new(entries.into_iter()))
     }
@@ -218,13 +221,13 @@ impl Fs for ArchiveFs {
         match self.split(path) {
             // The archive file itself is a file where its folder lists it.
             Some(at) if !at.path.is_empty() => {
-                let &(is_dir, size) = self
+                let &item = self
                     .contents(&at)?
                     .items
                     .get(&at.path)
                     .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
                 let name = at.path.rsplit('/').next().unwrap_or_default();
-                Ok(Self::entry_of(name, is_dir, size))
+                Ok(Self::entry_of(name, item))
             }
             _ => self.inner.stat(path),
         }
@@ -310,7 +313,17 @@ impl Fs for ArchiveFs {
         self.inner.scan_sizes(dir, each)
     }
 
-    fn materialize(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+    fn is_read_only(&self, path: &Path, as_folder: bool) -> bool {
+        self.split(path)
+            .is_some_and(|at| as_folder || !at.path.is_empty())
+    }
+
+    fn materialize_with(
+        &self,
+        path: &Path,
+        cancel: &std::sync::atomic::AtomicBool,
+        report: &(dyn Fn(u64, u64) + Sync),
+    ) -> io::Result<Option<PathBuf>> {
         let Some(at) = self.split(path).filter(|at| !at.path.is_empty()) else {
             return Ok(None);
         };
@@ -330,29 +343,31 @@ impl Fs for ArchiveFs {
             .contents(&at)?
             .items
             .get(&at.path)
-            .is_some_and(|&(dir, _)| dir)
+            .is_some_and(|&(dir, ..)| dir)
         {
             let base = temp_base();
             let all = base.join(format!("{key:016x}-all"));
             if !all.is_dir() {
                 let part = base.join(format!("{key:016x}-part"));
                 let _ = std::fs::remove_dir_all(&part);
-                let cancel = std::sync::atomic::AtomicBool::new(false);
-                let progress = |_: crate::archive::ExtractProgress| {};
+                let progress = |p: crate::archive::ExtractProgress| report(p.done, p.total);
                 let decode = |raw: &[u8]| String::from_utf8_lossy(raw).into_owned();
                 crate::archive::extract(
                     &at.archive,
                     &part,
                     at.kind,
                     &crate::archive::ExtractOptions {
-                        cancel: &cancel,
+                        cancel,
                         progress: &progress,
                         decode_legacy: &decode,
                         password: None,
                         workers: 1,
                     },
                 )
-                .map_err(|e| io::Error::other(e.to_string()))?;
+                .map_err(|e| {
+                    let _ = std::fs::remove_dir_all(&part);
+                    io::Error::other(e.to_string())
+                })?;
                 std::fs::rename(&part, &all)?;
             }
             let target = at.path.split('/').fold(all, |p, part| p.join(part));
@@ -468,6 +483,11 @@ mod tests {
             assert_eq!(fs.read(&file, 1000).unwrap(), b"hello from xz\n");
             assert_eq!(fs.read_head(&file, 5).unwrap(), b"hello");
             assert!(fs.read(&file, 3).is_err());
+            // Nothing can be put in, renamed or deleted inside an archive; the archive file itself
+            // can be deleted or renamed like any file, and a copy next to it is fine.
+            assert!(fs.is_read_only(&archive, true) && fs.is_read_only(&folder, true));
+            assert!(!fs.is_read_only(&archive, false) && fs.is_read_only(&file, false));
+            assert!(!fs.is_read_only(dir.path(), true));
             assert!(fs.read_dir(&archive.join("nothing")).is_err());
             let real = fs.materialize(&file).unwrap().unwrap();
             assert_eq!(std::fs::read(real).unwrap(), b"hello from xz\n");
@@ -491,7 +511,7 @@ mod tests {
         std::fs::create_dir_all(base.path().join("one/sub")).unwrap();
         std::fs::write(base.path().join("one/sub/a.txt"), b"x").unwrap();
         // Nothing is older than a day yet.
-        clean_dir(base.path(), std::time::Duration::from_secs(86_400));
+        clean_dir(base.path(), std::time::Duration::from_hours(24));
         assert!(base.path().join("one/sub/a.txt").exists());
         // Everything is older than nothing.
         std::thread::sleep(std::time::Duration::from_millis(20));

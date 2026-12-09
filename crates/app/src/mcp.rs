@@ -55,7 +55,7 @@ const TOOLS: [(&str, &str, &[Field]); 8] = [
     ),
     (
         "wait",
-        "Wait until something in a local folder changes (up to timeout_ms, 30 s by default, 60 s at most); says whether it did and what.",
+        "Wait until something in a local folder changes, in a subfolder too (up to timeout_ms, 30 s by default, 60 s at most); says whether it did and what.",
         &[("path", "string", true), ("timeout_ms", "integer", false)],
     ),
 ];
