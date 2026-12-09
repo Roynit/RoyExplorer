@@ -30,7 +30,7 @@ File Explorer to show; Win+E; accessibility through UI Automation; scripting thr
 | --- | --- | --- |
 | ~~Open a zip or 7z as a folder~~ Done for browsing, previewing, opening files and copying or dragging out; still missing: writing into it | File Explorer treats a zip as a folder | `ArchiveFs` (core) serves archives as read-only folders; copy out needs the files extracted first (`Fs::materialize`) |
 | Write to phones (copy to a device, delete) | Today read-only | Same device API as reading; needs the confirmations of any delete |
-| Elevation when a copy, move or delete into a protected folder is refused | File Explorer asks for administrator rights and carries on | **check** how RoyExplorer reports it today; a helper process is the usual route |
+| ~~Elevation when a copy, move or delete into a protected folder is refused~~ Already there ("Continue as administrator", `explorer/elevate.rs`): it asks on the operation's own card, never by itself | | Not tried against the real permission prompt in this review |
 | `.search-ms` saved searches and `search-ms:` links | Programs and old shortcuts use them | Read the saved query, run it with RoyExplorer's own search |
 | Folder views File Explorer has that RoyExplorer may lack: List, Tiles, Content | Habit | **check** against Details and icons |
 | "New" menu templates (`ShellNew`), Send to, Open with | Daily use | **check**; the Windows menu covers them under "More options" |
@@ -55,8 +55,7 @@ uninstalling it puts everything back ([what it changes](system-changes.md)).
 ## Suggested order
 
 1. Check the **check** rows against a real machine, so the table above becomes facts.
-2. Zip as a folder: the largest everyday difference left.
-3. Elevation for protected folders: the one that stops work instead of slowing it.
-4. Phone writes and saved searches after that.
+2. Writing into archives (zip as a folder is read-only for now).
+3. Phone writes and saved searches.
 
 Nothing here needs the shell replaced.

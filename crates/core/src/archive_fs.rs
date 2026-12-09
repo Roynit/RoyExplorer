@@ -332,7 +332,7 @@ impl Fs for ArchiveFs {
             .get(&at.path)
             .is_some_and(|&(dir, _)| dir)
         {
-            let base = std::env::temp_dir().join("RoyExplorer-archives");
+            let base = temp_base();
             let all = base.join(format!("{key:016x}-all"));
             if !all.is_dir() {
                 let part = base.join(format!("{key:016x}-part"));
@@ -363,8 +363,7 @@ impl Fs for ArchiveFs {
             };
         }
         let name = at.path.rsplit('/').next().unwrap_or("file");
-        let dir = std::env::temp_dir()
-            .join("RoyExplorer-archives")
+        let dir = temp_base()
             .join(format!("{key:016x}"))
             .join(at.path.rsplit_once('/').map_or("", |(parent, _)| parent));
         std::fs::create_dir_all(&dir)?;
@@ -394,6 +393,34 @@ impl Fs for ArchiveFs {
                 let _ = std::fs::remove_file(&target);
                 Err(e)
             }
+        }
+    }
+}
+
+/// Where files and folders taken out of archives are kept ([`Fs::materialize`]).
+fn temp_base() -> PathBuf {
+    std::env::temp_dir().join("RoyExplorer-archives")
+}
+
+/// Deletes what was taken out of archives more than `older_than` ago. One still open in a program
+/// can't be deleted and stays for next time. Background thread, at startup.
+pub fn clean_temp(older_than: std::time::Duration) {
+    clean_dir(&temp_base(), older_than);
+}
+
+fn clean_dir(base: &Path, older_than: std::time::Duration) {
+    let Ok(read) = std::fs::read_dir(base) else {
+        return;
+    };
+    for entry in read.filter_map(Result::ok) {
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > older_than);
+        if old {
+            let _ = std::fs::remove_dir_all(entry.path());
         }
     }
 }
@@ -456,5 +483,19 @@ mod tests {
             assert!(fs.materialize(&archive).unwrap().is_none());
             assert!(names(&fs, dir.path()).contains(&name.to_owned()));
         }
+    }
+
+    #[test]
+    fn old_extractions_are_cleaned_and_new_ones_stay() {
+        let base = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(base.path().join("one/sub")).unwrap();
+        std::fs::write(base.path().join("one/sub/a.txt"), b"x").unwrap();
+        // Nothing is older than a day yet.
+        clean_dir(base.path(), std::time::Duration::from_secs(86_400));
+        assert!(base.path().join("one/sub/a.txt").exists());
+        // Everything is older than nothing.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        clean_dir(base.path(), std::time::Duration::ZERO);
+        assert!(!base.path().join("one").exists());
     }
 }
