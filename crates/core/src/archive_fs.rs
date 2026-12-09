@@ -152,11 +152,13 @@ impl ArchiveFs {
             items.insert(item.path, (item.is_dir, item.size));
         }
         let contents = Arc::new(Contents { stamp, items });
-        let mut kept = self.kept.lock();
-        if kept.len() >= KEPT {
-            kept.clear();
+        {
+            let mut kept = self.kept.lock();
+            if kept.len() >= KEPT {
+                kept.clear();
+            }
+            kept.insert(at.archive.clone(), Arc::clone(&contents));
         }
-        kept.insert(at.archive.clone(), Arc::clone(&contents));
         Ok(contents)
     }
 
@@ -322,6 +324,44 @@ impl Fs for ArchiveFs {
             )
             .as_bytes(),
         );
+        // A folder: the whole archive is taken out once (reading one folder out of a tar means
+        // decoding it all anyway), and the folder is found in it.
+        if self
+            .contents(&at)?
+            .items
+            .get(&at.path)
+            .is_some_and(|&(dir, _)| dir)
+        {
+            let base = std::env::temp_dir().join("RoyExplorer-archives");
+            let all = base.join(format!("{key:016x}-all"));
+            if !all.is_dir() {
+                let part = base.join(format!("{key:016x}-part"));
+                let _ = std::fs::remove_dir_all(&part);
+                let cancel = std::sync::atomic::AtomicBool::new(false);
+                let progress = |_: crate::archive::ExtractProgress| {};
+                let decode = |raw: &[u8]| String::from_utf8_lossy(raw).into_owned();
+                crate::archive::extract(
+                    &at.archive,
+                    &part,
+                    at.kind,
+                    &crate::archive::ExtractOptions {
+                        cancel: &cancel,
+                        progress: &progress,
+                        decode_legacy: &decode,
+                        password: None,
+                        workers: 1,
+                    },
+                )
+                .map_err(|e| io::Error::other(e.to_string()))?;
+                std::fs::rename(&part, &all)?;
+            }
+            let target = at.path.split('/').fold(all, |p, part| p.join(part));
+            return if target.is_dir() {
+                Ok(Some(target))
+            } else {
+                Err(io::Error::from(io::ErrorKind::NotFound))
+            };
+        }
         let name = at.path.rsplit('/').next().unwrap_or("file");
         let dir = std::env::temp_dir()
             .join("RoyExplorer-archives")
@@ -406,6 +446,13 @@ mod tests {
             assert_eq!(std::fs::read(real).unwrap(), b"hello from xz\n");
             // The archive stays a file where its folder lists it, and ordinary paths are untouched.
             assert!(!fs.stat(&archive).unwrap().is_dir_like());
+            // A folder comes out with what is in it.
+            let out = fs.materialize(&folder).unwrap().unwrap();
+            assert_eq!(
+                std::fs::read(out.join("greeting.txt")).unwrap(),
+                b"hello from xz
+"
+            );
             assert!(fs.materialize(&archive).unwrap().is_none());
             assert!(names(&fs, dir.path()).contains(&name.to_owned()));
         }

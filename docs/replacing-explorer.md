@@ -28,7 +28,7 @@ File Explorer to show; Win+E; accessibility through UI Automation; scripting thr
 
 | Gap | Why it matters | Notes |
 | --- | --- | --- |
-| ~~Open a zip or 7z as a folder~~ Done for browsing, previewing and opening files; still missing: copy and drag out of it, and writing into it | File Explorer treats a zip as a folder | `ArchiveFs` (core) serves archives as read-only folders; copy out needs the files extracted first (`Fs::materialize`) |
+| ~~Open a zip or 7z as a folder~~ Done for browsing, previewing, opening files and copying or dragging out; still missing: writing into it | File Explorer treats a zip as a folder | `ArchiveFs` (core) serves archives as read-only folders; copy out needs the files extracted first (`Fs::materialize`) |
 | Write to phones (copy to a device, delete) | Today read-only | Same device API as reading; needs the confirmations of any delete |
 | Elevation when a copy, move or delete into a protected folder is refused | File Explorer asks for administrator rights and carries on | **check** how RoyExplorer reports it today; a helper process is the usual route |
 | `.search-ms` saved searches and `search-ms:` links | Programs and old shortcuts use them | Read the saved query, run it with RoyExplorer's own search |

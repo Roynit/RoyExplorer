@@ -617,7 +617,39 @@ impl JobEnv {
             .ok_or(OpOutcome::Done)
     }
 
+    /// A copy or move whose sources are in an archive, as a copy of the files taken out of it
+    /// (an archive is read-only, so nothing is moved out of it). `None` when none is.
+    fn out_of_archives(&self, op: &FileOp) -> std::io::Result<Option<FileOp>> {
+        let (FileOp::Copy { sources, dest } | FileOp::Move { sources, dest }) = op else {
+            return Ok(None);
+        };
+        let mut taken = false;
+        let mut real = Vec::with_capacity(sources.len());
+        for source in sources {
+            match self.fs.materialize(source)? {
+                Some(path) => {
+                    taken = true;
+                    real.push(path);
+                }
+                None => real.push(source.clone()),
+            }
+        }
+        Ok(taken.then(|| FileOp::Copy {
+            sources: real,
+            dest: dest.clone(),
+        }))
+    }
+
     fn run_job(&self, op: &FileOp, progress: &Arc<OpProgress>) -> JobOutcome {
+        let taken_out;
+        let op = match self.out_of_archives(op) {
+            Ok(Some(copy)) => {
+                taken_out = copy;
+                &taken_out
+            }
+            Ok(None) => op,
+            Err(e) => return (Err(e.into()), None, false, None, None),
+        };
         if changes_share_list(op) {
             let refused = std::io::Error::other(t!("error.share_list").into_owned());
             return (Err(refused.into()), None, false, None, None);
@@ -1259,11 +1291,25 @@ impl Explorer {
             paths: targets.into_iter().map(|(p, _)| p).collect(),
             cut,
         };
+        let fs = Arc::clone(&self.services.fs);
         let count = files.paths.len();
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         spawn_thread("clipboard", move || {
-            let result = shell.set_clipboard_files(&files);
+            // Files in an archive are taken out first, and can only be copied from it.
+            let mut files = files;
+            let taken: std::io::Result<Vec<PathBuf>> = files
+                .paths
+                .iter()
+                .map(|p| Ok(fs.materialize(p)?.unwrap_or_else(|| p.clone())))
+                .collect();
+            let result = taken
+                .map_err(crate::shell::ShellError::from)
+                .and_then(|paths| {
+                    files.cut &= paths == files.paths;
+                    files.paths = paths;
+                    shell.set_clipboard_files(&files)
+                });
             let _ = tx.send(AppEvent::ClipboardSet {
                 result,
                 cut,
