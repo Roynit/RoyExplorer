@@ -2821,3 +2821,47 @@ storage.clean:
   ru: "Очистить"
   fr: "Nettoyer"
   ko: "정리"
+storage.projects:
+  en: Folders your projects can rebuild
+  zh-TW: 專案可以重新產生的資料夾
+  zh-CN: 项目可以重新生成的文件夹
+  de: Ordner, die Ihre Projekte neu erzeugen können
+  es: Carpetas que tus proyectos pueden volver a generar
+  pt-BR: Pastas que seus projetos podem recriar
+  ja: プロジェクトが再生成できるフォルダー
+  ru: "Папки, которые проекты могут создать заново"
+  fr: "Dossiers que vos projets peuvent régénérer"
+  ko: "프로젝트가 다시 만들 수 있는 폴더"
+storage.projects_hint:
+  en: "Build output and installed packages found on your drives. They come back the next time you build or install, but the next build takes longer."
+  zh-TW: 在您的磁碟機上找到的建置輸出與已安裝套件。下次建置或安裝時會重新產生，但下次建置會花較久時間。
+  zh-CN: 在您的驱动器上找到的构建输出和已安装的包。下次构建或安装时会重新生成，但下次构建会花更长时间。
+  de: "Auf Ihren Laufwerken gefundene Build-Ausgaben und installierte Pakete. Sie entstehen beim nächsten Build oder bei der nächsten Installation neu, der nächste Build dauert aber länger."
+  es: "Salida de compilación y paquetes instalados que se encontraron en tus unidades. Vuelven a crearse en la próxima compilación o instalación, pero la próxima compilación tardará más."
+  pt-BR: "Saída de compilação e pacotes instalados encontrados nas suas unidades. Eles voltam na próxima compilação ou instalação, mas a próxima compilação demora mais."
+  ja: ドライブで見つかったビルド出力とインストール済みパッケージです。次回のビルドやインストールで再び作られますが、次のビルドは時間がかかります。
+  ru: "Результаты сборки и установленные пакеты, найденные на ваших дисках. Они появятся снова при следующей сборке или установке, но следующая сборка займёт больше времени."
+  fr: "Sorties de compilation et paquets installés trouvés sur vos lecteurs. Ils reviennent à la prochaine compilation ou installation, mais la prochaine compilation sera plus longue."
+  ko: "드라이브에서 찾은 빌드 결과물과 설치된 패키지입니다. 다음 빌드나 설치 때 다시 만들어지지만 다음 빌드는 시간이 더 걸립니다."
+storage.p.build:
+  en: "Build output: %{name}"
+  zh-TW: "建置輸出：%{name}"
+  zh-CN: "构建输出：%{name}"
+  de: "Build-Ausgabe: %{name}"
+  es: "Salida de compilación: %{name}"
+  pt-BR: "Saída de compilação: %{name}"
+  ja: "ビルド出力: %{name}"
+  ru: "Результаты сборки: %{name}"
+  fr: "Sortie de compilation : %{name}"
+  ko: "빌드 결과물: %{name}"
+storage.p.packages:
+  en: "Packages: %{name}"
+  zh-TW: "套件：%{name}"
+  zh-CN: "包：%{name}"
+  de: "Pakete: %{name}"
+  es: "Paquetes: %{name}"
+  pt-BR: "Pacotes: %{name}"
+  ja: "パッケージ: %{name}"
+  ru: "Пакеты: %{name}"
+  fr: "Paquets : %{name}"
+  ko: "패키지: %{name}"

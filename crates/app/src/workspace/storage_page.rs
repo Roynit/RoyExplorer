@@ -81,6 +81,8 @@ enum Found {
     Folder(PathBuf, u64),
     Finished(Option<dirsize::DirSize>),
     Cleanable(usize, u64),
+    /// A rebuildable project folder and its size.
+    Project(ProjectKind, PathBuf, u64),
 }
 
 pub(crate) enum StorageEvent {
@@ -98,6 +100,8 @@ pub(crate) struct StoragePage {
     /// The picked drive's folders, biggest first.
     folders: Vec<(PathBuf, u64)>,
     cleanable: Vec<Cleanable>,
+    /// Build output and package folders of projects found on the local drives.
+    projects: Vec<Cleanable>,
     /// Where the background threads report.
     tx: flume::Sender<Found>,
     /// Stops the measuring of the drive shown when another is picked or the page closes.
@@ -151,7 +155,7 @@ impl StoragePage {
         {
             let (tx, quit) = (tx.clone(), Arc::clone(&quit));
             crate::explorer::spawn_thread("storage-drives", move || {
-                let drives = shell
+                let drives: Vec<Drive> = shell
                     .load_places()
                     .into_iter()
                     .filter(|p| matches!(p.kind, PlaceKind::Drive { remote: false, .. }))
@@ -169,9 +173,16 @@ impl StoragePage {
                         _ => None,
                     })
                     .collect();
+                let roots: Vec<PathBuf> = drives.iter().map(|d: &Drive| d.path.clone()).collect();
                 if !quit.load(Ordering::Relaxed) {
                     let _ = tx.send(Found::Drives(drives));
                 }
+                find_project_folders(&roots, &quit, &mut |kind, path| {
+                    let bytes = dirsize::dir_size(&RealFs, &path, &quit).map_or(0, |s| s.bytes);
+                    if !quit.load(Ordering::Relaxed) {
+                        let _ = tx.send(Found::Project(kind, path, bytes));
+                    }
+                });
             });
         }
         let page = Self {
@@ -180,6 +191,7 @@ impl StoragePage {
             scan: Scan::Idle,
             folders: Vec::new(),
             cleanable,
+            projects: Vec::new(),
             tx,
             cancel: Arc::new(AtomicBool::new(false)),
             quit,
@@ -251,6 +263,27 @@ impl StoragePage {
                 self.scan = Scan::Done {
                     partial: total.is_none_or(|t| t.partial),
                 };
+            }
+            Found::Project(kind, path, bytes) => {
+                // `target` is named by the project it belongs to; a marked cache by itself.
+                let from = if path
+                    .file_name()
+                    .is_some_and(|n| n == "target" || n == "node_modules")
+                {
+                    path.parent().unwrap_or(&path)
+                } else {
+                    &path
+                };
+                let name = short(from);
+                let label = match kind {
+                    ProjectKind::Build => t!("storage.p.build", name = name),
+                    ProjectKind::Packages => t!("storage.p.packages", name = name),
+                };
+                self.projects.push(Cleanable {
+                    label: label.into_owned(),
+                    path,
+                    bytes: Some(bytes),
+                });
             }
             Found::Cleanable(i, bytes) => {
                 if let Some(c) = self.cleanable.get_mut(i) {
@@ -455,72 +488,24 @@ impl Render for StoragePage {
             }));
         }
 
-        // What can usually be thrown away.
-        let mut found: Vec<(usize, &Cleanable)> = self
-            .cleanable
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| c.bytes != Some(0))
-            .collect();
-        found.sort_by_key(|(_, c)| std::cmp::Reverse(c.bytes.unwrap_or(0)));
-        if !found.is_empty() {
+        // What can usually be thrown away, and the projects' own build output and packages.
+        let usual = self.cleanable.iter().enumerate();
+        let usual = Self::biggest_first(usual);
+        if !usual.is_empty() {
             page = page
                 .child(heading(t!("storage.cleanable").into_owned()))
                 .child(note(t!("storage.cleanable_hint").into_owned()));
-            for (i, c) in found {
-                let open = c.path.clone();
-                let clean = c.path.clone();
-                page = page.child(
-                    div()
-                        .id(("storage-clean", i))
-                        .px(theme::s_16())
-                        .py(theme::s_8())
-                        .flex()
-                        .items_center()
-                        .gap(theme::s_8())
-                        .rounded(theme::r_8())
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .flex()
-                                .flex_col()
-                                .child(c.label.clone())
-                                .child(
-                                    div()
-                                        .text_size(theme::fs_12())
-                                        .text_color(theme::text_subtle())
-                                        .truncate()
-                                        .child(c.path.display().to_string()),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .text_color(theme::text_muted())
-                                .child(c.bytes.map_or_else(|| "…".to_owned(), format_size)),
-                        )
-                        .child(
-                            Button::new(("storage-open", i), t!("storage.open").into_owned())
-                                .variant(ButtonVariant::Subtle)
-                                .key_stop()
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    cx.emit(StorageEvent::Open(open.clone()));
-                                })),
-                        )
-                        .child(
-                            Button::new(
-                                ("storage-clean-button", i),
-                                t!("storage.clean").into_owned(),
-                            )
-                            .variant(ButtonVariant::DangerOutline)
-                            .key_stop()
-                            .on_click(cx.listener(
-                                move |_, _, _, cx| {
-                                    cx.emit(StorageEvent::Clean(clean.clone()));
-                                },
-                            )),
-                        ),
-                );
+            for (i, c) in usual {
+                page = page.child(Self::clean_row(("storage-clean", i), c, cx));
+            }
+        }
+        let mine = Self::biggest_first(self.projects.iter().enumerate());
+        if !mine.is_empty() {
+            page = page
+                .child(heading(t!("storage.projects").into_owned()))
+                .child(note(t!("storage.projects_hint").into_owned()));
+            for (i, c) in mine {
+                page = page.child(Self::clean_row(("storage-project", i), c, cx));
             }
         }
 
@@ -748,3 +733,200 @@ impl Workspace {
 }
 
 gpui::actions!(workspace, [OpenStorage]);
+
+/// What a rebuildable project folder holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ProjectKind {
+    /// Compiler output (a Rust `target` folder, or any folder marked with a `CACHEDIR.TAG`)
+    Build,
+    /// `node_modules`, put back by the package manager
+    Packages,
+}
+
+/// Folders a walk does not go into: the system's and the apps', never where projects are kept.
+const NOT_WALKED: [&str; 8] = [
+    "AppData",
+    "Windows",
+    "Program Files",
+    "Program Files (x86)",
+    "ProgramData",
+    "$Recycle.Bin",
+    "System Volume Information",
+    "$WinREAgent",
+];
+
+/// How deep below a root the walk looks for project folders.
+const PROJECT_DEPTH: usize = 6;
+/// The walk gives up after this long (a drive with millions of folders).
+const PROJECT_WALK: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// The signature a `CACHEDIR.TAG` starts with (bford.info/cachedir): the folder holds only what
+/// can be made again.
+const CACHEDIR_SIGNATURE: &str = "Signature: 8a477f597d28d172789f06886806bc55";
+
+fn is_cache_dir(dir: &Path) -> bool {
+    std::fs::read(dir.join("CACHEDIR.TAG"))
+        .is_ok_and(|tag| tag.starts_with(CACHEDIR_SIGNATURE.as_bytes()))
+}
+
+/// Calls `found` for each folder under `roots` that a build or a package manager makes again: a
+/// `target` next to a `Cargo.toml`, a folder marked as a cache (`CACHEDIR.TAG`, which Cargo writes
+/// in any target folder, wherever it is), a `node_modules` next to a `package.json`. It does not go
+/// into those, nor into system folders or ones whose name starts with a dot.
+fn find_project_folders(
+    roots: &[PathBuf],
+    quit: &AtomicBool,
+    found: &mut dyn FnMut(ProjectKind, PathBuf),
+) {
+    let started = std::time::Instant::now();
+    let mut stack: Vec<(PathBuf, usize)> = roots.iter().map(|r| (r.clone(), 0)).collect();
+    while let Some((dir, depth)) = stack.pop() {
+        if quit.load(Ordering::Relaxed) || started.elapsed() > PROJECT_WALK {
+            return;
+        }
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in read.filter_map(Result::ok) {
+            if !entry
+                .file_type()
+                .is_ok_and(|t| t.is_dir() && !t.is_symlink())
+            {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+            if name == "node_modules" && dir.join("package.json").is_file() {
+                found(ProjectKind::Packages, path);
+            } else if (name == "target" && dir.join("Cargo.toml").is_file()) || is_cache_dir(&path)
+            {
+                found(ProjectKind::Build, path);
+            } else if depth + 1 < PROJECT_DEPTH
+                && !name.starts_with('.')
+                && !NOT_WALKED.contains(&name.as_str())
+            {
+                stack.push((path, depth + 1));
+            }
+        }
+    }
+}
+
+impl StoragePage {
+    /// The rows that hold something (or are still measured), the biggest first.
+    fn biggest_first<'a>(
+        rows: impl Iterator<Item = (usize, &'a Cleanable)>,
+    ) -> Vec<(usize, &'a Cleanable)> {
+        let mut rows: Vec<_> = rows.filter(|(_, c)| c.bytes != Some(0)).collect();
+        rows.sort_by_key(|(_, c)| std::cmp::Reverse(c.bytes.unwrap_or(0)));
+        rows
+    }
+
+    /// One folder that can be cleaned: what it is, where, its size, and Open and Clean up.
+    fn clean_row(
+        id: (&'static str, usize),
+        c: &Cleanable,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let (open, clean) = (c.path.clone(), c.path.clone());
+        div()
+            .id(id)
+            .px(theme::s_16())
+            .py(theme::s_8())
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .rounded(theme::r_8())
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(c.label.clone())
+                    .child(
+                        div()
+                            .text_size(theme::fs_12())
+                            .text_color(theme::text_subtle())
+                            .truncate()
+                            .child(c.path.display().to_string()),
+                    ),
+            )
+            .child(
+                div()
+                    .text_color(theme::text_muted())
+                    .child(c.bytes.map_or_else(|| "…".to_owned(), format_size)),
+            )
+            .child(
+                Button::new((id.0, id.1 * 2), t!("storage.open").into_owned())
+                    .variant(ButtonVariant::Subtle)
+                    .key_stop()
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(StorageEvent::Open(open.clone()));
+                    })),
+            )
+            .child(
+                Button::new((id.0, id.1 * 2 + 1), t!("storage.clean").into_owned())
+                    .variant(ButtonVariant::DangerOutline)
+                    .key_stop()
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(StorageEvent::Clean(clean.clone()));
+                    })),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn touch(path: &Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn it_finds_build_output_and_packages_but_not_lookalikes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        touch(&root.join("rust/Cargo.toml"), "");
+        touch(&root.join("rust/target/debug/x.o"), "x");
+        touch(&root.join("web/package.json"), "{}");
+        touch(&root.join("web/node_modules/a/index.js"), "x");
+        // A `target` with no Cargo.toml, a `node_modules` with no package.json: not ours.
+        touch(&root.join("plain/target/file"), "x");
+        touch(&root.join("loose/node_modules/file"), "x");
+        // Cargo's own mark finds a target folder wherever it is, under any name.
+        touch(
+            &root.join("elsewhere/out/CACHEDIR.TAG"),
+            &format!("{CACHEDIR_SIGNATURE}\n# marker"),
+        );
+        touch(
+            &root.join("elsewhere/other/CACHEDIR.TAG"),
+            "not the signature",
+        );
+        // Nothing is looked for inside a folder already found.
+        touch(&root.join("rust/target/inner/Cargo.toml"), "");
+        touch(&root.join("rust/target/inner/target/y"), "y");
+        // Or in folders that start with a dot.
+        touch(&root.join(".hidden/p/Cargo.toml"), "");
+        touch(&root.join(".hidden/p/target/z"), "z");
+
+        let mut got = Vec::new();
+        find_project_folders(
+            &[root.to_path_buf()],
+            &AtomicBool::new(false),
+            &mut |k, p| {
+                got.push((k, p.strip_prefix(root).unwrap().to_path_buf()));
+            },
+        );
+        got.sort_by(|a, b| a.1.cmp(&b.1));
+        assert_eq!(
+            got,
+            vec![
+                (ProjectKind::Build, PathBuf::from("elsewhere/out")),
+                (ProjectKind::Build, PathBuf::from("rust/target")),
+                (ProjectKind::Packages, PathBuf::from("web/node_modules")),
+            ]
+        );
+    }
+}
