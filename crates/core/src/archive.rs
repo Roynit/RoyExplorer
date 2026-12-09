@@ -1039,30 +1039,20 @@ fn tree_cmp(a: &[String], x: &ArchiveItem, b: &[String], y: &ArchiveItem) -> std
     a.len().cmp(&b.len())
 }
 
-/// A zip entry's MS-DOS date and time (local time, which a zip doesn't say; read as if UTC).
+/// A zip entry's MS-DOS date and time, which is local time (a zip doesn't say which zone).
 fn dos_time(d: &zip::DateTime) -> Option<std::time::SystemTime> {
-    let (y, m, day) = (
-        i64::from(d.year()),
-        i64::from(d.month()),
-        i64::from(d.day()),
-    );
-    if !(1..=12).contains(&m) || day < 1 {
-        return None;
-    }
-    // Days since 1970-01-01 of a civil date (Hinnant's algorithm).
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
-    let doy = (153 * ((m + 9) % 12) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let secs = days * 86_400
-        + i64::from(d.hour()) * 3600
-        + i64::from(d.minute()) * 60
-        + i64::from(d.second());
-    u64::try_from(secs)
-        .ok()
-        .map(|s| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s))
+    let civil = jiff::civil::DateTime::new(
+        i16::try_from(d.year()).ok()?,
+        i8::try_from(d.month()).ok()?,
+        i8::try_from(d.day()).ok()?,
+        i8::try_from(d.hour()).ok()?,
+        i8::try_from(d.minute()).ok()?,
+        i8::try_from(d.second()).ok()?,
+        0,
+    )
+    .ok()?;
+    let zoned = civil.to_zoned(jiff::tz::TimeZone::system()).ok()?;
+    Some(std::time::SystemTime::from(zoned.timestamp()))
 }
 
 /// A raw entry name for display: UTF-8 or the legacy code page, `/`-separated, no trailing `/`.
