@@ -1,4 +1,4 @@
-//! Settings > Context menu: Arke's own menu entries in the menu's order, each dragged to reorder
+//! Settings > Context menu: RoyExplorer's own menu entries in the menu's order, each dragged to reorder
 //! the menu (#263) and turned off with its switch, with a live preview of the folder context menu
 //! on the right.
 //!
@@ -229,7 +229,7 @@ fn move_pinned(key: &str, to: KeyMove, rows: &RowKeys, cx: &mut App) {
     ));
 }
 
-/// One of Arke's menu entries in the list: dragged to reorder the menu, and with a switch to turn
+/// One of RoyExplorer's menu entries in the list: dragged to reorder the menu, and with a switch to turn
 /// it off unless it is a basic entry.
 pub(crate) struct MenuPref {
     /// Key stored in settings (`menu_order::DEFAULT`).
@@ -412,13 +412,13 @@ type RowKey = (bool, SharedString);
 
 thread_local! {
     /// The drag to reorder the entries or the pinned commands, as the favorites tiles do
-    /// (`arke_ui::reorder`): the row taken leaves its place empty, the others slide.
+    /// (`royexplorer_ui::reorder`): the row taken leaves its place empty, the others slide.
     static REORDER: Reorder<RowKey> = Reorder::default();
     /// How wide the list's rows were drawn, for the row that follows the pointer.
     static ROW_W: Cell<f32> = const { Cell::new(320.) };
 }
 
-/// A row being dragged to reorder the menu (#263): one of Arke's entries, or a pinned Windows
+/// A row being dragged to reorder the menu (#263): one of RoyExplorer's entries, or a pinned Windows
 /// command among the others.
 #[derive(Clone)]
 struct DraggedMenuRow {
@@ -467,7 +467,7 @@ impl Render for MenuRowPreview {
 
 /// `row` dragged as `drag`: it takes the place of the rows of its list it is dragged over, saved
 /// as it goes, so the preview follows; the other rows slide to their places and its own stays
-/// empty while a copy follows the pointer, as with the favorites tiles (`arke_ui::reorder`). A
+/// empty while a copy follows the pointer, as with the favorites tiles (`royexplorer_ui::reorder`). A
 /// grip in the row's left padding shows on hover, so the rows read as draggable.
 fn draggable(row: gpui::Stateful<gpui::Div>, drag: DraggedMenuRow) -> AnyElement {
     let (key, pinned) = (drag.key.clone(), drag.pinned);

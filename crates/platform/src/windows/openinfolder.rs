@@ -1,4 +1,4 @@
-//! "Show in folder" while Arke is the folder handler: a stand-in for the Explorer window the caller
+//! "Show in folder" while RoyExplorer is the folder handler: a stand-in for the Explorer window the caller
 //! is waiting for.
 //!
 //! `SHOpenFolderAndSelectItems` (browsers' "Show in folder", VS Code's reveal, ...) starts the
@@ -7,7 +7,7 @@
 //! select. Without a window to find it waits 20 s and gives up (`E_ABORT`), selecting nothing;
 //! Chromium runs these one after another, so the next "Show in folder" waits behind it.
 //!
-//! While Arke handles a folder, this module registers a small invisible shell window for that
+//! While RoyExplorer handles a folder, this module registers a small invisible shell window for that
 //! folder (`RegisterPending` + `Register`, like the Files app's launcher, `OpenInFolder.cpp`,
 //! including its use of the desktop folder's `ParseDisplayName`; see [`folder_locations`]), answers the
 //! caller's `SelectItem` calls and hands the collected items back. The window lives for a few
@@ -188,7 +188,7 @@ mod com {
             Ok(VARIANT_TRUE)
         }
         fn Type(&self) -> Res<BSTR> {
-            Ok(BSTR::from("Arke"))
+            Ok(BSTR::from("RoyExplorer"))
         }
         fn Left(&self) -> Res<i32> {
             Ok(0)
@@ -239,7 +239,7 @@ mod com {
             Err(E_NOTIMPL.into())
         }
         fn Name(&self) -> Res<BSTR> {
-            Ok(BSTR::from("Arke"))
+            Ok(BSTR::from("RoyExplorer"))
         }
         fn HWND(&self) -> Res<SHANDLE_PTR> {
             Ok(SHANDLE_PTR(self.hwnd.0 as isize))
@@ -506,7 +506,7 @@ impl Linger {
 
 /// Registers the stand-in window for `folder` and, once the caller selected items in it, calls
 /// `deliver(folder, items)` from the window's thread. `None` when no thread could be started.
-/// A file (a `.7z` someone opens with Arke) is no folder a caller selects in: no window is
+/// A file (a `.7z` someone opens with RoyExplorer) is no folder a caller selects in: no window is
 /// registered for it, which would tell the shell that file is open as a folder (#913).
 pub fn start(
     folder: PathBuf,
@@ -625,7 +625,7 @@ fn register(
     location: &Pidl,
     shared: &Arc<Shared>,
 ) -> windows::core::Result<Registration> {
-    let class = windows::core::w!("ArkeShellWindow");
+    let class = windows::core::w!("RoyExplorerShellWindow");
     // SAFETY: the module handle of this executable; not freed.
     let instance = unsafe { GetModuleHandleW(None) }?;
     let wc = WNDCLASSW {
@@ -643,7 +643,7 @@ fn register(
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WINDOW_EX_STYLE(0),
             class,
-            windows::core::w!("Arke"),
+            windows::core::w!("RoyExplorer"),
             WINDOW_STYLE(0),
             0,
             0,
@@ -710,7 +710,7 @@ fn register(
 }
 
 fn register_and_wait(folder: &std::path::Path) -> windows::core::Result<Vec<PathBuf>> {
-    let name: Vec<u16> = arke_core::wide(folder);
+    let name: Vec<u16> = royexplorer_core::wide(folder);
     let locations = folder_locations(PCWSTR(name.as_ptr()))?;
     // SAFETY: standard COM activation of the shell's window list.
     let windows: IShellWindows =

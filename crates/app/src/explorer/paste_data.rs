@@ -24,7 +24,7 @@ pub(super) fn pasted_file(
         ClipboardData::Text(text) => ("txt", text.into_bytes()),
     };
     let stem = format!("{word} {}", stamp(shell));
-    let name = arke_core::path::unique_file_name(&stem, ext, |n| existing.contains(n));
+    let name = royexplorer_core::path::unique_file_name(&stem, ext, |n| existing.contains(n));
     Ok((name, bytes))
 }
 
@@ -39,7 +39,8 @@ fn stamp(shell: &dyn Shell) -> String {
 /// `[year, month, day, hour, minute, second]` of a time in UTC.
 fn utc_parts(time: SystemTime) -> [u16; 6] {
     let secs = time.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let (y, m, d) = arke_core::time::civil_from_days(i64::try_from(secs / 86_400).unwrap_or(0));
+    let (y, m, d) =
+        royexplorer_core::time::civil_from_days(i64::try_from(secs / 86_400).unwrap_or(0));
     let part = |n: i64| u16::try_from(n).unwrap_or(0);
     let day_secs = secs % 86_400;
     [
@@ -65,7 +66,7 @@ fn trim_png(mut png: Vec<u8>) -> Vec<u8> {
 /// A device-independent bitmap, as a PNG; `None` when it can't be read.
 fn png_of_dib(dib: &[u8]) -> Option<Vec<u8>> {
     let bmp = bmp_of_dib(dib)?;
-    let decoded = arke_core::thumbs::load_image(&bmp, image::ImageFormat::Bmp).ok()?;
+    let decoded = royexplorer_core::thumbs::load_image(&bmp, image::ImageFormat::Bmp).ok()?;
     let mut rgba = decoded.to_rgba8();
     // A 32-bit bitmap without a stated alpha channel has zeros there: it is opaque.
     if rgba.pixels().all(|p| p.0[3] == 0) {

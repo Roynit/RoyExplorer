@@ -161,7 +161,7 @@ fn the_sort_flyout_works_in_icons_view(cx: &mut TestAppContext) {
         "the Size header is shown"
     );
     assert_eq!(
-        view.update(cx, |v, _| v.sort.key_of(arke_core::SortColumn::Size)),
+        view.update(cx, |v, _| v.sort.key_of(royexplorer_core::SortColumn::Size)),
         Some((0, false)),
         "the Size header shows the sort"
     );

@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use arke_core::EntryKind;
-use arke_core::takeover::Target;
 use gpui::{App, Context, Window};
+use royexplorer_core::EntryKind;
+use royexplorer_core::takeover::Target;
 
 use super::hash::hash_file;
 use super::{CloseProperties, Counting, HashState, Msg, Properties, Tri, is_drive_root};
@@ -180,7 +180,7 @@ impl Properties {
         });
     }
 
-    /// Shows `path` in Arke: its folder in the window used last, with the item selected.
+    /// Shows `path` in RoyExplorer: its folder in the window used last, with the item selected.
     pub(crate) fn reveal(path: &Path, cx: &mut Context<Self>) {
         let (folder, select) = match (path.parent(), path.file_name()) {
             (Some(parent), Some(name)) => (
@@ -189,17 +189,17 @@ impl Properties {
             ),
             _ => (path.to_path_buf(), Vec::new()),
         };
-        cx.defer(move |cx| show_in_arke(folder, select, false, cx));
+        cx.defer(move |cx| show_in_royexplorer(folder, select, false, cx));
     }
 
-    /// "Open": a file with its program, a folder or drive in Arke.
+    /// "Open": a file with its program, a folder or drive in RoyExplorer.
     pub(crate) fn open_item(&self, cx: &mut Context<Self>) {
         let Some(row) = self.single() else {
             return;
         };
         let path = row.path.clone();
         if row.entry.is_dir_like() {
-            cx.defer(move |cx| show_in_arke(path, Vec::new(), false, cx));
+            cx.defer(move |cx| show_in_royexplorer(path, Vec::new(), false, cx));
             return;
         }
         let shell = Arc::clone(&self.services.shell);
@@ -214,7 +214,7 @@ impl Properties {
     pub(crate) fn open_in_new_tab(&self, cx: &mut Context<Self>) {
         if let Some(row) = self.single() {
             let path = row.path.clone();
-            cx.defer(move |cx| show_in_arke(path, Vec::new(), true, cx));
+            cx.defer(move |cx| show_in_royexplorer(path, Vec::new(), true, cx));
         }
     }
 
@@ -339,9 +339,9 @@ impl Properties {
     }
 }
 
-/// Brings Arke's window used last to the front on `folder`, with `select` selected; `new_tab`
+/// Brings RoyExplorer's window used last to the front on `folder`, with `select` selected; `new_tab`
 /// opens it in a tab of its own.
-fn show_in_arke(folder: PathBuf, select: Vec<Arc<str>>, new_tab: bool, cx: &mut App) {
+fn show_in_royexplorer(folder: PathBuf, select: Vec<Arc<str>>, new_tab: bool, cx: &mut App) {
     let last = cx
         .try_global::<crate::workspace::LastActiveWindow>()
         .and_then(|l| l.0)
@@ -366,7 +366,7 @@ fn show_in_arke(folder: PathBuf, select: Vec<Arc<str>>, new_tab: bool, cx: &mut 
 }
 
 /// Every file and folder below `root`, links not followed. Background thread.
-fn descendants(fs: &dyn arke_core::Fs, root: &Path) -> Vec<PathBuf> {
+fn descendants(fs: &dyn royexplorer_core::Fs, root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {

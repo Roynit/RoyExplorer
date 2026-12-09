@@ -24,9 +24,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use arke_core::Gen;
-use arke_core::entry::{CloudSync, Entry, EntryKind, unsynced_by_attributes};
 use gpui::{Context, Task, Window};
+use royexplorer_core::Gen;
+use royexplorer_core::entry::{CloudSync, Entry, EntryKind, unsynced_by_attributes};
 
 use super::{AppEvent, Explorer, spawn_thread};
 use crate::shell::WindowRef;
@@ -758,7 +758,7 @@ impl Explorer {
         }
         // The hint may be an upload ending: the items marked uploading are read again. Not every
         // drawn item: each read asks the sync client, and one that answers with another hint kept
-        // Arke and itself busy every few seconds, slowing the programs opening files there
+        // RoyExplorer and itself busy every few seconds, slowing the programs opening files there
         // (#1059). Items that came or went reload the folder, whose scan reads them all.
         self.reread_pending_items();
         cx.notify();

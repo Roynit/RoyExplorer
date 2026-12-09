@@ -558,7 +558,7 @@ impl NodeWrapper<'_> {
             .map(|s| StrWrapper::new(s, self.string_buffer))
     }
 
-    // Arke: the keyboard shortcut and the access key, which AccessKit has but this adapter left
+    // RoyExplorer: the keyboard shortcut and the access key, which AccessKit has but this adapter left
     // out, so a menu item's "Alt+Enter" and "R" reach screen readers.
     fn accelerator_key(&mut self) -> Option<StrWrapper<'_>> {
         self.node

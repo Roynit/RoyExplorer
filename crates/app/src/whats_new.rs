@@ -5,7 +5,7 @@
 //! RC or nightly build also carries its pending changesets (`build.rs`), since its changes aren't in
 //! the changelogs yet.
 //!
-//! The first time a stable or RC build runs after an update, Arke says so once
+//! The first time a stable or RC build runs after an update, RoyExplorer says so once
 //! (`Settings::whats_new_seen` remembers the version): an update that brings highlights (the new
 //! version's, or those of a feature release it went past) opens the page, one without (a fix
 //! release) only shows a notice that opens it, and so does a version whose
@@ -19,7 +19,7 @@
 
 use std::borrow::Cow;
 
-use arke_notes as notes;
+use royexplorer_notes as notes;
 
 pub(crate) use notes::{Block, Highlight, Release};
 
@@ -188,7 +188,7 @@ pub(crate) fn available_in(version: &str, localized: Option<&str>) -> Option<Rel
 /// Release asset name of the changelog in `lang` as it was when `version` was released
 /// (`cargo xtask publish` uploads and signs it). `None` for English, whose notes come on their own.
 fn localized_changelog_asset(lang: &str, version: &str) -> Option<String> {
-    (lang != "en").then(|| format!("arke-{version}-changelog.{lang}.md"))
+    (lang != "en").then(|| format!("royexplorer-{version}-changelog.{lang}.md"))
 }
 
 /// Fetches the changelog in `lang` from the release of `version`, once its signature checks out
@@ -259,14 +259,14 @@ pub(crate) fn since(all: &[Release], seen: Option<&str>, current: &str) -> Vec<R
         .collect()
 }
 
-/// What to do about What's new when Arke starts.
+/// What to do about What's new when RoyExplorer starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Startup {
     /// Nothing changed (or a dev build): leave the setting alone.
     Nothing,
     /// Remember this version without showing anything.
     Record,
-    /// Show what changed since the version Arke remembers (if any), then remember this one.
+    /// Show what changed since the version RoyExplorer remembers (if any), then remember this one.
     Show,
     /// As [`Self::Show`], but only a notice that opens the page: see [`show_as`].
     Notice,
@@ -569,7 +569,7 @@ mod tests {
 
     #[test]
     fn an_available_update_drops_the_virustotal_links() {
-        let body = "### Features\n\n- New thing\n\n### Fixes\n\n- A fix\n\n\nVirusTotal scans of this release:\n[arke.exe](https://www.virustotal.com/gui/file/x)";
+        let body = "### Features\n\n- New thing\n\n### Fixes\n\n- A fix\n\n\nVirusTotal scans of this release:\n[royexplorer.exe](https://www.virustotal.com/gui/file/x)";
         let r = available("0.4.0", body);
         assert_eq!(
             r.blocks,
@@ -614,11 +614,11 @@ mod tests {
         let asset = |lang| localized_changelog_asset(lang, "0.9.0");
         assert_eq!(
             asset("zh-TW").as_deref(),
-            Some("arke-0.9.0-changelog.zh-TW.md")
+            Some("royexplorer-0.9.0-changelog.zh-TW.md")
         );
         assert_eq!(
             asset("zh-CN").as_deref(),
-            Some("arke-0.9.0-changelog.zh-CN.md")
+            Some("royexplorer-0.9.0-changelog.zh-CN.md")
         );
         assert_eq!(asset("en"), None);
     }

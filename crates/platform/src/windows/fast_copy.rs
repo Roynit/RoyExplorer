@@ -89,7 +89,7 @@ use crate::types::{ItemFailure, OpProgress, Undo};
 /// The setting, mirrored for the file operation threads.
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Follows the "fast copy" setting: whether copies and moves take Arke's own fast path.
+/// Follows the "fast copy" setting: whether copies and moves take RoyExplorer's own fast path.
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
 }
@@ -177,7 +177,7 @@ pub(crate) fn copy(sources: &[PathBuf], dest: &Path, progress: &OpProgress) -> C
     copy_with(sources, dest, progress, true, enabled())
 }
 
-/// Whether this copy is Arke's to try, with fast copy `on` or off: any copy with it on, and with
+/// Whether this copy is RoyExplorer's to try, with fast copy `on` or off: any copy with it on, and with
 /// it off one with items from WSL, which the engine can't copy (see the module docs).
 pub(crate) fn takes(sources: &[PathBuf], on: bool) -> bool {
     on || sources.iter().any(|source| from_wsl(source))
@@ -317,7 +317,7 @@ pub(crate) fn copy_with(
 /// their sources (verify after copy pairs copies with sources by that order), then whatever else
 /// Windows reported creating. A copy only creates, so Windows' undo of it is a list to remove.
 pub(crate) fn merged_undo(fast: &Copied, dest: &Path, engine: Option<Undo>) -> Option<Undo> {
-    let folder = arke_core::path::key;
+    let folder = royexplorer_core::path::key;
     let dest = folder(&long(dest));
     let engine = match engine {
         Some(Undo::Remove(paths)) => paths,
@@ -367,7 +367,7 @@ impl Copied {
     /// those of sources count as made here, in their place among the others, and what is inside a
     /// copy goes with it. Anything else it made is returned.
     pub(crate) fn adopt(&mut self, created: Vec<PathBuf>) -> Vec<PathBuf> {
-        let key = arke_core::path::key;
+        let key = royexplorer_core::path::key;
         let keys: HashSet<String> = created.iter().map(|path| key(&long(path))).collect();
         for item in &self.denied {
             if let (Some(index), Some(name)) = (item.index, item.source.file_name()) {
@@ -489,7 +489,7 @@ impl Admit {
             return None;
         }
         let real = self.real_folder(source.parent()?)?.join(name);
-        if arke_core::path::is_within(&target.real, &real) {
+        if royexplorer_core::path::is_within(&target.real, &real) {
             return None;
         }
         let entry = find_one(&real)?;
@@ -516,7 +516,7 @@ impl Admit {
         // A WSL folder as given, `\\?\UNC\`: Windows can't follow a Linux symlink, so a path it
         // can list has none to resolve.
         let real = if from_wsl(folder) {
-            Some(arke_core::path::verbatim(folder))
+            Some(royexplorer_core::path::verbatim(folder))
         } else {
             local_letter(folder)
                 .then(|| real_path(folder))
@@ -535,7 +535,7 @@ pub(crate) fn absent(path: &Path) -> bool {
 
 /// `path` with every link resolved, `\\?\X:\...`; `None` when it isn't on a drive letter then.
 pub(crate) fn real_path(path: &Path) -> Option<PathBuf> {
-    std::fs::canonicalize(arke_core::path::verbatim(path))
+    std::fs::canonicalize(royexplorer_core::path::verbatim(path))
         .ok()
         .filter(|real| {
             matches!(real.components().next(), Some(Component::Prefix(p))
@@ -569,11 +569,11 @@ pub(crate) fn volume_root(path: &Path) -> Option<PathBuf> {
         unsafe { GetVolumePathNameW(&wide, buf) }.is_ok()
     }
     let mut buf = [0u16; 1024];
-    if !ask(path, &mut buf) && !ask(&arke_core::path::unverbatim(path), &mut buf) {
+    if !ask(path, &mut buf) && !ask(&royexplorer_core::path::unverbatim(path), &mut buf) {
         return None;
     }
     let len = buf.iter().position(|&c| c == 0)?;
-    let root = arke_core::path::unverbatim(Path::new(&OsString::from_wide(&buf[..len])));
+    let root = royexplorer_core::path::unverbatim(Path::new(&OsString::from_wide(&buf[..len])));
     let mut root = root.into_os_string();
     if !root.to_string_lossy().ends_with('\\') {
         root.push(r"\");
@@ -609,7 +609,7 @@ fn read_volume(root: &Path, ssd_only: bool) -> Option<Volume> {
 }
 
 /// Per volume (`\\?\Volume{GUID}\`), whether it is known to have no seek penalty. Asked once per
-/// volume while Arke runs: it is a property of the hardware.
+/// volume while RoyExplorer runs: it is a property of the hardware.
 static SOLID_STATE: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
 
 /// The volume is on a drive without a seek penalty (an SSD). `false` when that can't be read.
@@ -1121,7 +1121,7 @@ impl Plan {
     /// What failed, for the engine to try when it was refused with "access denied". Not from WSL:
     /// the engine can't copy that.
     fn denied(&self, fail: &Fail, sources: &[PathBuf]) -> Option<Denied> {
-        use arke_core::failure::FailReason;
+        use royexplorer_core::failure::FailReason;
         let item = &self.items[fail.item];
         let given = sources.get(item.index)?;
         if fail.failure.reason != FailReason::AccessDenied || from_wsl(given) {
@@ -1256,8 +1256,8 @@ impl State<'_> {
             self.full.store(true, Ordering::Relaxed);
         }
         let failure = ItemFailure::new(
-            arke_core::path::unverbatim(path),
-            arke_core::failure::from_hresult(error.code().0),
+            royexplorer_core::path::unverbatim(path),
+            royexplorer_core::failure::from_hresult(error.code().0),
             crate::windows::fileops::message(error),
         );
         self.failed.lock().push(Fail {
@@ -1275,8 +1275,8 @@ fn linux_special_failure(path: &Path) -> ItemFailure {
     use windows::Win32::Foundation::ERROR_NOT_SUPPORTED;
     let error = windows::core::Error::from(ERROR_NOT_SUPPORTED.to_hresult());
     ItemFailure::new(
-        arke_core::path::unverbatim(path),
-        arke_core::failure::FailReason::Other,
+        royexplorer_core::path::unverbatim(path),
+        royexplorer_core::failure::FailReason::Other,
         crate::windows::fileops::message(&error),
     )
 }
@@ -1321,7 +1321,7 @@ fn threads() -> usize {
 /// Part of a name that makes this engine, and only this one, refuse the item in tests, as security
 /// software does (#993).
 #[cfg(test)]
-pub(crate) const REFUSED: &str = "arke-refused";
+pub(crate) const REFUSED: &str = "royexplorer-refused";
 
 #[cfg(test)]
 fn refuse_for_test(src: &Path) -> windows::core::Result<()> {
@@ -1377,7 +1377,7 @@ const fn no_buffering(size: u64, same_refs_volume: bool) -> bool {
 }
 
 /// Per volume root, whether it is ReFS (which includes a Dev Drive). The file system of a mounted
-/// volume doesn't change while Arke runs, so each root is asked once.
+/// volume doesn't change while RoyExplorer runs, so each root is asked once.
 static REFS_ROOTS: Mutex<Vec<(PathBuf, bool)>> = Mutex::new(Vec::new());
 
 /// Whether the volume mounted at `root` is ReFS. `false` when that can't be read.
@@ -1598,7 +1598,7 @@ mod tests {
     impl Scratch {
         fn new(tag: &str) -> Self {
             let guard = tempfile::Builder::new()
-                .prefix(&format!("arke-test-fastcopy-{tag}-"))
+                .prefix(&format!("royexplorer-test-fastcopy-{tag}-"))
                 .tempdir()
                 .unwrap();
             let dir = guard.path().to_path_buf();
@@ -1769,7 +1769,7 @@ mod tests {
             PathBuf::from(r"\\wsl.localhost\Ubuntu\home\me\link"),
             "reported as the user sees it"
         );
-        assert_eq!(failure.reason, arke_core::failure::FailReason::Other);
+        assert_eq!(failure.reason, royexplorer_core::failure::FailReason::Other);
         let file = plan.add(
             1,
             PathBuf::from(r"\\?\UNC\wsl.localhost\Ubuntu\home\me\a.txt"),
@@ -2055,7 +2055,7 @@ mod tests {
     }
 
     /// Timing for 10,000 small files in 100 folders, this engine against Windows'. Run with
-    /// `cargo test -p arke-app --bin arke fast_copy_timing -- --ignored --nocapture`.
+    /// `cargo test -p royexplorer-app --bin royexplorer fast_copy_timing -- --ignored --nocapture`.
     #[test]
     #[ignore = "benchmark: writes 20,000 files to %TEMP%"]
     #[expect(

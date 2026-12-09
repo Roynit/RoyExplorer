@@ -20,8 +20,8 @@
 //!   in place works), and then goes to the engine too.
 //!
 //! Everything else goes to the Windows engine. An item bigger than its drive's bin may hold at
-//! all is the exception: Windows would delete it permanently (asking behind Arke's window, or not
-//! at all without confirmations), so the caller keeps it and Arke asks instead. The fast path
+//! all is the exception: Windows would delete it permanently (asking behind RoyExplorer's window, or not
+//! at all without confirmations), so the caller keeps it and RoyExplorer asks instead. The fast path
 //! already has the size for that; for items it leaves to the engine before measuring them,
 //! [`Limits`] sums the size, stopping as soon as it is past the limit. A bin that is merely full is
 //! no reason: like Windows, the fast path makes room by deleting the oldest items for good
@@ -53,7 +53,7 @@ use crate::windows::bin_usage::{Stamp, tracker};
 /// The setting, mirrored for the file operation threads.
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Follows the "fast recycle" setting: whether deletes to the Recycle Bin take Arke's own path.
+/// Follows the "fast recycle" setting: whether deletes to the Recycle Bin take RoyExplorer's own path.
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
 }
@@ -73,7 +73,7 @@ const PROBE_RECORDS: usize = 8;
 
 /// Puts `path` in its drive's Recycle Bin directly. Returns where it went (the `$R` item), or
 /// `None` when this path isn't eligible or anything failed before it moved, so the Windows
-/// engine should handle it. One item as a batch of its own (Arke deletes through [`Batch`]).
+/// engine should handle it. One item as a batch of its own (RoyExplorer deletes through [`Batch`]).
 #[cfg(test)]
 pub(crate) fn recycle(path: &Path) -> Option<PathBuf> {
     let mut batch = Batch::default();
@@ -119,7 +119,7 @@ impl Outcome {
 /// (they all change the same bin folder).
 #[derive(Default)]
 pub(crate) struct Batch {
-    /// This user's SID, if Group Policy leaves the bin to Arke; looked up when first needed.
+    /// This user's SID, if Group Policy leaves the bin to RoyExplorer; looked up when first needed.
     user: std::cell::OnceCell<Option<String>>,
     /// Per drive root; `None` for a drive whose bin stays with the engine.
     drives: std::collections::HashMap<PathBuf, Option<Drive>>,
@@ -160,7 +160,7 @@ impl Batch {
             declined(|| format!("{}: policy or user", path.display()));
             return Outcome::UNMEASURED;
         };
-        // Windows was seen not counting an item moved to a bin: the engine, until Arke restarts.
+        // Windows was seen not counting an item moved to a bin: the engine, until RoyExplorer restarts.
         if !counted().allowed() {
             declined(|| format!("{}: Windows was seen not counting", path.display()));
             return Outcome::UNMEASURED;
@@ -206,7 +206,7 @@ impl Batch {
                 declined(|| format!("{}: bin full, can't free {need}", path.display()));
                 return Outcome::MEASURED;
             }
-            // Windows would delete it permanently: Arke asks instead.
+            // Windows would delete it permanently: RoyExplorer asks instead.
             Room::TooBig => return Outcome::TooBig,
         }
         let Some(placed) = place(path, &drive.bin, size) else {
@@ -242,8 +242,8 @@ impl Batch {
                     declined(|| format!("{}: count unchanged in an empty bin", path.display()));
                 }
                 let back = move_no_replace(
-                    &arke_core::path::verbatim(&placed.item),
-                    &arke_core::path::verbatim(path),
+                    &royexplorer_core::path::verbatim(&placed.item),
+                    &royexplorer_core::path::verbatim(path),
                 );
                 if back.is_ok() {
                     let _ = fs::remove_file(&placed.info);
@@ -483,7 +483,12 @@ fn place(path: &Path, bin: &Path, size: u64) -> Option<Placed> {
         return None;
     };
     let deleted = now_filetime();
-    let record = encode(VERSION, size, deleted, &arke_core::path::unverbatim(path));
+    let record = encode(
+        VERSION,
+        size,
+        deleted,
+        &royexplorer_core::path::unverbatim(path),
+    );
     // The whole record must be in place before anything moves: after it is closed (when
     // antivirus may still take it away) it is still there at full length. Only its metadata
     // is read: reading it back opened it again right after it was written, which real-time
@@ -509,8 +514,8 @@ fn place(path: &Path, bin: &Path, size: u64) -> Option<Placed> {
         return None;
     };
     if let Err(err) = move_no_replace(
-        &arke_core::path::verbatim(path),
-        &arke_core::path::verbatim(&item),
+        &royexplorer_core::path::verbatim(path),
+        &royexplorer_core::path::verbatim(&item),
     ) {
         declined(|| format!("{}: rename failed: {err}", path.display()));
         log::info!(
@@ -550,7 +555,7 @@ fn room(used: u64, mine: u64, size: u64, max_mb: u32) -> Room {
     // which is never done. What Windows does with a selection bigger than the bin isn't known for
     // sure (one report says it asks "These items are too big to recycle" about all of them); it
     // is to be checked on a VM. Until then the items past the maximum count as too big, like a
-    // single item that doesn't fit, and Arke asks before deleting them for good.
+    // single item that doesn't fit, and RoyExplorer asks before deleting them for good.
     if mine.saturating_add(size) > max {
         return Room::TooBig;
     }
@@ -719,7 +724,7 @@ impl Layout {
     }
 }
 
-/// Verdicts per bin folder for this run of Arke.
+/// Verdicts per bin folder for this run of RoyExplorer.
 static LAYOUTS: LazyLock<parking_lot::Mutex<std::collections::HashMap<PathBuf, bool>>> =
     LazyLock::new(Default::default);
 
@@ -778,7 +783,7 @@ fn tree_size_over(dir: &Path, limit: u64) -> Option<bool> {
 /// Like [`tree_size`], but stops once the total is past `limit` and returns the total so far.
 fn tree_size_upto(dir: &Path, limit: u64) -> Option<u64> {
     let mut total = 0u64;
-    let mut pending = vec![arke_core::path::verbatim(dir)];
+    let mut pending = vec![royexplorer_core::path::verbatim(dir)];
     while let Some(dir) = pending.pop() {
         for entry in fs::read_dir(&dir).ok()? {
             let entry = entry.ok()?;
@@ -1160,7 +1165,7 @@ pub(crate) fn head(bytes: &[u8]) -> Option<Head> {
 
 /// The `$I` bytes for an item of `size` bytes deleted at `deleted` (FILETIME) from `path`.
 pub(crate) fn encode(version: i64, size: u64, deleted: i64, path: &Path) -> Vec<u8> {
-    let path = arke_core::wide(path);
+    let path = royexplorer_core::wide(path);
     let mut out = Vec::with_capacity(28 + path.len() * 2);
     out.extend_from_slice(&version.to_le_bytes());
     out.extend_from_slice(&size.to_le_bytes());
@@ -1205,9 +1210,9 @@ fn decode(bytes: &[u8]) -> Option<Record> {
 ///
 /// On a version not seen before, the first item moved to a bin is checked: Windows' item count
 /// for that drive (`SHQueryRecycleBinW`, which lists the whole bin, so it is slow on a big one)
-/// must go up. The version is then noted in `%LOCALAPPDATA%\Arke\bin-usage\counted.txt` and never
+/// must go up. The version is then noted in `%LOCALAPPDATA%\RoyExplorer\bin-usage\counted.txt` and never
 /// checked again. If Windows didn't count it, the item is put back and every later one goes to
-/// the engine until Arke restarts; that isn't noted, since it may have been a one-off (the bin
+/// the engine until RoyExplorer restarts; that isn't noted, since it may have been a one-off (the bin
 /// emptied at the same moment). A bin that was empty proves nothing that way (the shell may not
 /// have noticed its first item yet): the item is put back and the rest of that delete goes to
 /// the engine, but the fast path stays on and the next delete checks again.
@@ -1260,7 +1265,7 @@ impl Counted {
         self.check() == Check::Confirmed
     }
 
-    /// The fast path may be used: Windows wasn't seen failing to count an item since Arke started.
+    /// The fast path may be used: Windows wasn't seen failing to count an item since RoyExplorer started.
     fn allowed(&self) -> bool {
         self.check() != Check::Failed
     }
@@ -1327,7 +1332,7 @@ fn counted() -> &'static Counted {
     &COUNTED
 }
 
-/// Starts summing the system drive's bin in the background a little after Arke starts, so the
+/// Starts summing the system drive's bin in the background a little after RoyExplorer starts, so the
 /// first delete there doesn't wait for it. Other drives start on their first delete (their disks
 /// may be asleep). Nothing happens with the fast Recycle Bin off.
 pub fn warm_up() {
@@ -1390,7 +1395,7 @@ pub mod test_support {
         /// the bin.
         pub fn new(tag: &str) -> Self {
             purge_leftovers(tag);
-            let guard = crate::windows::long_tempdir(&format!("arke-test-fastbin-{tag}-"));
+            let guard = crate::windows::long_tempdir(&format!("royexplorer-test-fastbin-{tag}-"));
             let primed = prime_bin();
             Self(guard.path().to_path_buf(), primed, guard)
         }
@@ -1411,8 +1416,10 @@ pub mod test_support {
     /// machine such as a CI runner has an empty bin. The file comes from a folder of its own, so
     /// it never shows among what a test finds from its sandbox.
     fn prime_bin() -> Vec<crate::types::RecycledItem> {
-        let dir = crate::windows::long_temp_dir()
-            .join(format!("arke-test-fastbin-prime-{}", std::process::id()));
+        let dir = crate::windows::long_temp_dir().join(format!(
+            "royexplorer-test-fastbin-prime-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&dir);
         if fs::create_dir_all(&dir).is_err() {
             return Vec::new();
@@ -1638,14 +1645,14 @@ pub mod test_support {
     /// Bin items an earlier, interrupted run of the test `tag` left: their origin is one of its
     /// sandboxes (which may be gone by now). Long paths come back from the bin with `\\?\`.
     pub(crate) fn purge_leftovers(tag: &str) {
-        let prefix = format!("arke-test-fastbin-{tag}-");
+        let prefix = format!("royexplorer-test-fastbin-{tag}-");
         let Ok(items) = crate::windows::recycle::list() else {
             return;
         };
         let stale: Vec<crate::types::RecycledItem> = items
             .into_iter()
             .filter(|item| {
-                let from = arke_core::path::unverbatim(&item.from);
+                let from = royexplorer_core::path::unverbatim(&item.from);
                 from.starts_with(crate::windows::long_temp_dir())
                     && from
                         .components()
@@ -1686,7 +1693,7 @@ mod tests {
     /// above it is one. While it is held, neither can be renamed away, and files still go in.
     #[test]
     fn a_held_folder_is_no_link_and_stays_put() {
-        let tmp = crate::windows::long_tempdir("arke-test-hold-");
+        let tmp = crate::windows::long_tempdir("royexplorer-test-hold-");
         let root = tmp.path();
         let bin = root.join(r"bin\me");
         fs::create_dir_all(&bin).unwrap();
@@ -1832,7 +1839,7 @@ mod tests {
         failing.fail();
         assert!(
             !failing.allowed() && !failing.confirmed(),
-            "off until Arke restarts"
+            "off until RoyExplorer restarts"
         );
         assert!(
             Counted::new(Some(file), "10.0.22631".into()).allowed(),
@@ -1918,7 +1925,7 @@ mod tests {
 
     impl Scratch {
         fn new(tag: &str) -> Self {
-            let guard = crate::windows::long_tempdir(&format!("arke-test-binlimit-{tag}-"));
+            let guard = crate::windows::long_tempdir(&format!("royexplorer-test-binlimit-{tag}-"));
             Self(guard.path().to_path_buf(), guard)
         }
     }
@@ -2201,7 +2208,7 @@ mod tests {
         assert!(recycled_from(&sb.0).is_empty(), "no record left behind");
     }
 
-    /// Recycles `path` through the Windows engine (silent), like Arke does without the fast path.
+    /// Recycles `path` through the Windows engine (silent), like RoyExplorer does without the fast path.
     fn engine(paths: Vec<PathBuf>) -> Result<OpOutcome, String> {
         crate::windows::fileops::perform(
             &FileOp::Delete {
@@ -2478,7 +2485,7 @@ mod tests {
     fn long_paths_follow_the_engine() {
         let sb = Sandbox::new("long");
         let deep = |dir: &Path| -> PathBuf {
-            let mut path = arke_core::path::verbatim(dir);
+            let mut path = royexplorer_core::path::verbatim(dir);
             for _ in 0..6 {
                 path.push("a".repeat(45));
             }
@@ -2487,10 +2494,15 @@ mod tests {
             path
         };
         let (engine_item, fast_item) = twin(&sb, deep);
-        assert!(arke_core::path::unverbatim(&fast_item).as_os_str().len() > 260);
-        let engine_result = engine(vec![arke_core::path::unverbatim(&engine_item)]);
+        assert!(
+            royexplorer_core::path::unverbatim(&fast_item)
+                .as_os_str()
+                .len()
+                > 260
+        );
+        let engine_result = engine(vec![royexplorer_core::path::unverbatim(&engine_item)]);
         let engine_moved = !engine_item.exists();
-        let fast_now = recycle(&arke_core::path::unverbatim(&fast_item));
+        let fast_now = recycle(&royexplorer_core::path::unverbatim(&fast_item));
         eprintln!("engine: {engine_result:?}, moved {engine_moved}; fast: {fast_now:?}");
         assert_eq!(
             fast_now.is_some(),
@@ -2500,7 +2512,7 @@ mod tests {
         if let Some(now) = fast_now {
             let back = Undo::PutBack(vec![PutBack {
                 now: now.to_string_lossy().into_owned(),
-                parent: arke_core::path::unverbatim(fast_item.parent().unwrap()),
+                parent: royexplorer_core::path::unverbatim(fast_item.parent().unwrap()),
                 name: "a".repeat(45),
             }]);
             assert_eq!(
@@ -2585,7 +2597,7 @@ mod tests {
     }
 
     /// Timing against the engine on the same kind of folder. Run with
-    /// `cargo test -p arke-app --bin arke fast_recycle_timing -- --ignored --nocapture`.
+    /// `cargo test -p royexplorer-app --bin royexplorer fast_recycle_timing -- --ignored --nocapture`.
     #[test]
     #[ignore = "benchmark: writes 20,000 files to %TEMP% and uses the Recycle Bin"]
     #[expect(
@@ -2609,18 +2621,18 @@ mod tests {
         purge(&recycled_from(&sb.0));
     }
 
-    /// `count` small files named `arke-test-<tag>-NNNNN.txt` directly in the sandbox.
+    /// `count` small files named `royexplorer-test-<tag>-NNNNN.txt` directly in the sandbox.
     fn loose_files(sb: &Sandbox, tag: &str, count: usize) -> Vec<PathBuf> {
         (0..count)
             .map(|i| {
-                let path = sb.0.join(format!("arke-test-{tag}-{i:05}.txt"));
+                let path = sb.0.join(format!("royexplorer-test-{tag}-{i:05}.txt"));
                 fs::write(&path, b"x").unwrap();
                 path
             })
             .collect()
     }
 
-    /// Deletes `paths` to the bin the way Arke's own progress does it.
+    /// Deletes `paths` to the bin the way RoyExplorer's own progress does it.
     fn delete_tracked(
         paths: Vec<PathBuf>,
         progress: &std::sync::Arc<crate::types::OpProgress>,
@@ -2675,7 +2687,7 @@ mod tests {
     }
 
     /// Timing for 20,000 loose files in one delete. Run with
-    /// `cargo test -p arke-app --bin arke loose_files_timing -- --ignored --nocapture`.
+    /// `cargo test -p royexplorer-app --bin royexplorer loose_files_timing -- --ignored --nocapture`.
     #[test]
     #[ignore = "benchmark: writes 20,000 files to %TEMP% and uses the Recycle Bin"]
     #[expect(

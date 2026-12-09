@@ -6,12 +6,12 @@ use rust_i18n::t;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use arke_core::format::format_count;
-use arke_core::search::MAX_HITS;
 use gpui::{
     AnyElement, App, ClickEvent, Context, MouseButton, MouseDownEvent, Pixels, SharedString,
     Window, div, prelude::*, px, svg,
 };
+use royexplorer_core::format::format_count;
+use royexplorer_core::search::MAX_HITS;
 
 use super::super::fold::{self, Info, RowLayout, RowParts, SelectionLayout, SelectionParts};
 use super::super::layout;
@@ -733,12 +733,12 @@ impl Explorer {
         let layout = fold::row_layout(room, share, &parts);
         // Once per change: the row draws on every hover.
         let seen = (path, info, tools, share, layout);
-        if log::log_enabled!(target: "arke::fold", log::Level::Debug)
+        if log::log_enabled!(target: "royexplorer::fold", log::Level::Debug)
             && self.row_slots.logged.replace(Some(seen)) != Some(seen)
         {
             let (info_width, tools_width) = parts.widths(&layout);
             log::debug!(
-                target: "arke::fold",
+                target: "royexplorer::fold",
                 "room {room} = path slot {path} + info {info} + tools {tools}; path bar's share \
                  {share}, info {info_width} and tools {tools_width} wide: {layout:?}",
             );
@@ -883,7 +883,7 @@ impl Explorer {
         if entry.is_dir_like() {
             return Some((model.path.join(&*entry.name), true));
         }
-        arke_core::tree::parent(&entry.name).map(|parent| (model.path.join(parent), false))
+        royexplorer_core::tree::parent(&entry.name).map(|parent| (model.path.join(parent), false))
     }
 
     /// The program, batch script or shortcut item `ix` is, which opens files dropped on it

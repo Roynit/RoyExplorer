@@ -1,32 +1,32 @@
-//! Arke's identity on the taskbar: its AppUserModelID, and what a pinned window starts (#589).
+//! RoyExplorer's identity on the taskbar: its AppUserModelID, and what a pinned window starts (#589).
 //!
 //! Without one, Windows groups and pins a window by the process it belongs to and pins that
-//! process's command line. Windows opened later by the resident Arke belong to `arke.exe
-//! --background`, so a pin made from one of them started Arke in the background: no window, and
-//! nothing seemed to happen. Each window now names Arke's ID and the relaunch command, a plain
-//! `arke.exe`; Windows only uses a window's relaunch command when the window has an ID of its own.
+//! process's command line. Windows opened later by the resident RoyExplorer belong to `royexplorer.exe
+//! --background`, so a pin made from one of them started RoyExplorer in the background: no window, and
+//! nothing seemed to happen. Each window now names RoyExplorer's ID and the relaunch command, a plain
+//! `royexplorer.exe`; Windows only uses a window's relaunch command when the window has an ID of its own.
 //! The process takes the same ID (its jump list is the one shown on that taskbar button), and so do
-//! the shortcuts Arke and its installer make, so a pin from the Start menu groups with the windows.
+//! the shortcuts RoyExplorer and its installer make, so a pin from the Start menu groups with the windows.
 //!
-//! The installed copy (the installer's) is `Koimsurai.Arke`; any other copy (portable, winget's,
+//! The installed copy (the installer's) is `Roynit.RoyExplorer`; any other copy (portable, winget's,
 //! a build) gets an ID of its own from where its exe is, so two copies don't share a taskbar
 //! button or a jump list, as before when Windows derived the ID from the exe path.
 //!
 //! A window's properties must be taken off before it is gone, or Windows keeps them: that is done
 //! as it is destroyed ([`forget_window`]).
 //!
-//! Pins made before Arke had its ID are shortcuts without one: Windows would show them as a
-//! button apart from Arke's windows. Once per ID, Arke gives its ID to the user's pinned shortcuts
+//! Pins made before RoyExplorer had its ID are shortcuts without one: Windows would show them as a
+//! button apart from RoyExplorer's windows. Once per ID, RoyExplorer gives its ID to the user's pinned shortcuts
 //! that start this very exe ([`update_shortcuts`]), as Chromium does when its ID changes: the
 //! taskbar's own pins and the shortcuts Windows made for pins of programs that had none, plus
-//! Arke's Start menu shortcut. A pin of a window that took `--background` along loses it there,
+//! RoyExplorer's Start menu shortcut. A pin of a window that took `--background` along loses it there,
 //! so it opens a window again. Shortcuts of anything else are never opened for writing, and no
 //! pin is made or removed.
 
 use std::path::{Path, PathBuf};
 
-use arke_core::wide;
 use parking_lot::Mutex;
+use royexplorer_core::wide;
 use windows::Win32::Foundation::{E_OUTOFMEMORY, HWND, PROPERTYKEY};
 use windows::Win32::Storage::EnhancedStorage::{
     PKEY_AppUserModel_ID, PKEY_AppUserModel_RelaunchCommand,
@@ -39,13 +39,13 @@ use windows::core::PCWSTR;
 
 use crate::types::WindowRef;
 
-/// The installed copy's ID (the installer's shortcuts carry it too, `installer/arke.iss`).
-pub const INSTALLED: &str = "Koimsurai.Arke";
+/// The installed copy's ID (the installer's shortcuts carry it too, `installer/royexplorer.iss`).
+pub const INSTALLED: &str = "Roynit.RoyExplorer";
 
-/// What a relaunch shows: Arke's name.
-const DISPLAY_NAME: &str = "Arke";
+/// What a relaunch shows: RoyExplorer's name.
+const DISPLAY_NAME: &str = "RoyExplorer";
 
-/// The window properties Arke sets, the ID first.
+/// The window properties RoyExplorer sets, the ID first.
 const KEYS: [PROPERTYKEY; 4] = [
     PKEY_AppUserModel_ID,
     PKEY_AppUserModel_RelaunchCommand,
@@ -53,7 +53,7 @@ const KEYS: [PROPERTYKEY; 4] = [
     PKEY_AppUserModel_RelaunchIconResource,
 ];
 
-/// Arke's windows with properties set ([`label_window`]), by HWND.
+/// RoyExplorer's windows with properties set ([`label_window`]), by HWND.
 static LABELED: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
 /// The ID of the copy at `exe`: [`INSTALLED`] for the installer's copy (`installed`), else one of
@@ -65,7 +65,7 @@ pub fn for_exe(exe: &Path, installed: bool) -> String {
     let path = exe.to_string_lossy().to_lowercase();
     format!(
         "{INSTALLED}.{:016x}",
-        arke_core::hash::fnv1a(path.as_bytes())
+        royexplorer_core::hash::fnv1a(path.as_bytes())
     )
 }
 
@@ -115,8 +115,8 @@ fn store_of(hwnd: isize) -> Option<IPropertyStore> {
     }
 }
 
-/// Gives `window`, one of Arke's live windows, the ID `id` and the relaunch command of the exe at
-/// `exe`: pinned, it starts a plain `arke.exe` with its icon. UI thread.
+/// Gives `window`, one of RoyExplorer's live windows, the ID `id` and the relaunch command of the exe at
+/// `exe`: pinned, it starts a plain `royexplorer.exe` with its icon. UI thread.
 pub fn label_window(window: WindowRef, id: &str, exe: &Path) {
     let hwnd = window.raw();
     let Some(store) = store_of(hwnd) else {
@@ -220,7 +220,7 @@ fn is_lnk(path: &Path) -> bool {
 /// spelled (case, `/`, `\\?\`). An empty target (a shortcut to something that isn't a file) never
 /// is.
 pub fn starts_exe(target: &Path, exe: &Path) -> bool {
-    !target.as_os_str().is_empty() && arke_core::path::same(target, exe)
+    !target.as_os_str().is_empty() && royexplorer_core::path::same(target, exe)
 }
 
 /// What [`update_shortcuts`] did.
@@ -228,14 +228,14 @@ pub fn starts_exe(target: &Path, exe: &Path) -> bool {
 pub struct ShortcutsUpdated {
     /// The shortcuts that now carry the ID.
     pub updated: Vec<PathBuf>,
-    /// Arke's shortcuts that couldn't be read or written (read-only, say); each is logged.
+    /// RoyExplorer's shortcuts that couldn't be read or written (read-only, say); each is logged.
     pub failed: usize,
 }
 
 /// Gives each of `shortcuts` that starts the exe `exe` the ID `id`, when it doesn't carry it yet,
-/// and saves it. Arguments that `process_flags` says are only the flags of one of Arke's own
+/// and saves it. Arguments that `process_flags` says are only the flags of one of RoyExplorer's own
 /// processes (`--background`: what a pin of a window took along before the ID) go too, as such a
-/// pin started Arke with no window. Any other shortcut is only read. Background thread;
+/// pin started RoyExplorer with no window. Any other shortcut is only read. Background thread;
 /// initializes COM.
 pub fn update_shortcuts(
     shortcuts: &[PathBuf],
@@ -276,13 +276,13 @@ fn update_shortcut(
     let link: IShellLinkW = unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }?;
     let file: IPersistFile = link.cast()?;
     let path_w = wide(path.as_os_str());
-    // Read only: the file is written below only if it is Arke's.
+    // Read only: the file is written below only if it is RoyExplorer's.
     // SAFETY: a COM call on the link; path_w is NUL-terminated and outlives it.
     unsafe { file.Load(PCWSTR(path_w.as_ptr()), STGM_READ) }?;
     if !target_of(&link).is_some_and(|target| starts_exe(&target, exe)) {
         return Ok(false);
     }
-    // Arke's: loaded again to write, since a shortcut loaded to read keeps its properties
+    // RoyExplorer's: loaded again to write, since a shortcut loaded to read keeps its properties
     // read-only (setting the ID failed with STG_E_ACCESSDENIED).
     // SAFETY: as above.
     unsafe { file.Load(PCWSTR(path_w.as_ptr()), STGM_READWRITE) }?;
@@ -368,19 +368,19 @@ mod tests {
 
     #[test]
     fn only_this_exe_counts() {
-        let exe = Path::new(r"C:\Program Files\Arke\arke.exe");
+        let exe = Path::new(r"C:\Program Files\RoyExplorer\royexplorer.exe");
         for same in [
-            r"C:\Program Files\Arke\arke.exe",
-            r"c:\program files\arke\ARKE.EXE",
-            r"C:/Program Files/Arke/arke.exe",
-            r"\\?\C:\Program Files\Arke\arke.exe",
+            r"C:\Program Files\RoyExplorer\royexplorer.exe",
+            r"c:\program files\royexplorer\ROYEXPLORER.EXE",
+            r"C:/Program Files/RoyExplorer/royexplorer.exe",
+            r"\\?\C:\Program Files\RoyExplorer\royexplorer.exe",
         ] {
             assert!(starts_exe(Path::new(same), exe), "{same}");
         }
         for other in [
-            r"C:\Program Files\Arke\unins000.exe",
-            r"D:\Tools\Arke\arke.exe",
-            r"C:\Program Files\Arke\arke.exe.bak",
+            r"C:\Program Files\RoyExplorer\unins000.exe",
+            r"D:\Tools\RoyExplorer\royexplorer.exe",
+            r"C:\Program Files\RoyExplorer\royexplorer.exe.bak",
             r"C:\Windows\explorer.exe",
             "",
         ] {
@@ -391,7 +391,7 @@ mod tests {
     /// A folder under %TEMP% for one test; only it is ever touched.
     fn scratch(tag: &str) -> tempfile::TempDir {
         tempfile::Builder::new()
-            .prefix(&format!("arke-test-pins-{tag}-"))
+            .prefix(&format!("royexplorer-test-pins-{tag}-"))
             .tempdir()
             .unwrap()
     }
@@ -404,7 +404,7 @@ mod tests {
         std::fs::create_dir_all(taskbar.join("sub")).unwrap();
         std::fs::create_dir_all(implicit.join("abc").join("deeper").join("too deep")).unwrap();
         for file in [
-            taskbar.join("Arke.lnk"),
+            taskbar.join("RoyExplorer.lnk"),
             taskbar.join("notes.txt"),
             taskbar.join("sub").join("Nested.lnk"),
             implicit.join("abc").join("Program.LNK"),
@@ -417,7 +417,10 @@ mod tests {
         ] {
             std::fs::write(&file, b"").unwrap();
         }
-        assert_eq!(shortcuts_in(&taskbar, false), [taskbar.join("Arke.lnk")]);
+        assert_eq!(
+            shortcuts_in(&taskbar, false),
+            [taskbar.join("RoyExplorer.lnk")]
+        );
         assert_eq!(
             shortcuts_in(&implicit, true),
             [
@@ -480,14 +483,14 @@ mod tests {
         let _com = crate::windows::fileops::Com::init().unwrap();
         let dir = scratch("update");
         // In long form, as a shortcut gives its target: %TEMP% can be an 8.3 path (`RUNNER~1`).
-        let root = arke_core::path::unverbatim(&std::fs::canonicalize(dir.path()).unwrap());
-        let exe = root.join("arke.txt");
+        let root = royexplorer_core::path::unverbatim(&std::fs::canonicalize(dir.path()).unwrap());
+        let exe = root.join("royexplorer.txt");
         let other = root.join("other.txt");
         std::fs::write(&exe, b"").unwrap();
         std::fs::write(&other, b"").unwrap();
         let link = |name: &str| root.join(name);
         make_link(&link("plain.lnk"), &exe, "", None);
-        make_link(&link("old.lnk"), &exe, "", Some("Koimsurai.Arke.old"));
+        make_link(&link("old.lnk"), &exe, "", Some("Roynit.RoyExplorer.old"));
         make_link(&link("background.lnk"), &exe, "--background", None);
         make_link(&link("folder.lnk"), &exe, r#""C:\Work""#, None);
         make_link(&link("current.lnk"), &exe, "", Some(INSTALLED));
@@ -521,7 +524,7 @@ mod tests {
         assert_eq!(
             read_link(&link("background.lnk")),
             (INSTALLED.to_owned(), String::new()),
-            "a pin that started Arke with no window starts a plain one"
+            "a pin that started RoyExplorer with no window starts a plain one"
         );
         assert_eq!(
             read_link(&link("folder.lnk")),
@@ -546,24 +549,27 @@ mod tests {
     #[test]
     fn the_installed_copy_has_the_installers_id() {
         assert_eq!(
-            for_exe(Path::new(r"C:\Program Files\Arke\arke.exe"), true),
-            "Koimsurai.Arke"
+            for_exe(
+                Path::new(r"C:\Program Files\RoyExplorer\royexplorer.exe"),
+                true
+            ),
+            "Roynit.RoyExplorer"
         );
     }
 
     #[test]
     fn another_copy_has_an_id_of_its_own_from_its_path() {
-        let portable = for_exe(Path::new(r"D:\Tools\Arke\arke.exe"), false);
-        assert!(portable.starts_with("Koimsurai.Arke."), "{portable}");
+        let portable = for_exe(Path::new(r"D:\Tools\RoyExplorer\royexplorer.exe"), false);
+        assert!(portable.starts_with("Roynit.RoyExplorer."), "{portable}");
         assert_ne!(portable, INSTALLED);
         assert_eq!(
             portable,
-            for_exe(Path::new(r"d:\tools\ARKE\Arke.exe"), false),
+            for_exe(Path::new(r"d:\tools\ROYEXPLORER\RoyExplorer.exe"), false),
             "the same exe however it is spelled"
         );
         assert_ne!(
             portable,
-            for_exe(Path::new(r"D:\Build\target\debug\arke.exe"), false),
+            for_exe(Path::new(r"D:\Build\target\debug\royexplorer.exe"), false),
             "a build elsewhere is another copy"
         );
         // Windows takes at most 128 characters, without spaces.
@@ -584,12 +590,18 @@ mod tests {
 
     #[test]
     fn a_pin_starts_the_exe_alone() {
-        let exe = Path::new(r"C:\Program Files\Arke\arke.exe");
-        assert_eq!(relaunch_command(exe), r#""C:\Program Files\Arke\arke.exe""#);
+        let exe = Path::new(r"C:\Program Files\RoyExplorer\royexplorer.exe");
+        assert_eq!(
+            relaunch_command(exe),
+            r#""C:\Program Files\RoyExplorer\royexplorer.exe""#
+        );
         assert!(
             !relaunch_command(exe).contains("--"),
             "never the resident process's flags"
         );
-        assert_eq!(icon_resource(exe), r"C:\Program Files\Arke\arke.exe,0");
+        assert_eq!(
+            icon_resource(exe),
+            r"C:\Program Files\RoyExplorer\royexplorer.exe,0"
+        );
     }
 }

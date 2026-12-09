@@ -1,7 +1,7 @@
-//! Settings > About > "Remove Arke from this PC": a danger button and a confirmation dialog that
+//! Settings > About > "Remove RoyExplorer from this PC": a danger button and a confirmation dialog that
 //! lists what goes (from `uninstall::plan`, so it matches what runs), with "Keep my settings".
 //!
-//! Confirming starts `arke --uninstall --wait-pid <this process>` and quits; that process removes
+//! Confirming starts `royexplorer --uninstall --wait-pid <this process>` and quits; that process removes
 //! everything once this one is gone and shows the summary (`uninstall.rs`).
 
 use gpui::{App, ClickEvent, Context, FocusHandle, KeyBinding, Window, actions, div, prelude::*};
@@ -65,7 +65,7 @@ impl SettingsPanel {
         });
         let (tx, rx) = flume::bounded(1);
         crate::explorer::spawn_thread("uninstall-service-check", move || {
-            let _ = tx.send(arke_indexd::client::installed());
+            let _ = tx.send(royexplorer_indexd::client::installed());
         });
         cx.spawn(async move |this, cx| {
             if let Ok(installed) = rx.recv_async().await {
@@ -102,7 +102,7 @@ impl SettingsPanel {
         }
     }
 
-    /// "Remove Arke": hands over to `arke --uninstall` and quits.
+    /// "Remove RoyExplorer": hands over to `royexplorer --uninstall` and quits.
     fn confirm_uninstall(&mut self, cx: &mut Context<Self>) {
         let Some(ask) = self.uninstall.as_mut() else {
             return;
@@ -135,7 +135,7 @@ impl SettingsPanel {
         let steps = uninstall::plan(&machine, ask.keep_settings);
         let items = steps
             .iter()
-            .filter(|s| !matches!(s, Step::QuitArke))
+            .filter(|s| !matches!(s, Step::QuitRoyExplorer))
             .map(|step| {
                 let kept = matches!(
                     step,

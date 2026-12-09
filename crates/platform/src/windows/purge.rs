@@ -1,5 +1,5 @@
 //! Permanent delete (Shift+Delete, and deleting from the Recycle Bin; already confirmed by
-//! Arke), done with a custom walk instead of the Windows copy engine.
+//! RoyExplorer), done with a custom walk instead of the Windows copy engine.
 //!
 //! `IFileOperation` fails on trees full of links, such as pnpm's `node_modules` junctions:
 //! it shows "Could not find this item" for dangling links, and after Skip the parent folder
@@ -23,8 +23,8 @@ use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-use arke_core::fs::Fs as _;
-use arke_core::{EntryKind, RealFs};
+use royexplorer_core::fs::Fs as _;
+use royexplorer_core::{EntryKind, RealFs};
 
 use crate::types::{ItemFailure, OpOutcome, OpProgress};
 
@@ -80,7 +80,7 @@ impl Patience {
     /// Whether `e` is worth another try: access denied, a sharing or a lock violation.
     fn transient(e: &io::Error) -> bool {
         e.raw_os_error()
-            .is_some_and(|code| arke_core::failure::is_transient_win32(code.cast_unsigned()))
+            .is_some_and(|code| royexplorer_core::failure::is_transient_win32(code.cast_unsigned()))
     }
 
     /// Takes one pause out of the budget; false when it is used up.
@@ -131,7 +131,7 @@ pub(crate) fn purge(paths: &[PathBuf], progress: &OpProgress) -> Result<OpOutcom
     for path in paths {
         let failed_before = failed.len();
         match remove_tree(
-            &arke_core::path::verbatim(path),
+            &royexplorer_core::path::verbatim(path),
             progress,
             &patience,
             &mut failed,
@@ -151,7 +151,7 @@ pub(crate) fn purge(paths: &[PathBuf], progress: &OpProgress) -> Result<OpOutcom
     }
     let mut failed: Vec<ItemFailure> = failed
         .into_iter()
-        .map(|(path, e)| ItemFailure::io(arke_core::path::unverbatim(&path), &e))
+        .map(|(path, e)| ItemFailure::io(royexplorer_core::path::unverbatim(&path), &e))
         .collect();
     crate::windows::fileops::explain(&mut failed);
     Err(PlatformError::Items { failed })
@@ -197,13 +197,13 @@ pub(crate) fn purge_bin(
     // Waits for files the shell or a scanner still holds, over the whole bin at most (#899).
     let patience = Patience::bin();
     for (ix, item) in items.iter().enumerate() {
-        let data = arke_core::path::verbatim(&item.data);
+        let data = royexplorer_core::path::verbatim(&item.data);
         let done_before = progress.done.load(Ordering::Relaxed);
         let mut here: Vec<(PathBuf, io::Error)> = Vec::new();
         cancelled = remove_tree(&data, progress, &patience, &mut here) == Walked::Cancelled;
         let mut here: Vec<ItemFailure> = here
             .into_iter()
-            .map(|(path, e)| ItemFailure::io(arke_core::path::unverbatim(&path), &e))
+            .map(|(path, e)| ItemFailure::io(royexplorer_core::path::unverbatim(&path), &e))
             .collect();
         if cancelled {
             // Started on but not finished: what is left stays in the bin.
@@ -213,14 +213,17 @@ pub(crate) fn purge_bin(
         } else if here.is_empty() {
             if volume_gone(&data) {
                 here.push(ItemFailure::new(
-                    arke_core::path::unverbatim(&data),
-                    arke_core::failure::FailReason::DriveGone,
+                    royexplorer_core::path::unverbatim(&data),
+                    royexplorer_core::failure::FailReason::DriveGone,
                     String::new(),
                 ));
             } else if let Some(info) = info_record(&data)
                 && let Err(e) = patience.run(|| remove_info(&info))
             {
-                here.push(ItemFailure::io(arke_core::path::unverbatim(&info), &e));
+                here.push(ItemFailure::io(
+                    royexplorer_core::path::unverbatim(&info),
+                    &e,
+                ));
             }
         }
         failed.extend(here.into_iter().map(|failure| (ix, failure)));
@@ -235,7 +238,7 @@ pub(crate) fn purge_bin(
     for (failure, ix) in failed.iter_mut().zip(owners) {
         failure.path = shown_path(&failure.path, &items[ix]);
         // Still denied after waiting: something holds it for the moment, not a missing permission.
-        failure.reason = arke_core::failure::in_recycle_bin(failure.reason);
+        failure.reason = royexplorer_core::failure::in_recycle_bin(failure.reason);
     }
     match (cancelled, partial) {
         (true, None) if failed.is_empty() => Ok(OpOutcome::Cancelled),
@@ -290,8 +293,8 @@ fn remove_info(info: &Path) -> io::Result<()> {
 /// A failed path inside an item's `$R` data, as the user knows it: under where the item was
 /// deleted from. The item itself and its `$I` record are the item's original path.
 fn shown_path(real: &Path, item: &BinItem) -> PathBuf {
-    let data = arke_core::path::unverbatim(&arke_core::path::verbatim(&item.data));
-    let shown = arke_core::path::unverbatim(&item.shown);
+    let data = royexplorer_core::path::unverbatim(&royexplorer_core::path::verbatim(&item.data));
+    let shown = royexplorer_core::path::unverbatim(&item.shown);
     match real.strip_prefix(&data) {
         Ok(inside) if !inside.as_os_str().is_empty() => shown.join(inside),
         _ => shown,
@@ -518,7 +521,7 @@ mod tests {
 
     impl Sandbox {
         fn new(name: &str) -> Self {
-            let guard = crate::windows::long_tempdir(&format!("arke-purge-{name}-"));
+            let guard = crate::windows::long_tempdir(&format!("royexplorer-purge-{name}-"));
             Self(guard.path().to_path_buf(), guard)
         }
         fn file(&self, rel: &str, text: &str) -> PathBuf {
@@ -532,12 +535,12 @@ mod tests {
     impl Drop for Sandbox {
         fn drop(&mut self) {
             // Verbatim, in case a failed test left names only `\\?\` paths reach.
-            let _ = fs::remove_dir_all(arke_core::path::verbatim(&self.0));
+            let _ = fs::remove_dir_all(royexplorer_core::path::verbatim(&self.0));
         }
     }
 
     /// Timing for #9, not a check. Run with
-    /// `cargo test -p arke-app --bin arke purge_timing -- --ignored --nocapture`.
+    /// `cargo test -p royexplorer-app --bin royexplorer purge_timing -- --ignored --nocapture`.
     #[test]
     #[ignore = "benchmark: writes 20,000 files to %TEMP%"]
     #[expect(
@@ -844,7 +847,10 @@ mod tests {
         };
         assert_eq!(failed.len(), 1, "{failed:?}");
         assert_eq!(failed[0].path, locked, "reported by its plain path");
-        assert_eq!(failed[0].reason, arke_core::failure::FailReason::InUse);
+        assert_eq!(
+            failed[0].reason,
+            royexplorer_core::failure::FailReason::InUse
+        );
         let message = error.to_string();
         assert!(message.contains("locked.txt"), "{message}");
         assert!(!sb.0.join(r"t\free.txt").exists());
@@ -1127,7 +1133,10 @@ mod tests {
         };
         assert_eq!(failed.len(), 1);
         assert_eq!(failed[0].path, Path::new(r"C:\orig\notes.txt"));
-        assert_eq!(failed[0].reason, arke_core::failure::FailReason::DriveGone);
+        assert_eq!(
+            failed[0].reason,
+            royexplorer_core::failure::FailReason::DriveGone
+        );
     }
 
     /// Anything that isn't a `$R` entry of a `$Recycle.Bin\<SID>` folder rejects the whole batch
@@ -1160,7 +1169,7 @@ mod tests {
     /// `C:\orig`.
     fn record(bin: &Path, id: &str, name: &str) -> BinItem {
         fs::write(
-            arke_core::path::verbatim(&bin.join(format!("$I{id}"))),
+            royexplorer_core::path::verbatim(&bin.join(format!("$I{id}"))),
             "info",
         )
         .unwrap();
@@ -1171,7 +1180,7 @@ mod tests {
     }
 
     fn exists(path: &Path) -> bool {
-        fs::symlink_metadata(arke_core::path::verbatim(path)).is_ok()
+        fs::symlink_metadata(royexplorer_core::path::verbatim(path)).is_ok()
     }
 
     fn read_only(path: &Path) {
@@ -1186,7 +1195,7 @@ mod tests {
     /// already gone (just its `$I` goes, no error). Other bin items are not touched.
     #[test]
     fn purge_bin_empties_items_of_a_fake_bin() {
-        let v = arke_core::path::verbatim;
+        let v = royexplorer_core::path::verbatim;
         let sb = Sandbox::new("bin");
         let bin = fake_bin(&sb);
         let file = record(&bin, "AAAAA1.txt", "notes.txt");
@@ -1287,7 +1296,7 @@ mod tests {
         assert!(
             failed
                 .iter()
-                .all(|f| f.reason == arke_core::failure::FailReason::InUse),
+                .all(|f| f.reason == royexplorer_core::failure::FailReason::InUse),
             "{failed:?}"
         );
         let message = error.to_string();
@@ -1325,7 +1334,7 @@ mod tests {
     /// `nul`) and paths over 260 characters are deleted, not skipped as "not found".
     #[test]
     fn purge_deletes_mangled_names_and_long_paths() {
-        let v = arke_core::path::verbatim;
+        let v = royexplorer_core::path::verbatim;
         let sb = Sandbox::new("names");
         let top = sb.0.join("tree");
         fs::create_dir_all(&top).unwrap();

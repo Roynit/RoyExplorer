@@ -7,7 +7,7 @@
 
 use std::path::{Component, Path, Prefix};
 
-use arke_core::thumbs::Thumbnail;
+use royexplorer_core::thumbs::Thumbnail;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, GetDIBits, GetDeviceCaps,
@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
 use windows::core::{Owned, PCWSTR};
 
 use crate::windows::fileops::Com;
-use arke_core::wide;
+use royexplorer_core::wide;
 
 /// `GetDriveTypeW` results (WinBase.h).
 const DRIVE_REMOVABLE: u32 = 2;
@@ -99,7 +99,7 @@ pub(crate) fn add_link_arrow(icon: &mut Thumbnail, px: u32) {
     let whole = icon.width.max(icon.height);
     let drawn = if px == 0 { whole } else { px } as f32;
     let scale = system_scale();
-    let share = arke_core::thumbs::link_overlay_side(drawn / scale) * scale / drawn;
+    let share = royexplorer_core::thumbs::link_overlay_side(drawn / scale) * scale / drawn;
     let side = (whole as f32 * share).round() as u32;
     if let Some(arrow) = crate::windows::dragimage::link_overlay(side) {
         icon.draw_overlay(&arrow, side);
@@ -160,7 +160,7 @@ pub fn resource_icon(path: &Path, index: i32, px: u32) -> Option<Thumbnail> {
 
 /// Windows' thumbnail of a file (for videos: a frame), fitted within `size`. `None` if Windows
 /// has none (no thumbnail provider or codec for it). Loads thumbnail providers, which Windows runs
-/// in its own surrogate process; Arke calls this only in its thumbnail host (`thumb_host.rs`).
+/// in its own surrogate process; RoyExplorer calls this only in its thumbnail host (`thumb_host.rs`).
 pub fn video_thumbnail(path: &Path, size: u32) -> Option<Thumbnail> {
     let _com = Com::init().ok()?;
     let w = wide(path.as_os_str());
@@ -442,7 +442,10 @@ mod tests {
         let dir = std::env::temp_dir();
         // As made for the size, and scaled down and up by Windows.
         for (png, px) in [(false, 48), (true, 48), (false, 32), (true, 96)] {
-            let name = format!("arke-test-icon-{}-{png}-{px}.ico", std::process::id());
+            let name = format!(
+                "royexplorer-test-icon-{}-{png}-{px}.ico",
+                std::process::id()
+            );
             let path = dir.join(name);
             std::fs::write(&path, ico(48, [100, 60, 20, 128], png)).unwrap();
             let icon = resource_icon(&path, 0, px);

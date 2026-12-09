@@ -27,7 +27,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-use arke_core::path::key;
+use royexplorer_core::path::key;
 use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
 use windows::core::HSTRING;
 
@@ -204,7 +204,7 @@ fn rename_one(
         link: attributes & ATTR_REPARSE_POINT != 0,
         name_free: absent(&target.real.join(name)) && absent(&target.real.join(&stored)),
         name_unique: name_unique && stored_unique,
-        into_itself: arke_core::path::is_within(&target.real, &real),
+        into_itself: royexplorer_core::path::is_within(&target.real, &real),
         same_folder: key(&parent_real) == key(&target.real),
     };
     if !can_rename(facts) {
@@ -259,8 +259,10 @@ mod tests {
 
     impl Scratch {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir()
-                .join(format!("arke-test-fastmove-{tag}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!(
+                "royexplorer-test-fastmove-{tag}-{}",
+                std::process::id()
+            ));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(dir.join("src")).unwrap();
             fs::create_dir_all(dir.join("dst")).unwrap();

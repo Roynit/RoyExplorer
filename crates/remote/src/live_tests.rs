@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use arke_core::EntryKind;
-use arke_core::remote::RemoteUrl;
+use royexplorer_core::EntryKind;
+use royexplorer_core::remote::RemoteUrl;
 use russh::keys::PrivateKey;
 
 use crate::testing::{PASSWORD, USER, serve_sftp as serve};
@@ -14,7 +14,7 @@ use crate::{HostKey, NoProgress, RemoteError, Remotes, RemotesConfig};
 /// A folder of its own, and the guard that deletes it when dropped (also when a test panics).
 fn temp_dir(tag: &str) -> (PathBuf, tempfile::TempDir) {
     let guard = tempfile::Builder::new()
-        .prefix(&format!("arke-sftp-{tag}-"))
+        .prefix(&format!("royexplorer-sftp-{tag}-"))
         .tempdir()
         .unwrap();
     (guard.path().to_path_buf(), guard)
@@ -44,16 +44,21 @@ fn remotes(cache: &Path) -> Arc<Remotes> {
 }
 
 /// #1030: an RSA key file signs in to a real OpenSSH server, which the test server can't check
-/// (russh without RSA). `ARKE_TEST_SFTP` is the server (`sftp://user@host/`), `ARKE_TEST_KEY` a key
+/// (russh without RSA). `ROYEXPLORER_TEST_SFTP` is the server (`sftp://user@host/`), `ROYEXPLORER_TEST_KEY` a key
 /// file it takes.
 #[test]
 #[ignore = "needs an OpenSSH server and a key it takes; run by hand"]
 fn an_rsa_key_signs_in_to_openssh() {
     let (cache, _cache) = temp_dir("rsa");
     let hub = remotes(&cache);
-    let url =
-        RemoteUrl::from_path(Path::new(&std::env::var_os("ARKE_TEST_SFTP").unwrap())).unwrap();
-    hub.set_key_file(&url, std::env::var_os("ARKE_TEST_KEY").map(PathBuf::from));
+    let url = RemoteUrl::from_path(Path::new(
+        &std::env::var_os("ROYEXPLORER_TEST_SFTP").unwrap(),
+    ))
+    .unwrap();
+    hub.set_key_file(
+        &url,
+        std::env::var_os("ROYEXPLORER_TEST_KEY").map(PathBuf::from),
+    );
     match hub.list(&url) {
         Err(RemoteError::HostKeyUnknown(key)) => hub.trust(&key).unwrap(),
         other => panic!("expected an unknown host key, got {other:?}"),
@@ -202,7 +207,7 @@ fn unreachable_servers_fail_fast() {
     let started = std::time::Instant::now();
     assert!(matches!(hub.list(&url), Err(RemoteError::Unreachable(_))));
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
-    let bad = RemoteUrl::from_path(Path::new("sftp://u@arke-test.invalid/")).unwrap();
+    let bad = RemoteUrl::from_path(Path::new("sftp://u@royexplorer-test.invalid/")).unwrap();
     assert!(matches!(hub.list(&bad), Err(RemoteError::NoSuchHost(_))));
 }
 

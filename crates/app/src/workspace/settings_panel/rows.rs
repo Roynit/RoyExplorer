@@ -1,5 +1,5 @@
 //! The rows and controls every settings page is built from: cards, groups, switches, dropdowns
-//! and expanders, drawn with `arke_ui::components`. Each row notes itself for the search as it is
+//! and expanders, drawn with `royexplorer_ui::components`. Each row notes itself for the search as it is
 //! built (`search.rs`), and a row whose setting differs from its default puts its "↺" before its
 //! control (`reset.rs`).
 
@@ -697,7 +697,7 @@ pub(in crate::workspace) fn expander(
 }
 
 /// [`expander`] whose current value a screen reader reads with the header, before the
-/// description: a state, such as Updates' "Arke is up to date" (#322).
+/// description: a state, such as Updates' "RoyExplorer is up to date" (#322).
 pub(in crate::workspace) fn expander_spoken(
     id: &'static str,
     icon: Icon,

@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use arke_core::archive::{archive_kind, folder_name_for};
 use gpui::{Context, MouseDownEvent, Pixels, Point, Window, point};
+use royexplorer_core::archive::{archive_kind, folder_name_for};
 use rust_i18n::t;
 
 use super::access::{Cues, add_rows, own_access};
@@ -132,7 +132,7 @@ impl Explorer {
         Some(
             view.iter()
                 .filter(|e| self.selection.contains(&e.name))
-                .all(arke_core::Entry::is_cloud_pinned),
+                .all(royexplorer_core::Entry::is_cloud_pinned),
         )
     }
 
@@ -319,7 +319,7 @@ impl Explorer {
         let entries = hide_entries(entries, &hidden);
         let on_server = targets.first().map_or_else(
             || self.on_remote(),
-            |(p, _)| arke_core::remote::is_remote(p),
+            |(p, _)| royexplorer_core::remote::is_remote(p),
         );
         let mut entries = if on_server {
             remote_menu(entries)
@@ -346,7 +346,7 @@ impl Explorer {
         // Shift held, as File Explorer: the Windows menu includes commands registered to show
         // only then (#272).
         menu.extended = extended;
-        // A server's "New" has Arke's own rows only, and keeps them.
+        // A server's "New" has RoyExplorer's own rows only, and keeps them.
         menu.new_list = new_list.filter(|_| !on_server);
         menu.shell_slot = menu
             .entries
@@ -615,7 +615,7 @@ impl Explorer {
         let (path, is_dir) = &targets[0];
         // Inside this folder, as at the top of VS Code's explorer menu. A server's shares are
         // only listed, so nothing can be made in `\\server` itself.
-        let new_in = single && *is_dir && arke_core::net::bare_server(path).is_none();
+        let new_in = single && *is_dir && royexplorer_core::net::bare_server(path).is_none();
         let mut entries = vec![item(lab("open", t!("menu.open")), Some("Enter"), C::Open)];
         if single && *is_dir {
             entries.push(item(
@@ -702,7 +702,7 @@ impl Explorer {
                 C::SetBackground,
             ));
         }
-        // Settings backup. Whether it's really an Arke backup is checked in the background on
+        // Settings backup. Whether it's really an RoyExplorer backup is checked in the background on
         // import.
         if single && !*is_dir && name.to_lowercase().ends_with(".json") {
             entries.push(MenuEntry::Separator);
@@ -948,7 +948,7 @@ impl Explorer {
         model
             .index_of(&name.to_string_lossy())
             .and_then(|ix| model.entries.get(ix))
-            .is_some_and(arke_core::Entry::is_link)
+            .is_some_and(royexplorer_core::Entry::is_link)
     }
 
     /// Right-click on the Details header: every optional column with a check mark when shown (the
@@ -1144,7 +1144,7 @@ const fn local_only(command: &MenuCommand) -> bool {
 }
 
 /// The menu for items on a server: without local-only commands and "Show more options" (the
-/// Windows menu needs local files). Arke's own submenus lose theirs too ("New" › "Shortcut").
+/// Windows menu needs local files). RoyExplorer's own submenus lose theirs too ("New" › "Shortcut").
 pub(crate) fn remote_menu(entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
     let kept = entries
         .into_iter()

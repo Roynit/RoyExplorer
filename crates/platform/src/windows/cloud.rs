@@ -100,7 +100,7 @@ fn not_in_sync(path: &Path, buffer: &mut [u64]) -> Option<bool> {
     if !available() {
         return None;
     }
-    let wide = HSTRING::from(arke_core::path::verbatim(path).as_os_str());
+    let wide = HSTRING::from(royexplorer_core::path::verbatim(path).as_os_str());
     // SAFETY: plain CreateFileW with a NUL-terminated path.
     let handle = unsafe {
         CreateFileW(

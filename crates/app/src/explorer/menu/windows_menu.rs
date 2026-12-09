@@ -18,7 +18,7 @@ use crate::media::MenuIcon;
 use crate::settings::SettingsStore;
 use crate::shell::{MenuHandler, ShellMenu, ShellMenuEntry};
 
-/// Windows Terminal's "Open in Terminal" (its packaged command's class id): the same as Arke's
+/// Windows Terminal's "Open in Terminal" (its packaged command's class id): the same as RoyExplorer's
 /// own row (#735).
 const WINDOWS_TERMINAL: &str = "{9F156763-7844-4DC4-B2B1-901F640F5155}";
 
@@ -181,7 +181,7 @@ impl ContextMenu {
         let mut rows = self.inline_rows();
         let old_len = self.inline_len;
         let old_end = (slot + old_len).min(self.entries.len());
-        // Two rows of a menu never share an access key: the items give up the ones Arke's rows
+        // Two rows of a menu never share an access key: the items give up the ones RoyExplorer's rows
         // have, as rows added to a menu do (`access::add_rows`).
         let taken: Vec<char> = self.entries[..slot]
             .iter()
@@ -660,11 +660,11 @@ fn remember_rows(kind: &'static str, count: usize, cx: &mut Context<Explorer>) {
 
 /// Windows menu items that are of no use outside File Explorer. Pinning to Start only works from
 /// there: to any other program Windows answers "access denied" (#344), and Files hides it too. A
-/// file's "Add to Favorites" adds it to File Explorer's Home, so in Arke, which has favorites of
+/// file's "Add to Favorites" adds it to File Explorer's Home, so in RoyExplorer, which has favorites of
 /// its own, it looked as if nothing happened (#666).
 const EXPLORER_ONLY_VERBS: &[&str] = &["pintostartscreen", "unpinfromstartscreen", "pintohomefile"];
 
-/// Windows' submenus Arke's menu may have its own of.
+/// Windows' submenus RoyExplorer's menu may have its own of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WindowsOwn {
     /// "New" in a folder's empty space (#702, #735).
@@ -682,7 +682,7 @@ static WINDOWS_OWN: parking_lot::Mutex<Vec<(WindowsOwn, String)>> =
 impl WindowsOwn {
     /// Which one the submenu `label` with `children` is: by the verb of a row only it has
     /// (`NewFolder`, `openas`), or while it has no rows yet by its name, the one learned or
-    /// Arke's own word (Windows' too when both speak the same language).
+    /// RoyExplorer's own word (Windows' too when both speak the same language).
     fn of(label: &str, children: &[ShellMenuEntry]) -> Option<Self> {
         let by_verb = children.iter().find_map(|c| match c {
             ShellMenuEntry::Item {
@@ -719,7 +719,7 @@ impl WindowsOwn {
         })
     }
 
-    /// The key of Arke's own submenu.
+    /// The key of RoyExplorer's own submenu.
     const fn key(self) -> &'static str {
         match self {
             Self::New => "new",
@@ -728,7 +728,7 @@ impl WindowsOwn {
     }
 }
 
-/// Whether Windows' submenu `label` with `children` is one Arke's menu (`ours`) has its own of.
+/// Whether Windows' submenu `label` with `children` is one RoyExplorer's menu (`ours`) has its own of.
 /// One the user pinned, or pinned a row of, stays: the pinned row comes from it.
 pub(super) fn is_duplicate_submenu(
     label: &str,
@@ -744,7 +744,7 @@ pub(super) fn is_duplicate_submenu(
     has_submenu(ours, own.key()) && !pinned.iter().any(|p| *p == key || p.starts_with(&below))
 }
 
-/// Whether Arke's menu has its own submenu `name`.
+/// Whether RoyExplorer's menu has its own submenu `name`.
 fn has_submenu(ours: &[MenuEntry], name: &str) -> bool {
     ours.iter().any(|e| {
         matches!(
@@ -759,9 +759,9 @@ fn is_class_id(verb: Option<&str>) -> bool {
     verb.is_some_and(|v| v.len() == 38 && v.starts_with('{') && v.ends_with('}'))
 }
 
-/// Drops items from "Show more options" that Arke's menu already has (open, cut, copy, delete,
+/// Drops items from "Show more options" that RoyExplorer's menu already has (open, cut, copy, delete,
 /// ...), matched by standard Windows verbs like Files does, and the ones only File Explorer may
-/// run. Only the top level is filtered. Windows' "New" and "Open with" go where Arke's menu has
+/// run. Only the top level is filtered. Windows' "New" and "Open with" go where RoyExplorer's menu has
 /// its own (`is_duplicate_submenu`), and so does the lone "Open with..." Windows shows for a type
 /// no app opens. A program that adds the same row twice, once the classic way and once as a
 /// packaged command (Bandizip's "New folder"), keeps the classic one (#941).
@@ -828,7 +828,7 @@ fn repeats_rows(
     repeated && items > 0 && !pinned.iter().any(|key| key.starts_with(inside.as_str()))
 }
 
-/// The canonical verbs of Windows' rows Arke's menu (`ours`) has its own of, and of the ones only
+/// The canonical verbs of Windows' rows RoyExplorer's menu (`ours`) has its own of, and of the ones only
 /// File Explorer may run.
 fn covered_verbs(ours: &[MenuEntry]) -> Vec<&'static str> {
     use MenuCommand as C;
@@ -838,7 +838,7 @@ fn covered_verbs(ours: &[MenuEntry]) -> Vec<&'static str> {
         &[]
     };
     ours.iter()
-        // The icon button row holds Arke commands too.
+        // The icon button row holds RoyExplorer commands too.
         .flat_map(|e| match e {
             MenuEntry::Item(i) => vec![i.command],
             MenuEntry::Actions(items) => items.iter().map(|i| i.command).collect(),
@@ -938,7 +938,7 @@ fn has_verb_in(entries: &[MenuEntry], verb: &str) -> bool {
 impl ContextMenu {
     /// Puts the packaged apps' commands read on their own (#809) under "More options", once the
     /// whole Windows menu is there: the ones it didn't bring (by class id or name, a submenu by
-    /// its name) and Arke's menu hasn't its own of (Open in Terminal, #702), after its rows and
+    /// its name) and RoyExplorer's menu hasn't its own of (Open in Terminal, #702), after its rows and
     /// before the line about pins.
     pub(super) fn add_packaged(&mut self) {
         self.put_packaged();
@@ -1296,7 +1296,7 @@ mod duplicate_tests {
         }
     }
 
-    fn arke_new() -> MenuEntry {
+    fn royexplorer_new() -> MenuEntry {
         MenuEntry::Submenu {
             label: "New".into(),
             access: None,
@@ -1323,7 +1323,7 @@ mod duplicate_tests {
             .collect()
     }
 
-    /// Windows' menu as it comes for a file and a folder's empty space, every kind of row Arke
+    /// Windows' menu as it comes for a file and a folder's empty space, every kind of row RoyExplorer
     /// has its own of, and some it hasn't.
     fn windows_menu() -> Vec<ShellMenuEntry> {
         vec![
@@ -1345,14 +1345,14 @@ mod duplicate_tests {
     }
 
     #[test]
-    fn rows_arke_has_go() {
+    fn rows_royexplorer_has_go() {
         use MenuCommand as C;
         let ours = vec![
             item("Open in Terminal".to_owned(), None, C::OpenTerminal),
             item("Open with…".to_owned(), None, C::ChooseApp),
-            arke_new(),
+            royexplorer_new(),
         ];
-        // Windows' "Open with" goes only beside Arke's "Open with" submenu (#821, below).
+        // Windows' "Open with" goes only beside RoyExplorer's "Open with" submenu (#821, below).
         let kept = without_duplicates(windows_menu(), &ours, &[]);
         assert_eq!(
             labels(&kept),
@@ -1371,11 +1371,11 @@ mod duplicate_tests {
     }
 
     /// Windows' "New" was slow once, so it comes empty and is filled after the menu (#941's log):
-    /// known by the name learned from a full read, or by Arke's own word. Another program's
+    /// known by the name learned from a full read, or by RoyExplorer's own word. Another program's
     /// empty submenu stays.
     #[test]
     fn a_new_still_filling_goes_too() {
-        let ours = [arke_new()];
+        let ours = [royexplorer_new()];
         let empty = || {
             vec![
                 shell_submenu("Nuevo", Vec::new()),
@@ -1453,7 +1453,7 @@ mod duplicate_tests {
             item("Open in Terminal".to_owned(), None, C::OpenTerminal),
             super::super::open_with::open_with_submenu(&[]),
         ];
-        // A file's menu with Arke's "Open with" submenu (#821): Windows' submenu and its lone
+        // A file's menu with RoyExplorer's "Open with" submenu (#821): Windows' submenu and its lone
         // "Open with..." go; a submenu without "Choose another app" stays.
         let kept = without_duplicates(windows_menu(), &ours, &[]);
         assert_eq!(
@@ -1463,8 +1463,8 @@ mod duplicate_tests {
     }
 
     #[test]
-    fn rows_arke_hasnt_stay() {
-        // A file's menu: no "New" of Arke's, so Windows' stays whatever it is called; Open in
+    fn rows_royexplorer_hasnt_stay() {
+        // A file's menu: no "New" of RoyExplorer's, so Windows' stays whatever it is called; Open in
         // Terminal and Open with hidden in Settings, so Windows' stay too.
         let kept = without_duplicates(windows_menu(), &[], &[]);
         assert_eq!(

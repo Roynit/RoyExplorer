@@ -1,4 +1,4 @@
-//! The resident Arke: a launch handing its request over to it, the requests it answers, and
+//! The resident RoyExplorer: a launch handing its request over to it, the requests it answers, and
 //! quitting with the last window when it shouldn't stay.
 
 use std::time::Instant;
@@ -52,7 +52,7 @@ pub(crate) fn hand_off(request: &Request) -> HandOff {
                 if let Some(listener) = instance::listen() {
                     return HandOff::BecomeResident(listener);
                 }
-                // Two Arkes launched together and the other became resident first: retry the
+                // Two RoyExplorers launched together and the other became resident first: retry the
                 // handoff once.
             }
         }
@@ -68,7 +68,7 @@ pub(crate) fn start_resident_service(
 ) {
     let (tx, rx) = flume::unbounded::<(Request, Instant, flume::Sender<instance::Reply>)>();
     instance::serve(listener, move |request| {
-        // `arke.exe --api`: answered here, from the snapshot, without waiting for the UI thread.
+        // `royexplorer.exe --api`: answered here, from the snapshot, without waiting for the UI thread.
         if let Request::Api(json) = &request {
             return instance::Reply::Data(api::serve(
                 json.as_bytes(),

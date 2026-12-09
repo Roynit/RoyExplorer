@@ -173,27 +173,27 @@ ctx.split_off:
   fr: "Revenir à un seul volet"
   ko: "창 1개로 되돌리기"
 menu.set_background:
-  en: Set as Arke background
-  zh-TW: "設為 Arke 背景"
-  zh-CN: 设为 Arke 背景
-  de: Als Arke-Hintergrund festlegen
-  es: Establecer como fondo de Arke
-  pt-BR: Definir como plano de fundo do Arke
-  ja: Arke の背景に設定
-  ru: "Сделать фоном Arke"
-  fr: "Définir comme arrière-plan d'Arke"
-  ko: "Arke 배경으로 설정"
+  en: Set as RoyExplorer background
+  zh-TW: "設為 RoyExplorer 背景"
+  zh-CN: 设为 RoyExplorer 背景
+  de: Als RoyExplorer-Hintergrund festlegen
+  es: Establecer como fondo de RoyExplorer
+  pt-BR: Definir como plano de fundo do RoyExplorer
+  ja: RoyExplorer の背景に設定
+  ru: "Сделать фоном RoyExplorer"
+  fr: "Définir comme arrière-plan d'RoyExplorer"
+  ko: "RoyExplorer 배경으로 설정"
 menu.import_settings:
-  en: Import as Arke settings
-  zh-TW: 匯入 Arke 設定
-  zh-CN: 导入 Arke 设置
-  de: Als Arke-Einstellungen importieren
-  es: Importar como configuración de Arke
-  pt-BR: Importar como configurações do Arke
-  ja: Arke の設定としてインポート
-  ru: "Импортировать как параметры Arke"
-  fr: "Importer comme paramètres d'Arke"
-  ko: "Arke 설정으로 가져오기"
+  en: Import as RoyExplorer settings
+  zh-TW: 匯入 RoyExplorer 設定
+  zh-CN: 导入 RoyExplorer 设置
+  de: Als RoyExplorer-Einstellungen importieren
+  es: Importar como configuración de RoyExplorer
+  pt-BR: Importar como configurações do RoyExplorer
+  ja: RoyExplorer の設定としてインポート
+  ru: "Импортировать как параметры RoyExplorer"
+  fr: "Importer comme paramètres d'RoyExplorer"
+  ko: "RoyExplorer 설정으로 가져오기"
 openwith.title:
   en: Open with
   zh-TW: 「以…開啟」的程式
@@ -869,38 +869,38 @@ tray.open:
   fr: "Nouvelle fenêtre"
   ko: "새 창"
 tray.takeover:
-  en: Open folders in Arke
-  zh-TW: 用 Arke 開啟資料夾
-  zh-CN: 用 Arke 打开文件夹
-  de: Ordner in Arke öffnen
-  es: Abrir carpetas en Arke
-  pt-BR: Abrir pastas no Arke
-  ja: フォルダーを Arke で開く
-  ru: "Открывать папки в Arke"
-  fr: "Ouvrir les dossiers dans Arke"
-  ko: "Arke에서 폴더 열기"
+  en: Open folders in RoyExplorer
+  zh-TW: 用 RoyExplorer 開啟資料夾
+  zh-CN: 用 RoyExplorer 打开文件夹
+  de: Ordner in RoyExplorer öffnen
+  es: Abrir carpetas en RoyExplorer
+  pt-BR: Abrir pastas no RoyExplorer
+  ja: フォルダーを RoyExplorer で開く
+  ru: "Открывать папки в RoyExplorer"
+  fr: "Ouvrir les dossiers dans RoyExplorer"
+  ko: "RoyExplorer에서 폴더 열기"
 tray.quit:
-  en: Quit Arke
-  zh-TW: 結束 Arke
-  zh-CN: 退出 Arke
-  de: Arke beenden
-  es: Salir de Arke
-  pt-BR: Sair do Arke
-  ja: Arke を終了
-  ru: "Выйти из Arke"
-  fr: "Quitter Arke"
-  ko: "Arke 종료"
+  en: Quit RoyExplorer
+  zh-TW: 結束 RoyExplorer
+  zh-CN: 退出 RoyExplorer
+  de: RoyExplorer beenden
+  es: Salir de RoyExplorer
+  pt-BR: Sair do RoyExplorer
+  ja: RoyExplorer を終了
+  ru: "Выйти из RoyExplorer"
+  fr: "Quitter RoyExplorer"
+  ko: "RoyExplorer 종료"
 tray.update:
-  en: "Update to Arke %{version}"
-  zh-TW: "更新到 Arke %{version}"
-  zh-CN: "更新到 Arke %{version}"
-  de: Auf Arke %{version} aktualisieren
-  es: Actualizar a Arke %{version}
-  pt-BR: Atualizar para o Arke %{version}
-  ja: Arke %{version} に更新
-  ru: "Обновить до Arke %{version}"
-  fr: "Mettre à jour vers Arke %{version}"
-  ko: "Arke %{version}(으)로 업데이트"
+  en: "Update to RoyExplorer %{version}"
+  zh-TW: "更新到 RoyExplorer %{version}"
+  zh-CN: "更新到 RoyExplorer %{version}"
+  de: Auf RoyExplorer %{version} aktualisieren
+  es: Actualizar a RoyExplorer %{version}
+  pt-BR: Atualizar para o RoyExplorer %{version}
+  ja: RoyExplorer %{version} に更新
+  ru: "Обновить до RoyExplorer %{version}"
+  fr: "Mettre à jour vers RoyExplorer %{version}"
+  ko: "RoyExplorer %{version}(으)로 업데이트"
 menu.host_blocked:
   en: "The Windows menu was blocked (usually by antivirus)"
   zh-TW: "Windows 選單遭到封鎖（通常是防毒軟體）"
@@ -1368,7 +1368,7 @@ menu.add_to_shelf:
   ru: "Добавить на полку"
   fr: "Ajouter à l'étagère"
   ko: "임시 보관함에 추가"
-# ─── Access keys of Arke's own context menus: the letter only, in every language. The key is the
+# ─── Access keys of RoyExplorer's own context menus: the letter only, in every language. The key is the
 # first such letter in the matching menu.* label (the key names are in the access_tests of
 # explorer/menu/access.rs); Chinese and Japanese write it after the text, as "(C)". "-" is no key.
 # Within one menu level every letter must differ (a unit test checks it for each language).

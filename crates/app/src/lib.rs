@@ -1,35 +1,35 @@
-//! Arke: a file explorer for Windows that never hangs.
+//! RoyExplorer: a file explorer for Windows that never hangs.
 //!
 //! Usage:
-//!   arke [path]
-//!   arke --new-window [path]    a window of its own even when Settings › "Single window" is on
-//!   arke <path> --bench startup|scroll|scroll-grid [--bench-out file]
-//!   arke --bench index [--bench-out file]   build the search index headless, report time and
+//!   royexplorer [path]
+//!   royexplorer --new-window [path]    a window of its own even when Settings › "Single window" is on
+//!   royexplorer <path> --bench startup|scroll|scroll-grid [--bench-out file]
+//!   royexplorer --bench index [--bench-out file]   build the search index headless, report time and
 //!                                           memory (see `bench_index.rs`)
-//!   arke [folder] --bench list [--bench-out file]   list and sort 100,000 items headless
+//!   royexplorer [folder] --bench list [--bench-out file]   list and sort 100,000 items headless
 //!                                           (see `bench_list.rs`)
-//!   arke --no-resident [path]   don't use or become the resident process
-//!   arke --quit                 quit the resident process
-//!   arke --api <json>           an integration API request; prints the JSON reply (see `api.rs`
+//!   royexplorer --no-resident [path]   don't use or become the resident process
+//!   royexplorer --quit                 quit the resident process
+//!   royexplorer --api <json>           an integration API request; prints the JSON reply (see `api.rs`
 //!                               and `docs/integration.md`)
-//!   arke --home                 what Win+E runs while "Open folders in Arke" is on: opens a window
-//!                               like starting Arke (Settings › "New windows open to")
-//!   arke --search <text>        a new window searching the whole computer for <text>
-//!   arke --restore-explorer     undo the folder handler registration and turn the setting off
-//!   arke --uninstall [--keep-settings] [--quiet] [--dry-run]
-//!                               remove Arke from this PC (see `uninstall.rs`)
-//!   arke --shell-host           (internal) hidden context menu process, see `shell_host.rs`
-//!   arke --thumb-host           (internal) hidden video thumbnail process, see `thumb_host.rs`
-//!   arke --video-host           (internal) hidden process playing Quick Look's videos, see `video_host.rs`
-//!   arke --pick-file            (internal) one file dialog for Settings, see `platform/src/windows/picker.rs`
-//!   arke -Embedding             (internal) COM starts Arke for the folder verbs, see
+//!   royexplorer --home                 what Win+E runs while "Open folders in RoyExplorer" is on: opens a window
+//!                               like starting RoyExplorer (Settings › "New windows open to")
+//!   royexplorer --search <text>        a new window searching the whole computer for <text>
+//!   royexplorer --restore-explorer     undo the folder handler registration and turn the setting off
+//!   royexplorer --uninstall [--keep-settings] [--quiet] [--dry-run]
+//!                               remove RoyExplorer from this PC (see `uninstall.rs`)
+//!   royexplorer --shell-host           (internal) hidden context menu process, see `shell_host.rs`
+//!   royexplorer --thumb-host           (internal) hidden video thumbnail process, see `thumb_host.rs`
+//!   royexplorer --video-host           (internal) hidden process playing Quick Look's videos, see `video_host.rs`
+//!   royexplorer --pick-file            (internal) one file dialog for Settings, see `platform/src/windows/picker.rs`
+//!   royexplorer -Embedding             (internal) COM starts RoyExplorer for the folder verbs, see
 //!                               `platform/windows/folder_com.rs`
-//!   arke --com-check            (internal) whether COM reaches that class
-//!   arke --register-elevated "<exe>" / --unregister-elevated "<exe>"
+//!   royexplorer --com-check            (internal) whether COM reaches that class
+//!   royexplorer --register-elevated "<exe>" / --unregister-elevated "<exe>"
 //!                               (internal, run as administrator) that class for programs running
 //!                               as administrator, see `platform/windows/machine_class.rs`
 //!
-//! By default the first Arke stays in the background after its last window closes, so later
+//! By default the first RoyExplorer stays in the background after its last window closes, so later
 //! launches only open a window without reinitializing the GPU. See `instance.rs`.
 
 // Tests may unwrap and panic.
@@ -48,8 +48,8 @@
 #[macro_use]
 mod plural;
 
-// The design system and widgets live in arke-ui; they keep their paths here (`crate::theme`).
-use arke_ui::{
+// The design system and widgets live in royexplorer-ui; they keep their paths here (`crate::theme`).
+use royexplorer_ui::{
     a11y, components, keynav, motion, popup, reorder, scrollbar, slider, splitter, text_input,
     theme,
 };
@@ -96,7 +96,7 @@ mod op_queue;
 mod open_request;
 mod page_filter;
 mod palette;
-// Where Arke keeps its files; part of the platform layer (`platform/src/paths.rs`)
+// Where RoyExplorer keeps its files; part of the platform layer (`platform/src/paths.rs`)
 use platform::paths;
 mod place_names;
 mod platform;
@@ -149,9 +149,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use arke_core::RealFs;
 use gpui::{App, QuitMode};
 use gpui_platform::application;
+use royexplorer_core::RealFs;
 
 use crate::api_host::{run_api_cli, start_api};
 use crate::app_windows::open_explorer;
@@ -173,29 +173,29 @@ use crate::platform::SystemShell;
 use crate::resident_service::{HandOff, hand_off, quit_with_last_window, start_resident_service};
 use crate::tray::install_tray;
 use crate::window_place::use_mica;
-use arke_core::takeover::Target;
+use royexplorer_core::takeover::Target;
 
-/// Single binary: `arke.exe --indexd <command>` is the background service (arke-indexd) and opens
+/// Single binary: `royexplorer.exe --indexd <command>` is the background service (royexplorer-indexd) and opens
 /// no window.
 #[cfg(windows)]
 const INDEXD_ARG: &str = "--indexd";
 
-/// Runs Arke with this process's command line: what `arke.exe` does (its `main` only calls
+/// Runs RoyExplorer with this process's command line: what `royexplorer.exe` does (its `main` only calls
 /// this). Returns the process's exit code.
 pub fn run() -> std::process::ExitCode {
     text_input::set_edit_labels(edit_label);
     let args = text_args();
     #[cfg(windows)]
     if args.get(1).map(String::as_str) == Some(INDEXD_ARG) {
-        return arke_indexd::cli::run(args[2..].to_vec(), Some(INDEXD_ARG));
+        return royexplorer_indexd::cli::run(args[2..].to_vec(), Some(INDEXD_ARG));
     }
-    // Before app_main: no log file (it would hold %LOCALAPPDATA%\Arke open), residency or window.
+    // Before app_main: no log file (it would hold %LOCALAPPDATA%\RoyExplorer open), residency or window.
     #[cfg(windows)]
     if args.get(1).map(String::as_str) == Some(uninstall::ARG) {
         rust_i18n::set_locale(&platform::sys::ui_locale());
         return uninstall::run_cli(&args[2..]);
     }
-    // `arke.exe --api <json>`: asks the running Arke, prints its reply and exits (`api.rs`).
+    // `royexplorer.exe --api <json>`: asks the running RoyExplorer, prints its reply and exits (`api.rs`).
     // `--api -` reads the request from stdin: Windows PowerShell 5.1 drops the quotes inside an
     // argument it passes to a program, so piping the JSON is the way that works everywhere.
     if args.get(1).map(String::as_str) == Some(api::ARG) {
@@ -215,36 +215,38 @@ pub fn run() -> std::process::ExitCode {
         return run_api_cli(json.trim());
     }
     // The platform's own one-shot helpers (on Windows a Browse button's file dialog, and whether
-    // the shell reaches Arke's folder-open COM class).
+    // the shell reaches RoyExplorer's folder-open COM class).
     if let Some(code) = platform::sys::run_helper(&args) {
         return code;
     }
     let mut args = parse_args();
-    // As the folder handler the shell hands over every folder, virtual ones included: what Arke
+    // As the folder handler the shell hands over every folder, virtual ones included: what RoyExplorer
     // can't show goes to Explorer right away, before anything is initialized.
     if let Some(target) = args.path.as_deref().and_then(Path::to_str) {
-        match arke_core::takeover::route_argument(target) {
-            arke_core::takeover::Route::Explorer(target) => {
+        match royexplorer_core::takeover::route_argument(target) {
+            royexplorer_core::takeover::Route::Explorer(target) => {
                 hand_to_explorer(&target);
                 return std::process::ExitCode::SUCCESS;
             }
             // Home, This PC and Quick access are where File Explorer starts from Start or the
             // taskbar: File Explorer started on purpose stays File Explorer unless Win+E is meant to
-            // open Arke too.
-            arke_core::takeover::Route::Arke(Target::Home) if !settings::home_opens_arke() => {
+            // open RoyExplorer too.
+            royexplorer_core::takeover::Route::RoyExplorer(Target::Home)
+                if !settings::home_opens_royexplorer() =>
+            {
                 hand_to_explorer(target);
                 return std::process::ExitCode::SUCCESS;
             }
-            // Win+E, Start or the taskbar meant "open the file explorer": start like Arke itself
+            // Win+E, Start or the taskbar meant "open the file explorer": start like RoyExplorer itself
             // does, where Settings › "New windows open to" says (last tabs included) (#73).
-            arke_core::takeover::Route::Arke(Target::Home) => {
+            royexplorer_core::takeover::Route::RoyExplorer(Target::Home) => {
                 args.path = None;
             }
-            arke_core::takeover::Route::Arke(Target::RecycleBin) => {
+            royexplorer_core::takeover::Route::RoyExplorer(Target::RecycleBin) => {
                 args.path = None;
                 args.page = Some(Page::RecycleBin);
             }
-            arke_core::takeover::Route::Arke(Target::Folder(_)) => {}
+            royexplorer_core::takeover::Route::RoyExplorer(Target::Folder(_)) => {}
         }
     }
     // Nothing else starts: no log file, tray, window or resident process.
@@ -266,15 +268,15 @@ pub fn run() -> std::process::ExitCode {
     std::process::ExitCode::SUCCESS
 }
 
-/// The folder handler's `arke.exe` hands what Arke doesn't show to File Explorer, unless it keeps
+/// The folder handler's `royexplorer.exe` hands what RoyExplorer doesn't show to File Explorer, unless it keeps
 /// coming back ([`open_request::hand_back`], #913): then nothing more is started, and that is
 /// logged once.
 fn hand_to_explorer(target: &str) {
     match open_request::hand_back(target) {
-        arke_core::takeover::Repeat::Go => {
+        royexplorer_core::takeover::Repeat::Go => {
             platform::sys::open_in_explorer(target);
         }
-        arke_core::takeover::Repeat::Stop { first } => {
+        royexplorer_core::takeover::Repeat::Stop { first } => {
             if first {
                 crashlog::init();
                 log::warn!("folder handler: {}", open_request::stopped_text(target));
@@ -301,14 +303,14 @@ fn app_main(mut args: Args) {
     }
     let launched_unix_ms = unix_ms_now();
     crashlog::init();
-    // Before any window or the jump list: they go by Arke's AppUserModelID, and a window pinned to
-    // the taskbar starts a plain Arke, not this process's command line (#589).
+    // Before any window or the jump list: they go by RoyExplorer's AppUserModelID, and a window pinned to
+    // the taskbar starts a plain RoyExplorer, not this process's command line (#589).
     platform::sys::take_taskbar_identity();
     platform::sys::refresh_ui_settings();
     rust_i18n::set_locale(&platform::sys::ui_locale());
     theme::set_mica_available(use_mica());
     // From here any filesystem call on this thread trips a debug assertion.
-    arke_core::fs::mark_ui_thread();
+    royexplorer_core::fs::mark_ui_thread();
 
     // Relative paths resolve against the launching process's cwd, so make them absolute before
     // handing off. std::path::absolute is string handling only (GetFullPathNameW) and never touches
@@ -319,7 +321,7 @@ fn app_main(mut args: Args) {
         args.path = Some(abs);
     }
 
-    // `arke --quit` (the installer before it replaces the exe): returns once the resident Arke is
+    // `royexplorer --quit` (the installer before it replaces the exe): returns once the resident RoyExplorer is
     // gone, so its files are free.
     if args.quit {
         // Only this copy: the installer and uninstaller of one copy must not close another.
@@ -327,10 +329,12 @@ fn app_main(mut args: Args) {
             return;
         };
         match instance::quit_resident_of(&exe, Duration::from_secs(10)) {
-            instance::Quit::Gone => log::info!("--quit: resident Arke gone"),
-            instance::Quit::StillRunning => log::info!("--quit: resident Arke still running"),
+            instance::Quit::Gone => log::info!("--quit: resident RoyExplorer gone"),
+            instance::Quit::StillRunning => {
+                log::info!("--quit: resident RoyExplorer still running")
+            }
             instance::Quit::OtherCopy(other) => log::info!(
-                "--quit: the resident Arke is another copy ({}), left running",
+                "--quit: the resident RoyExplorer is another copy ({}), left running",
                 other.display()
             ),
         }
@@ -347,7 +351,7 @@ fn app_main(mut args: Args) {
         return;
     }
     // Started as administrator while the shell isn't (a program running elevated opened a folder,
-    // #451): hand over to the resident Arke as usual, but never become it. With none running, start
+    // #451): hand over to the resident RoyExplorer as usual, but never become it. With none running, start
     // again as the user through the desktop shell before anything else
     // (`platform/src/windows/elevation.rs`). Not when COM started this copy, for the same reason as
     // above (and COM doesn't start it elevated: its class is per user).
@@ -400,10 +404,10 @@ fn app_main(mut args: Args) {
                 }
                 return;
             }
-            // The resident Arke went away or doesn't answer: the copy started as the user deals
+            // The resident RoyExplorer went away or doesn't answer: the copy started as the user deals
             // with it; failing that, a window here without residency.
             outcome if elevated => {
-                // Closes the pipe first, so the new copy can become the resident Arke.
+                // Closes the pipe first, so the new copy can become the resident RoyExplorer.
                 drop(outcome);
                 if !relaunch_tried && platform::sys::start_unelevated(admin) {
                     crashlog::flush(Duration::from_millis(200));
@@ -418,7 +422,7 @@ fn app_main(mut args: Args) {
         None
     };
     if args.quit {
-        log::info!("no resident Arke running");
+        log::info!("no resident RoyExplorer running");
         return;
     }
 
@@ -430,7 +434,7 @@ fn app_main(mut args: Args) {
     let start_page = args.page;
     let start_search = args.search;
     let resident = listener.is_some();
-    // The folder verbs may call the resident Arke over COM (#340).
+    // The folder verbs may call the resident RoyExplorer over COM (#340).
     if resident && bench.is_none() && platform::takeover::registration_allowed() {
         let _ = platform::takeover::serve();
     }
@@ -443,7 +447,7 @@ fn app_main(mut args: Args) {
         }
     );
 
-    // gpui on Windows quits when the last window closes; Arke decides itself: it may stay in the
+    // gpui on Windows quits when the last window closes; RoyExplorer decides itself: it may stay in the
     // background, and finishes file operations first (`finish_first.rs`).
     let app = application()
         .with_assets(Assets)
@@ -507,7 +511,7 @@ fn app_main(mut args: Args) {
         follow_update_route(&store, cx);
         let remotes = remote_shell::start(&store, cx);
         let services = Services {
-            fs: Arc::new(arke_remote::RoutingFs::new(
+            fs: Arc::new(royexplorer_remote::RoutingFs::new(
                 Arc::new(RealFs),
                 Arc::clone(&remotes),
             )),
@@ -528,7 +532,7 @@ fn app_main(mut args: Args) {
             follow_takeover_setting(&store, &services, cx);
             follow_win_e_hook(&store, &services, cx);
         }
-        // The key that brings Arke forward from any program (#293); none is set by default.
+        // The key that brings RoyExplorer forward from any program (#293); none is set by default.
         if bench.is_none() {
             let services = services.clone();
             global_hotkey::follow(
@@ -539,7 +543,7 @@ fn app_main(mut args: Args) {
             );
         }
         // The shell registration follows the setting in every process that is running, resident
-        // or not; only the resident Arke decides whether the folder verbs call it.
+        // or not; only the resident RoyExplorer decides whether the folder verbs call it.
         if bench.is_none() {
             platform::takeover::follow_registration(&store, resident, cx);
         }
@@ -559,10 +563,10 @@ fn app_main(mut args: Args) {
             );
         }
         // Auto-update: delete the old binary left from last time; check a bit after startup so it
-        // doesn't compete, then every hour while Arke keeps running (it can stay in the
+        // doesn't compete, then every hour while RoyExplorer keeps running (it can stay in the
         // notification area for days). `auto_check` skips a tick that comes too soon after a check.
         // A download that is waiting (from before Windows restarted) waits again; with
-        // automatic updates on it goes in when Arke quits (`update_quiet.rs`).
+        // automatic updates on it goes in when RoyExplorer quits (`update_quiet.rs`).
         if bench.is_none() {
             let (pending_tx, pending_rx) = flume::bounded(1);
             explorer::spawn_thread("update-cleanup", move || {

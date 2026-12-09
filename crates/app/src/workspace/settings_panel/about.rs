@@ -1,5 +1,5 @@
 //! Settings › About and updates: the version, the settings file, updates, What's New, the setup
-//! guide, reporting a problem, and removing Arke. The page's own state is the update route's box,
+//! guide, reporting a problem, and removing RoyExplorer. The page's own state is the update route's box,
 //! the report's scrolling and the removal's confirmation.
 
 use std::borrow::Cow;
@@ -128,7 +128,7 @@ pub(super) fn report(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElemen
     )
 }
 
-/// "Remove Arke from this PC", only drawn on Windows and in a copy that isn't portable
+/// "Remove RoyExplorer from this PC", only drawn on Windows and in a copy that isn't portable
 /// (`registry.rs`).
 pub(super) fn uninstall(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     #[cfg(windows)]
@@ -161,7 +161,7 @@ fn about_header() -> AnyElement {
                     div()
                         .text_size(theme::fs_20())
                         .font_weight(theme::FW_STRONG)
-                        .child("Arke"),
+                        .child("RoyExplorer"),
                 )
                 .child(
                     div()
@@ -180,24 +180,8 @@ fn about_header() -> AnyElement {
                             .into_owned(),
                         ),
                 )
-                .child(about_legal())
-                .child(about_star()),
+                .child(about_legal()),
         )
-        .into_any_element()
-}
-
-/// "Star Arke on GitHub": only opens the repository in the browser. Nothing is recorded and
-/// nothing depends on it.
-fn about_star() -> AnyElement {
-    // A row of its own so the button keeps its width instead of filling the column.
-    div()
-        .pt(theme::s_8())
-        .flex()
-        .child(text_button(
-            "about-star",
-            t!("settings.star_on_github"),
-            |_, _, cx| super::super::update_page::open_url(crate::build_info::SOURCE_URL, cx),
-        ))
         .into_any_element()
 }
 
@@ -227,7 +211,7 @@ fn about_legal() -> AnyElement {
         .into_any_element()
 }
 
-/// "Licenses": writes the embedded third-party notices and license texts to `%LOCALAPPDATA%\Arke`
+/// "Licenses": writes the embedded third-party notices and license texts to `%LOCALAPPDATA%\RoyExplorer`
 /// as a `.txt`, which every PC can open (Notepad by default), and opens it. On a background thread.
 fn open_licenses() {
     crate::explorer::spawn_thread("open-licenses", || {

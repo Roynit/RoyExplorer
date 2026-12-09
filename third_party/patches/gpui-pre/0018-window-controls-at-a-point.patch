@@ -8,7 +8,7 @@ index 4533e08fc6546b3e63f4c1d5e7df6479ce184bbd..02508190a4bcbdad910f6f13995a2cb1
      fn on_display_changed(&self, callback: Box<dyn FnMut()>);
      fn on_should_close(&self, callback: Box<dyn FnMut() -> bool>);
      fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>);
-+    /// Arke: the callback is asked which window control (if any) is at a point of the window
++    /// RoyExplorer: the callback is asked which window control (if any) is at a point of the window
 +    /// (logical, window coordinates), as the system asks for that point (#658). Beside upstream's
 +    /// method rather than in its place, so the other systems' platform crates still build.
 +    fn on_hit_test_window_control_at(
@@ -56,7 +56,7 @@ index 1ee693c930ca1665ad86d23024e0acb15cdc0b6f..fd15daeb00586c7a622f79abd50a145e
 +            Box::new(move |position| {
 +                handle
 +                    .update(&mut cx, |_, window, _cx| {
-+                        // Arke (#658): what is at the point asked about, in the frame on screen.
++                        // RoyExplorer (#658): what is at the point asked about, in the frame on screen.
 +                        let hit = window.rendered_frame.hit_test(position);
 +                        for (area, hitbox) in &window.rendered_frame.window_control_hitboxes {
 +                            if hit.ids.contains(&hitbox.id) {

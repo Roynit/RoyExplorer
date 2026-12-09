@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use arke_core::archive::{ArchiveListing, archive_kind};
-use arke_core::filetype::{FileKind, file_kind, known_kind, sniffed_kind};
-use arke_core::format::format_size;
-use arke_core::text::decode_text;
-use arke_core::{Entry, Fs};
 use gpui::{Context, Pixels, point, px};
+use royexplorer_core::archive::{ArchiveListing, archive_kind};
+use royexplorer_core::filetype::{FileKind, file_kind, known_kind, sniffed_kind};
+use royexplorer_core::format::format_size;
+use royexplorer_core::text::decode_text;
+use royexplorer_core::{Entry, Fs};
 use rust_i18n::t;
 
 use super::super::{AppEvent, spawn_thread};
@@ -157,7 +157,7 @@ pub(super) fn load_folder(
     fs: &dyn Fs,
     path: &Path,
     show_hidden: bool,
-    sort: arke_core::SortSpec,
+    sort: royexplorer_core::SortSpec,
 ) -> PreviewData {
     let Ok(iter) = fs.read_dir(path) else {
         return PreviewData::Nothing;
@@ -174,7 +174,7 @@ pub(super) fn load_folder(
 
 /// An archive listing, or why it can't be read (shown instead of a blank preview).
 pub(super) fn archive_preview(
-    listing: Result<ArchiveListing, arke_core::archive::ArchiveError>,
+    listing: Result<ArchiveListing, royexplorer_core::archive::ArchiveError>,
 ) -> PreviewData {
     match listing {
         Ok(listing) => PreviewData::Archive(listing.into_tree_order()),
@@ -322,13 +322,13 @@ pub(super) fn load_svg(
 /// header, the last four bytes and at most `TEXT_HEAD` of content, however large the file is.
 /// Not on a server (opening would fetch the whole file).
 pub(super) fn load_gzip(fs: &dyn Fs, shell: &dyn Shell, path: &Path, entry: &Entry) -> PreviewData {
-    if arke_core::remote::is_remote(path) {
+    if royexplorer_core::remote::is_remote(path) {
         return PreviewData::Nothing;
     }
     let Ok(reader) = fs.open(path) else {
         return PreviewData::Nothing;
     };
-    let Ok(info) = arke_core::gzip::inspect(reader, TEXT_HEAD) else {
+    let Ok(info) = royexplorer_core::gzip::inspect(reader, TEXT_HEAD) else {
         return PreviewData::Nothing;
     };
     // `gzip` run on a pipe stores no name: the file's own name without `.gz` is the best guess.
@@ -349,8 +349,8 @@ pub(super) fn load_gzip(fs: &dyn Fs, shell: &dyn Shell, path: &Path, entry: &Ent
             let marks = Path::new(&name)
                 .extension()
                 .and_then(|e| e.to_str())
-                .and_then(arke_core::highlight::lang_for)
-                .map_or_default(|lang| arke_core::highlight::highlight(&text, lang));
+                .and_then(royexplorer_core::highlight::lang_for)
+                .map_or_default(|lang| royexplorer_core::highlight::highlight(&text, lang));
             (split_lines(&text, &marks), encoding)
         })
     };
@@ -374,7 +374,7 @@ pub(super) fn gzip_summary(inner: &GzipInner) -> String {
 /// A Markdown file's preview: images show their description, or a localized placeholder (#547).
 pub(super) fn markdown_preview(text: &str) -> PreviewData {
     let placeholder = t!("preview.md_image");
-    PreviewData::Markdown(arke_core::markdown::parse_with(
+    PreviewData::Markdown(royexplorer_core::markdown::parse_with(
         &markdown_lines(text),
         &placeholder,
     ))
@@ -392,13 +392,13 @@ const MD_IMAGE_SIDE: u32 = 1000;
 /// leading out of it) is left out and shows its description. On a server nothing is read.
 /// Background thread.
 ///
-/// [`local_image_path`]: arke_core::markdown::local_image_path
+/// [`local_image_path`]: royexplorer_core::markdown::local_image_path
 pub(super) fn load_markdown_images(
     fs: &dyn Fs,
     dir: &Path,
     sources: &[String],
 ) -> Vec<(String, MdImage)> {
-    if arke_core::remote::is_remote(dir) {
+    if royexplorer_core::remote::is_remote(dir) {
         return Vec::new();
     }
     let inside = std::fs::canonicalize(dir).ok();
@@ -406,7 +406,7 @@ pub(super) fn load_markdown_images(
         .iter()
         .take(MD_IMAGES_MAX)
         .filter_map(|src| {
-            let path = dir.join(arke_core::markdown::local_image_path(src)?);
+            let path = dir.join(royexplorer_core::markdown::local_image_path(src)?);
             // Resolving links: what a link under the folder points at must be under it too. A
             // path that doesn't resolve isn't on the disk, and reading it fails (or, for the
             // test file system, is what the test wants read).
@@ -416,9 +416,9 @@ pub(super) fn load_markdown_images(
                 return None;
             }
             let bytes = fs
-                .read(&path, arke_core::filetype::MAX_THUMBNAIL_SOURCE)
+                .read(&path, royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE)
                 .ok()?;
-            let photo = arke_core::thumbs::decode_photo(&bytes, MD_IMAGE_SIDE).ok()?;
+            let photo = royexplorer_core::thumbs::decode_photo(&bytes, MD_IMAGE_SIDE).ok()?;
             let (width, height) = (photo.image.width, photo.image.height);
             let image = crate::media::to_render_image(photo.image)?;
             Some((
@@ -435,7 +435,7 @@ pub(super) fn load_markdown_images(
 
 /// A picture that stands for the file (a video's frame, cover art, a design file's thumbnail),
 /// shown like an image; its size is the picture's.
-pub(super) fn picture_data(picture: arke_core::thumbs::Thumbnail) -> PreviewData {
+pub(super) fn picture_data(picture: royexplorer_core::thumbs::Thumbnail) -> PreviewData {
     let (width, height) = (picture.width, picture.height);
     crate::media::to_render_image(picture).map_or(PreviewData::Nothing, |image| {
         PreviewData::Image {
@@ -448,7 +448,7 @@ pub(super) fn picture_data(picture: arke_core::thumbs::Thumbnail) -> PreviewData
 }
 
 /// A decoded photo with its own size and capture info.
-fn photo_data(photo: arke_core::thumbs::Photo) -> PreviewData {
+fn photo_data(photo: royexplorer_core::thumbs::Photo) -> PreviewData {
     crate::media::to_render_image(photo.image).map_or(PreviewData::Nothing, |image| {
         PreviewData::Image {
             image,
@@ -465,14 +465,14 @@ fn photo_data(photo: arke_core::thumbs::Photo) -> PreviewData {
 pub(super) fn shows_pixel_size(path: &Path, entry: &Entry) -> bool {
     !matches!(known_kind(path, entry), FileKind::Video | FileKind::Audio)
         && entry.extension() != "svg"
-        && arke_core::filetype::design_file(entry.extension()).is_none()
+        && royexplorer_core::filetype::design_file(entry.extension()).is_none()
 }
 
 /// Media details already read, per file as listed (path, modified, size): moving back to a video
 /// shows them at once. `None` values are files with none.
 type MediaDetailsCache = std::collections::HashMap<
     (PathBuf, Option<std::time::SystemTime>, u64),
-    Option<arke_core::media_info::MediaDetails>,
+    Option<royexplorer_core::media_info::MediaDetails>,
 >;
 static MEDIA_DETAILS: std::sync::LazyLock<parking_lot::Mutex<MediaDetailsCache>> =
     std::sync::LazyLock::new(parking_lot::Mutex::default);
@@ -486,12 +486,12 @@ pub(super) fn media_details_of(
     shell: &dyn Shell,
     path: &Path,
     entry: &Entry,
-) -> Option<arke_core::media_info::MediaDetails> {
+) -> Option<royexplorer_core::media_info::MediaDetails> {
     // After [`load`] on the same thread, so a `.ts` recording is known.
     if !matches!(known_kind(path, entry), FileKind::Video | FileKind::Audio)
         || entry.is_cloud_placeholder()
         || entry.size == 0
-        || arke_core::remote::is_remote(path)
+        || royexplorer_core::remote::is_remote(path)
     {
         return None;
     }
@@ -518,7 +518,7 @@ pub(super) fn load(
     path: &Path,
     entry: &Entry,
     show_hidden: bool,
-    sort: arke_core::SortSpec,
+    sort: royexplorer_core::SortSpec,
     pdf_target: (u32, u32),
     svg: &gpui::SvgRenderer,
 ) -> PreviewData {
@@ -528,12 +528,12 @@ pub(super) fn load(
     if entry.is_dir_like() {
         return load_folder(fs, path, show_hidden, sort);
     }
-    if let Some(office) = arke_core::office::office_kind(&entry.name) {
+    if let Some(office) = royexplorer_core::office::office_kind(&entry.name) {
         return load_office(fs, path, size, office, 0);
     }
     if let Some(archive) = archive_kind(&entry.name) {
         let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
-        let remote = arke_core::remote::is_remote(path);
+        let remote = royexplorer_core::remote::is_remote(path);
         if archive.needs_path() || entry.name.ends_with(".001") {
             // RAR and compressed tars are read by Windows' libarchive, which opens the file (and
             // any further volumes) itself rather than through `Fs`, and a split set (`x.7z.001`)
@@ -541,7 +541,7 @@ pub(super) fn load(
             if remote {
                 return PreviewData::Nothing;
             }
-            return archive_preview(arke_core::archive::list_path(
+            return archive_preview(royexplorer_core::archive::list_path(
                 archive,
                 path,
                 ARCHIVE_ITEMS,
@@ -551,11 +551,11 @@ pub(super) fn load(
         let Ok(reader) = fs.open(path) else {
             return PreviewData::Nothing;
         };
-        let listing = arke_core::archive::list(archive, reader, ARCHIVE_ITEMS, &decode);
+        let listing = royexplorer_core::archive::list(archive, reader, ARCHIVE_ITEMS, &decode);
         // A zip that spans disks isn't readable from this one file: read it from the disk.
         return archive_preview(match listing {
-            Err(arke_core::archive::ArchiveError::NotZip { .. }) if !remote => {
-                arke_core::archive::list_path(archive, path, ARCHIVE_ITEMS, &decode)
+            Err(royexplorer_core::archive::ArchiveError::NotZip { .. }) if !remote => {
+                royexplorer_core::archive::list_path(archive, path, ARCHIVE_ITEMS, &decode)
             }
             listing => listing,
         });
@@ -566,26 +566,28 @@ pub(super) fn load(
     }
     // A design file: the thumbnail it carries (#365), as in the icons view. Not on a server,
     // where opening the file could fetch all of it.
-    if let Some(design) = arke_core::filetype::design_file(entry.extension())
-        .filter(|_| arke_core::filetype::can_design_thumbnail(entry))
-        .filter(|_| !arke_core::remote::is_remote(path))
+    if let Some(design) = royexplorer_core::filetype::design_file(entry.extension())
+        .filter(|_| royexplorer_core::filetype::can_design_thumbnail(entry))
+        .filter(|_| !royexplorer_core::remote::is_remote(path))
     {
-        return arke_core::thumbs::design_thumbnail(fs, path, design, IMAGE_SIDE)
+        return royexplorer_core::thumbs::design_thumbnail(fs, path, design, IMAGE_SIDE)
             .map_or(PreviewData::Nothing, picture_data);
     }
     // A camera raw file: the preview it carries (#333), as in the icons view, with the raw
     // file's size and capture info. Not on a server, where opening it could fetch all of it.
-    if arke_core::filetype::can_raw_thumbnail(entry) && !arke_core::remote::is_remote(path) {
-        return arke_core::thumbs::raw_photo(fs, path, IMAGE_SIDE)
+    if royexplorer_core::filetype::can_raw_thumbnail(entry)
+        && !royexplorer_core::remote::is_remote(path)
+    {
+        return royexplorer_core::thumbs::raw_photo(fs, path, IMAGE_SIDE)
             .map_or(PreviewData::Nothing, photo_data);
     }
     match kind {
         FileKind::Image if entry.extension() == "svg" => load_svg(fs, svg, path, size),
-        FileKind::Image if size <= arke_core::filetype::MAX_THUMBNAIL_SOURCE => {
-            let Ok(bytes) = fs.read(path, arke_core::filetype::MAX_THUMBNAIL_SOURCE) else {
+        FileKind::Image if size <= royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE => {
+            let Ok(bytes) = fs.read(path, royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE) else {
                 return PreviewData::Nothing;
             };
-            arke_core::thumbs::decode_photo(&bytes, IMAGE_SIDE)
+            royexplorer_core::thumbs::decode_photo(&bytes, IMAGE_SIDE)
                 .map_or(PreviewData::Nothing, photo_data)
         }
         FileKind::Pdf => load_pdf(shell, path, 0, pdf_target),
@@ -613,20 +615,21 @@ pub(super) fn load(
             let lang = path
                 .extension()
                 .and_then(|e| e.to_str())
-                .and_then(arke_core::highlight::lang_for);
-            let marks = lang.map_or_default(|lang| arke_core::highlight::highlight(&text, lang));
+                .and_then(royexplorer_core::highlight::lang_for);
+            let marks =
+                lang.map_or_default(|lang| royexplorer_core::highlight::highlight(&text, lang));
             // A local file may go on past its head: the rest is read as it is scrolled to. A
             // file on a server or a network share is read only this far, as before: indexing
             // would read all of it over the network.
             let more = bytes.len() as u64 >= TEXT_HEAD
-                && !arke_core::remote::is_remote(path)
-                && !arke_core::fs::is_network_path(path);
+                && !royexplorer_core::remote::is_remote(path)
+                && !royexplorer_core::fs::is_network_path(path);
             PreviewData::Text(TextHead {
                 lines: split_lines(&text, &marks),
                 encoding,
                 source: more.then(|| TextSource {
                     path: path.to_path_buf(),
-                    first: arke_core::text::bom_len(&bytes) as u64,
+                    first: royexplorer_core::text::bom_len(&bytes) as u64,
                     encoding,
                     lang,
                 }),
@@ -784,7 +787,7 @@ impl PreviewPane {
                 // Search hits come without a creation time; a local stat is cheap, a server
                 // round trip isn't worth it for one row.
                 if target.created.is_none()
-                    && !arke_core::remote::is_remote(&path)
+                    && !royexplorer_core::remote::is_remote(&path)
                     && let Some(created) = fs.stat(&path).ok().and_then(|e| e.created)
                 {
                     let _ = tx.send(AppEvent::PreviewCreated {
@@ -1042,7 +1045,7 @@ impl PreviewPane {
     pub(in crate::explorer) fn handle_preview_media(
         &mut self,
         generation: u64,
-        details: arke_core::media_info::MediaDetails,
+        details: royexplorer_core::media_info::MediaDetails,
         cx: &mut Context<Self>,
     ) {
         if generation != self.previewer.generation {
@@ -1053,7 +1056,7 @@ impl PreviewPane {
     }
 
     /// The details of the video or audio file previewed, once read.
-    pub(super) fn media_shown(&self) -> Option<&arke_core::media_info::MediaDetails> {
+    pub(super) fn media_shown(&self) -> Option<&royexplorer_core::media_info::MediaDetails> {
         self.previewer
             .media
             .as_ref()
@@ -1201,8 +1204,8 @@ mod pdf_tests {
     #[test]
     fn cache_keeps_the_most_recent_pages() {
         let mut cache = PdfCache;
-        let entry = Entry::new("a.pdf", arke_core::EntryKind::File, 10, None, 0);
-        let image = crate::media::to_render_image(arke_core::thumbs::Thumbnail {
+        let entry = Entry::new("a.pdf", royexplorer_core::EntryKind::File, 10, None, 0);
+        let image = crate::media::to_render_image(royexplorer_core::thumbs::Thumbnail {
             width: 1,
             height: 1,
             rgba: vec![255; 4],
@@ -1236,7 +1239,7 @@ mod pdf_tests {
     #[test]
     fn cache_holds_at_most_its_bytes() {
         let page = |side: u32| PdfPage {
-            image: crate::media::to_render_image(arke_core::thumbs::Thumbnail {
+            image: crate::media::to_render_image(royexplorer_core::thumbs::Thumbnail {
                 width: 1,
                 height: 1,
                 rgba: vec![255; 4],
@@ -1246,7 +1249,7 @@ mod pdf_tests {
             height: side,
             pages: 40,
         };
-        let entry = Entry::new("big.pdf", arke_core::EntryKind::File, 10, None, 0);
+        let entry = Entry::new("big.pdf", royexplorer_core::EntryKind::File, 10, None, 0);
         let key = |n| PdfKey::new(Path::new(r"C:big.pdf"), &entry, n, (100, 100));
         // About 30 MB each: three fit in 96 MB, a fourth pushes the oldest out.
         let (mut one, mut two) = (PdfCache, PdfCache);

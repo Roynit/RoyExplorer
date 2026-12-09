@@ -30,13 +30,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use arke_core::Entry;
-use arke_core::filetype::{FileKind, known_kind};
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, DispatchPhase, Div, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, SharedString, Stateful, WeakEntity, Window, canvas, div,
     linear_color_stop, linear_gradient, point, prelude::*, px, size, svg,
 };
+use royexplorer_core::Entry;
+use royexplorer_core::filetype::{FileKind, known_kind};
 use rust_i18n::t;
 
 use super::super::kind_icon;
@@ -186,12 +186,12 @@ fn plays(path: &Path, entry: &Entry) -> bool {
         && !entry.is_dir_like()
         && !entry.is_cloud_placeholder()
         && entry.size > 0
-        && !arke_core::remote::is_remote(path)
+        && !royexplorer_core::remote::is_remote(path)
 }
 
 /// `seconds` as the time Quick Look's details show lengths in.
 fn clock(seconds: f64) -> String {
-    arke_core::media_info::format_duration((seconds.max(0.) * 1000.) as u64)
+    royexplorer_core::media_info::format_duration((seconds.max(0.) * 1000.) as u64)
 }
 
 /// A new ring of textures from a host's handles; its first frame is texture 0.
@@ -1234,9 +1234,12 @@ mod tests {
     /// Times read like the details' lengths.
     #[test]
     fn clock_reads_like_lengths() {
-        assert_eq!(clock(0.), arke_core::media_info::format_duration(0));
-        assert_eq!(clock(65.4), arke_core::media_info::format_duration(65_400));
-        assert_eq!(clock(-1.), arke_core::media_info::format_duration(0));
+        assert_eq!(clock(0.), royexplorer_core::media_info::format_duration(0));
+        assert_eq!(
+            clock(65.4),
+            royexplorer_core::media_info::format_duration(65_400)
+        );
+        assert_eq!(clock(-1.), royexplorer_core::media_info::format_duration(0));
     }
 
     /// Each ring gets an id of its own, and starts on its first texture.

@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use arke_core::wide;
+use royexplorer_core::wide;
 use windows::Win32::Devices::PortableDevices::{
     IPortableDeviceKeyCollection, IPortableDeviceProperties, IPortableDevicePropertiesBulk,
     IPortableDevicePropertiesBulkCallback, IPortableDevicePropertiesBulkCallback_Impl,

@@ -16,13 +16,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use arke_core::Entry;
-use arke_core::filetype::{FileKind, file_kind, maybe_transport_stream};
 use gpui::{
     AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, ObjectFit, Pixels, RenderImage,
     SharedString, Window, anchored, deferred, div, img, linear_color_stop, linear_gradient, point,
     prelude::*, px, svg, uniform_list,
 };
+use royexplorer_core::Entry;
+use royexplorer_core::filetype::{FileKind, file_kind, maybe_transport_stream};
 use rust_i18n::t;
 
 use super::super::drop_policy::Role;
@@ -50,7 +50,7 @@ fn tile_icon(col_w: f32) -> Pixels {
 /// An item's rename box and what is wrong with the name typed, while it is renamed.
 type Rename = (
     gpui::Entity<crate::text_input::TextInput>,
-    Option<arke_core::path::NameError>,
+    Option<royexplorer_core::path::NameError>,
 );
 
 impl Explorer {
@@ -295,8 +295,8 @@ impl Explorer {
         leaving
             .into_iter()
             .map(|(entry, cell, t)| {
-                let px_size =
-                    thumbnails.then(|| arke_core::thumbs::source_size(cell.w.max(cell.h), scale));
+                let px_size = thumbnails
+                    .then(|| royexplorer_core::thumbs::source_size(cell.w.max(cell.h), scale));
                 let image = allowed
                     .then(|| MediaKey::sized(&dir, &entry, px_size))
                     .flatten()
@@ -448,7 +448,8 @@ impl Explorer {
         let icon_px = crate::media::icon_source_px(f32::from(tile_icon(laid.wall.col_w)), scale);
         let key_of = |entry: &Entry, ix: usize| -> Option<MediaKey> {
             let cell = laid.wall.cells.get(ix)?;
-            let px = thumbnails.then(|| arke_core::thumbs::source_size(cell.w.max(cell.h), scale));
+            let px = thumbnails
+                .then(|| royexplorer_core::thumbs::source_size(cell.w.max(cell.h), scale));
             let key = if allowed {
                 MediaKey::sized(&dir, entry, px)
             } else {
@@ -825,8 +826,8 @@ fn photo_sort_hint_bar(cx: &mut Context<Explorer>) -> AnyElement {
         )
         .child(t!("photos.sort_by_date").into_owned())
         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-            let column = arke_core::SortColumn::Modified;
-            let sort = arke_core::SortSpec {
+            let column = royexplorer_core::SortColumn::Modified;
+            let sort = royexplorer_core::SortSpec {
                 column,
                 ascending: column.starts_ascending(),
                 ..this.sort

@@ -1,4 +1,4 @@
-//! arke-ui: Arke's design system and the GPUI widgets built on it. The theme's tokens and colors,
+//! royexplorer-ui: RoyExplorer's design system and the GPUI widgets built on it. The theme's tokens and colors,
 //! the icons, motion, scrollbars, splitters, sliders, popups, the text input, the shared controls
 //! (`components`) and the accessibility and keyboard helpers.
 //!

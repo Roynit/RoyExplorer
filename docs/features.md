@@ -1,10 +1,10 @@
 # Features
 
-What Arke does, in more detail than the [README](../README.md). What changed when is in the
+What RoyExplorer does, in more detail than the [README](../README.md). What changed when is in the
 [changelog](../CHANGELOG.md), every shortcut in the [keyboard guide](keyboard.md).
 
 *Experimental* features are covered by automated tests and local test servers but not yet widely
-used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
+used. Feedback in issues is welcome.
 
 ## Browse
 
@@ -27,9 +27,9 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
 - A Home page with your favorites, recent files, drives and network locations, each with its own
   right-click menu (drives get eject, Format, Disk Cleanup and Properties).
 - Spring-loaded folders, and a shelf for collecting files from different folders.
-- One window by default: folders from other apps, Win+E and starting Arke again add a tab to the
+- One window by default: folders from other apps, Win+E and starting RoyExplorer again add a tab to the
   window you used last. Turn off "Single window" in Settings for a window each.
-- With "New windows open to: Last tabs", the windows open when you quit Arke (or Windows shuts
+- With "New windows open to: Last tabs", the windows open when you quit RoyExplorer (or Windows shuts
   down) come back with their tabs. A window you close while others stay open isn't kept.
 - The › before the drive in the path bar jumps to Home, Documents, any drive or a network share you
   opened; the ⌄ at its end lists the folders you visited last.
@@ -73,7 +73,7 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
   such as TeraCopy (experimental). Many small files between local SSDs are copied several at a time,
   much faster than one by one.
 - Big folders go to the Recycle Bin at once on local drives, since Windows doesn't check every file
-  first. Restore works as usual, and anything Arke can't vouch for (network drives, OneDrive, files
+  first. Restore works as usual, and anything RoyExplorer can't vouch for (network drives, OneDrive, files
   in use, policies) is left to Windows. It can be turned off in Settings. Loose files take a few
   milliseconds each, still two to six times faster than Windows.
 - Batch rename, "Move to new folder", and a move/copy/shortcut menu when you drag with the right mouse
@@ -89,7 +89,7 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
 - Network shares that fail fast when a server is offline and show the last known contents;
   `\\server` lists its shares. SFTP and WebDAV locations (experimental; plain http only after you
   allow it for that location). Mapped drives and network places can get names of their own, kept in
-  Arke only.
+  RoyExplorer only.
 - OneDrive and other cloud folders with sync status. Previews never download online-only files.
 - Phones and other devices connected by USB show under This PC: browse them, open files and copy them
   to the PC (read-only for now, so nothing on the device changes).
@@ -102,30 +102,30 @@ used. Feedback in [issues](https://github.com/Koimsurai/Arke/issues) is welcome.
 - A context menu of its own, with the full Windows menu under "More options" or, if you like, in the
   main menu. Windows commands you pin (Git Bash, Windows Terminal, VS Code, 7-Zip, NanaZip...) show as
   soon as the menu opens, and Shift+right-click adds the extended ones, as in File Explorer.
-- Optionally (experimental) open folders in Arke instead of File Explorer (folders opened from other
+- Optionally (experimental) open folders in RoyExplorer instead of File Explorer (folders opened from other
   apps included), also "Show in folder" from browsers and "Open file location" from other apps. File
   Explorer you start yourself (Win+E, the taskbar, Start) stays File Explorer unless you also turn on
-  "Win+E and the File Explorer icon open Arke too". See
-  [what it changes](system-changes.md#open-folders-in-arke).
-- Launchers and scripts (Listary, ALTRun, AutoHotkey, PowerShell) can read Arke's windows, tabs and
+  "Win+E and the File Explorer icon open RoyExplorer too". See
+  [what it changes](system-changes.md#open-folders-in-royexplorer).
+- Launchers and scripts (Listary, ALTRun, AutoHotkey, PowerShell) can read RoyExplorer's windows, tabs and
   selection, search the whole computer and open folders through one JSON interface
   ([integration](integration.md)).
-- Updates download quietly in the background and install the next time Arke restarts, never while
+- Updates download quietly in the background and install the next time RoyExplorer restarts, never while
   files are being copied and never over a metered connection.
 - Quiet when idle: nothing on screen changing means nothing redrawn, minimized included. Folder sizes,
   indexing and the search service run at low priority in Windows' efficiency mode, and with only the
-  tray icon left Arke frees its caches.
+  tray icon left RoyExplorer frees its caches.
 - Taskbar jump list, safe USB eject, system tray, settings backup. x64 and ARM64 builds, both tested
   on real hardware.
 
 ## Accessibility
 
-Arke works with Windows screen readers through UI Automation, the interface Narrator and NVDA use;
+RoyExplorer works with Windows screen readers through UI Automation, the interface Narrator and NVDA use;
 JAWS should work too. It has been checked with NVDA and with UI Automation tools. Feedback from people
 who use a screen reader every day is very welcome, other screen readers included.
 
 What works, from the keyboard and with a screen reader: the file list, the sidebar, tabs, the path
 bar, the toolbar, search, Settings, menus and the Properties window. F6 and Shift+F6 move between the
 areas. Some dialogs haven't been checked yet. If something can't be reached or isn't announced, please
-[open an issue](https://github.com/Koimsurai/Arke/issues) and mention your screen reader and its
+open an issue and mention your screen reader and its
 version.

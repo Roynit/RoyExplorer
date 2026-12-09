@@ -1,6 +1,6 @@
 [package]
-name = "arke-remote"
-description = "Remote locations for Arke: SFTP, WebDAV and phones (WPD) behind the Fs trait"
+name = "royexplorer-remote"
+description = "Remote locations for RoyExplorer: SFTP, WebDAV and phones (WPD) behind the Fs trait"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-arke-core.workspace = true
+royexplorer-core.workspace = true
 log.workspace = true
 parking_lot.workspace = true
 thiserror.workspace = true

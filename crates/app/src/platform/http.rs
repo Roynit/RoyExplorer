@@ -2,14 +2,14 @@
 //! certificate store and proxy settings apply (Windows: WinHTTP, `platform/src/windows/http.rs`).
 //! Call from a background thread.
 
-pub(crate) use arke_platform::http::HttpError;
+pub(crate) use royexplorer_platform::http::HttpError;
 
-/// What Arke's requests call themselves (the User-Agent): `Arke/<version>`.
+/// What RoyExplorer's requests call themselves (the User-Agent): `RoyExplorer/<version>`.
 fn user_agent() -> String {
-    format!("Arke/{}", crate::build_info::VERSION)
+    format!("RoyExplorer/{}", crate::build_info::VERSION)
 }
 
-// Where Arke isn't ported: every request fails.
+// Where RoyExplorer isn't ported: every request fails.
 #[cfg(not(windows))]
 pub(crate) use super::unported::http::{get_resumed_via, get_text, get_text_via};
 

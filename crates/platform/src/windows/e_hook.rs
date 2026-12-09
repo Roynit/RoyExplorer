@@ -1,20 +1,20 @@
 //! Win+E where Windows no longer asks the registration (#34).
 //!
-//! "Win+E and the File Explorer icon open Arke too" registers Arke for the `opennewwindow` verb of
+//! "Win+E and the File Explorer icon open RoyExplorer too" registers RoyExplorer for the `opennewwindow` verb of
 //! `{52205fd8-...}` (`folder_handler.rs`). Since late 2026 Windows rolls out a "direct launch"
 //! path for Win+E: `explorer.exe` hands the key straight to a window File Explorer registered in
 //! `HKCU\...\Explorer\SessionInfo\<session>\DirectLaunchHandlers` (`microsoft.windows.explorer`)
 //! and never looks at the verb, so the registration is in place but File Explorer opens anyway.
 //!
-//! Only on those PCs, and only while Arke keeps running in the background, a low-level keyboard
-//! hook takes Win+E before Explorer sees it and opens an Arke window instead. Nothing flashes:
+//! Only on those PCs, and only while RoyExplorer keeps running in the background, a low-level keyboard
+//! hook takes Win+E before Explorer sees it and opens an RoyExplorer window instead. Nothing flashes:
 //! Explorer never gets the key. The hook acts on nothing but the E key while a Windows key is
 //! held; every other key goes straight on, and what is typed is never recorded. A Windows key
 //! counts as held when Windows says so, or when the hook itself saw it go down a moment ago with no
 //! other key since: on one PC the hook got the Windows key and File Explorer opened, yet no Win+E
 //! was recognized (`win_seen`). It remembers only when a key last reached it, when a Windows key
 //! was pressed, and when an E right after one went on to Windows, with Shift, Ctrl or Alt or
-//! without, for one log line when File Explorer opens anyway (`Seen`). When Arke
+//! without, for one log line when File Explorer opens anyway (`Seen`). When RoyExplorer
 //! isn't running, or the foreground window belongs to an elevated program (Windows doesn't pass its
 //! keys to the hook), Win+E does what Windows does by itself.
 //!
@@ -23,7 +23,7 @@
 //! hook that answers later than `LowLevelHooksTimeout` (since Windows 7, and there is no way to ask
 //! whether it did), after which every Win+E goes to File Explorer again. So:
 //!
-//! - The thread is kept responsive while the rest of Arke waits in the background: it opts out of
+//! - The thread is kept responsive while the rest of RoyExplorer waits in the background: it opts out of
 //!   EcoQoS, which `resident.rs` turns on for the whole process, and runs at time-critical
 //!   priority. It sleeps between key events, so this costs nothing.
 //! - It installs the hook again (the new one first, then the old one is removed, so no key slips
@@ -35,8 +35,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use arke_core::wide;
 use parking_lot::Mutex;
+use royexplorer_core::wide;
 use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, LPARAM, LRESULT, WAIT_FAILED, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_ANY, RegGetValueW};
@@ -111,7 +111,7 @@ pub fn direct_launch_active() -> bool {
 pub(crate) enum Verdict {
     /// Not ours: Windows and the foreground program get it as usual.
     Pass,
-    /// Win+E: keep it from Explorer and open Arke.
+    /// Win+E: keep it from Explorer and open RoyExplorer.
     Open,
     /// The rest of a Win+E already handled (key repeat, the E release): keep it from Explorer.
     Swallow,
@@ -120,13 +120,13 @@ pub(crate) enum Verdict {
 /// Follows the Windows keys as the hook sees them, for a PC where Windows doesn't say they are
 /// held (#34): whether one counts as held for this event. `at` is when one went down (`now` is the
 /// tick count), 0 when none is. Strict on purpose, since a release can go unseen (Win+L, a program
-/// above Arke's level coming up) and an E typed later must stay a letter: it counts only for
+/// above RoyExplorer's level coming up) and an E typed later must stay a letter: it counts only for
 /// [`WIN_SEEN_MS`], and any other key pressed ends it. A held Windows key repeats, which renews it.
 pub(crate) fn win_seen(vk: u16, down: bool, at: &mut u32, now: u32) -> bool {
     match (vk, down) {
         (VK_LWIN | VK_RWIN, true) => *at = now.max(1),
         (VK_LWIN | VK_RWIN, false) => *at = 0,
-        // `VK_MASK` is Arke's own, pressed with a Win+E it took.
+        // `VK_MASK` is RoyExplorer's own, pressed with a Win+E it took.
         (VK_E | VK_MASK, _) | (_, false) => {}
         (_, true) => *at = 0,
     }
@@ -140,7 +140,7 @@ pub(crate) fn win_seen(vk: u16, down: bool, at: &mut u32, now: u32) -> bool {
 
 /// Decides one key event. `held` answers whether a key was down before this event, `win_seen`
 /// whether the hook saw a Windows key go down ([`win_seen`]); `e_taken` remembers that the E press
-/// went to Arke, so its repeats and release don't reach Explorer.
+/// went to RoyExplorer, so its repeats and release don't reach Explorer.
 pub(crate) fn decide(
     vk: u16,
     down: bool,
@@ -330,10 +330,10 @@ impl Seen {
 /// Asks the running hook, if there is one, to install itself again. Called when File Explorer
 /// opened at Home or This PC while the hook runs: either the user opened it on purpose (the
 /// taskbar icon, Start), or Win+E went past a hook Windows removed. Reinstalling is harmless in the
-/// first case and repairs the second, so the next Win+E opens Arke. Cheap; from any thread.
+/// first case and repairs the second, so the next Win+E opens RoyExplorer. Cheap; from any thread.
 ///
 /// Also logs what the hook had seen by then, and whether the program in use before (`elevated`)
-/// runs above Arke's level, so a report says why Win+E was missed (#34).
+/// runs above RoyExplorer's level, so a report says why Win+E was missed (#34).
 pub fn refresh(elevated: impl FnOnce() -> bool) {
     // A share of the event, so it stays open even if the hook stops meanwhile.
     let event = wake().lock().clone();
@@ -341,7 +341,7 @@ pub fn refresh(elevated: impl FnOnce() -> bool) {
         // SAFETY: plain Win32 call; reads the tick count.
         let seen = SEEN.describe(unsafe { GetTickCount() });
         log::info!(
-            "Win+E hook: {seen}; program in use before {} Arke's level",
+            "Win+E hook: {seen}; program in use before {} RoyExplorer's level",
             if elevated() { "above" } else { "not above" }
         );
         REFRESH_ASKED.store(true, Ordering::SeqCst);
@@ -416,7 +416,7 @@ impl Drop for Hook {
     }
 }
 
-/// Keeps the hook thread answering at once while the rest of Arke waits in the background: out of
+/// Keeps the hook thread answering at once while the rest of RoyExplorer waits in the background: out of
 /// EcoQoS, which the process may be in (`process::set_background_priority`), and at time-critical
 /// priority. Both are hints; the hook runs either way.
 fn keep_responsive() {
@@ -642,7 +642,7 @@ mod tests {
 
     /// The real hook on this desktop: presses Win+E once and checks the hook took it. It sends a
     /// real key press, so it only runs on request:
-    /// `cargo test -p arke-app live_hook_takes_win_e -- --ignored`.
+    /// `cargo test -p royexplorer-app live_hook_takes_win_e -- --ignored`.
     #[test]
     #[ignore = "presses Win+E on the real desktop"]
     fn live_hook_takes_win_e() {
@@ -843,7 +843,7 @@ mod tests {
                 .ends_with("Win+E left to Windows 1500 ms ago (no other key held)")
         );
         seen.clear();
-        // One Arke took is not one it left.
+        // One RoyExplorer took is not one it left.
         seen.note(VK_E, true, Verdict::Open, |k| k == VK_LWIN, 7_000);
         assert!(seen.describe(7_000).ends_with("no Win+E left to Windows"));
     }

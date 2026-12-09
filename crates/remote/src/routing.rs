@@ -1,14 +1,14 @@
 //! [`RoutingFs`]: the app's `Fs`. Remote URLs go to [`Remotes`], everything else to the local
 //! file system. Remote folders are not watched (no change notifications over SFTP/WebDAV);
-//! Arke relists them after its own changes and on F5.
+//! RoyExplorer relists them after its own changes and on F5.
 
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-use arke_core::Entry;
-use arke_core::fs::{ChangeCallback, DirIter, Fs, WatchCallback};
-use arke_core::remote::RemoteUrl;
+use royexplorer_core::Entry;
+use royexplorer_core::fs::{ChangeCallback, DirIter, Fs, WatchCallback};
+use royexplorer_core::remote::RemoteUrl;
 
 use crate::hub::Remotes;
 
@@ -101,7 +101,7 @@ impl Fs for RoutingFs {
         self.local.read_link(path)
     }
 
-    fn open(&self, path: &Path) -> io::Result<Box<dyn arke_core::fs::ReadSeek>> {
+    fn open(&self, path: &Path) -> io::Result<Box<dyn royexplorer_core::fs::ReadSeek>> {
         match RemoteUrl::from_path(path) {
             Some(url) => {
                 let local = self.remotes.fetch(&url, crate::hub::PREVIEW_MAX)?;
@@ -111,7 +111,7 @@ impl Fs for RoutingFs {
         }
     }
 
-    fn open_sequential(&self, path: &Path) -> io::Result<Box<dyn arke_core::fs::ReadSeek>> {
+    fn open_sequential(&self, path: &Path) -> io::Result<Box<dyn royexplorer_core::fs::ReadSeek>> {
         match RemoteUrl::from_path(path) {
             Some(_) => self.open(path),
             None => self.local.open_sequential(path),
@@ -122,8 +122,8 @@ impl Fs for RoutingFs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arke_core::EntryKind;
-    use arke_core::fake::FakeFs;
+    use royexplorer_core::EntryKind;
+    use royexplorer_core::fake::FakeFs;
 
     /// A transport that is never used: these tests touch no network.
     struct NoHttp;
@@ -151,7 +151,8 @@ mod tests {
         );
         let remotes = Remotes::new(crate::RemotesConfig {
             known_hosts: None,
-            cache_dir: std::env::temp_dir().join(format!("arke-routing-{}", std::process::id())),
+            cache_dir: std::env::temp_dir()
+                .join(format!("royexplorer-routing-{}", std::process::id())),
             secrets: Arc::new(crate::creds::NoSecrets),
             transport: Arc::new(NoHttp),
             portable: Arc::new(crate::mtp::NoDevices),

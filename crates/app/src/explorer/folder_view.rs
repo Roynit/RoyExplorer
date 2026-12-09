@@ -18,8 +18,8 @@
 
 use std::path::Path;
 
-use arke_core::{NavKind, SortColumn, SortSpec};
 use gpui::{Context, Entity};
+use royexplorer_core::{NavKind, SortColumn, SortSpec};
 
 use super::{Explorer, IconSize, ViewMode};
 use crate::folder_views::{FolderView, FolderViewStore, folder_key};

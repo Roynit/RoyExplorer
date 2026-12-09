@@ -1,6 +1,6 @@
 //! User settings: pins, favorite tiles, recent folders, tab layout, density, and the Settings page toggles.
 //!
-//! Stored in `%APPDATA%\Arke\settings.json`, never the registry. Reads and writes happen on background
+//! Stored in `%APPDATA%\RoyExplorer\settings.json`, never the registry. Reads and writes happen on background
 //! threads. Startup renders with defaults and updates once the file is read. Writes are debounced to
 //! coalesce bursts, and go to a temp file that is then renamed so a crash cannot leave a broken file.
 //!
@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use arke_core::sort::{SortColumn, SortSpec};
 use gpui::{App, AppContext, Context, Entity, Global, Subscription, Task};
+use royexplorer_core::sort::{SortColumn, SortSpec};
 use serde::{Deserialize, Serialize};
 
 use crate::explorer::{IconSize, ViewMode};
@@ -25,7 +25,7 @@ const SAVE_DELAY: Duration = Duration::from_millis(500);
 /// and the file is applied when it arrives (e.g. %APPDATA% on a slow network).
 const STARTUP_WAIT: Duration = Duration::from_millis(60);
 /// Most windows a restored session opens: each takes a moment to open, and many at once would
-/// keep a second `arke.exe` waiting.
+/// keep a second `royexplorer.exe` waiting.
 pub(crate) const RESTORED_WINDOWS_MAX: usize = 20;
 /// Number of recent folders to remember.
 pub(crate) const RECENT_MAX: usize = 50;
@@ -239,13 +239,13 @@ pub(crate) enum ThemeMode {
     Dark,
 }
 
-/// Accent color for selection, focus and buttons. Stored as a string: `"arke"` (default orange),
+/// Accent color for selection, focus and buttons. Stored as a string: `"royexplorer"` (default orange),
 /// `"windows"` (system accent) or `"#rrggbb"`. Anything else falls back to the default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub(crate) enum Accent {
     #[default]
-    Arke,
+    RoyExplorer,
     Windows,
     /// 0xRRGGBB
     Color(u32),
@@ -278,7 +278,7 @@ impl From<String> for Accent {
     fn from(text: String) -> Self {
         match text.trim().to_ascii_lowercase().as_str() {
             "windows" => Self::Windows,
-            other => Self::parse_hex(other).map_or(Self::Arke, Self::Color),
+            other => Self::parse_hex(other).map_or(Self::RoyExplorer, Self::Color),
         }
     }
 }
@@ -286,7 +286,7 @@ impl From<String> for Accent {
 impl From<Accent> for String {
     fn from(accent: Accent) -> Self {
         match accent {
-            Accent::Arke => "arke".into(),
+            Accent::RoyExplorer => "royexplorer".into(),
             Accent::Windows => "windows".into(),
             Accent::Color(color) => Accent::hex(color).to_ascii_lowercase(),
         }
@@ -329,7 +329,7 @@ impl From<Tint> for String {
     }
 }
 
-/// Background of the dark theme: near-black (since 0.5) or the gray of Arke 0.4 and earlier.
+/// Background of the dark theme: near-black (since 0.5) or the gray of RoyExplorer 0.4 and earlier.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum DarkShade {
@@ -360,7 +360,7 @@ pub(crate) enum StartLocation {
     Home,
     /// The last folder visited.
     LastFolder,
-    /// Every window open when Arke last quit, with all its tabs and splits, like a browser. If a
+    /// Every window open when RoyExplorer last quit, with all its tabs and splits, like a browser. If a
     /// window is already open, new windows open Home.
     LastSession,
     /// Home page (recent files, drives, network locations).
@@ -775,9 +775,9 @@ pub(crate) enum Language {
 }
 
 impl Language {
-    /// Locale for this option. `ARKE_LANG` always wins (tests, debugging).
+    /// Locale for this option. `ROYEXPLORER_LANG` always wins (tests, debugging).
     pub(crate) fn locale(self) -> String {
-        if std::env::var_os("ARKE_LANG").is_some() {
+        if std::env::var_os("ROYEXPLORER_LANG").is_some() {
             return crate::platform::sys::ui_locale();
         }
         match self {
@@ -797,7 +797,7 @@ impl Language {
 }
 
 // The density setting is the theme's: it sets row heights and the room around the paper.
-pub(crate) use arke_ui::theme::Density;
+pub(crate) use royexplorer_ui::theme::Density;
 
 /// How long reading a drive's whole file table through the index service took (Properties).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -867,7 +867,7 @@ pub(crate) struct Settings {
     /// Preview pane on the right.
     pub(crate) preview_pane: bool,
     /// External preview program: Space hands the item to this command line instead of opening
-    /// Arke's Quick Look (`external.rs`). Empty: off. Before 0.10 `space_quicklook` (see
+    /// RoyExplorer's Quick Look (`external.rs`). Empty: off. Before 0.10 `space_quicklook` (see
     /// `legacy_tools::migrate`).
     pub(crate) external_preview: String,
     /// What the external preview program is sent when the selection moves to another item while
@@ -987,13 +987,13 @@ pub(crate) struct Settings {
     pub(crate) remember_folder_views: bool,
     /// Keep running in the background after the last window closes, for faster reopening.
     pub(crate) keep_running: bool,
-    /// Show folders opened from anywhere in Arke instead of File Explorer (`platform/src/windows/takeover.rs`).
-    /// Only while Arke runs in the background; needs `keep_running`.
-    pub(crate) open_folders_in_arke: bool,
-    /// With `open_folders_in_arke`, Win+E and File Explorer started from the taskbar or Start
-    /// (the same verb) open Arke too. Off: File Explorer started on purpose stays File Explorer.
-    pub(crate) win_e_opens_arke: bool,
-    /// One window: folders from other programs (#11), Win+E and Arke started again open as a tab
+    /// Show folders opened from anywhere in RoyExplorer instead of File Explorer (`platform/src/windows/takeover.rs`).
+    /// Only while RoyExplorer runs in the background; needs `keep_running`.
+    pub(crate) open_folders_in_royexplorer: bool,
+    /// With `open_folders_in_royexplorer`, Win+E and File Explorer started from the taskbar or Start
+    /// (the same verb) open RoyExplorer too. Off: File Explorer started on purpose stays File Explorer.
+    pub(crate) win_e_opens_royexplorer: bool,
+    /// One window: folders from other programs (#11), Win+E and RoyExplorer started again open as a tab
     /// in the window used last instead of a window of their own. "Open in new window" still opens
     /// one. Before 0.7 `open_external_in_tab` (see [`Settings::migrate_single_window`]).
     pub(crate) single_window: bool,
@@ -1004,7 +1004,7 @@ pub(crate) struct Settings {
     /// Same-drive Recycle Bin moves done directly instead of through the Windows
     /// engine (`platform/src/windows/fast_recycle.rs`).
     pub(crate) fast_recycle: bool,
-    /// Copies of new items on local SSDs done by Arke, several files at once, instead of the
+    /// Copies of new items on local SSDs done by RoyExplorer, several files at once, instead of the
     /// Windows engine (`platform/src/windows/fast_copy.rs`).
     pub(crate) fast_copy: bool,
     pub(crate) language: Language,
@@ -1020,7 +1020,7 @@ pub(crate) struct Settings {
     pub(crate) queue_same_drive: bool,
     /// Read copies back and compare them with their sources.
     pub(crate) verify_copies: bool,
-    /// External copy program: copies and moves go to this command line instead of Arke's engine
+    /// External copy program: copies and moves go to this command line instead of RoyExplorer's engine
     /// (`external.rs`). Empty: off. Before 0.10 `use_teracopy` (see
     /// `legacy_tools::migrate`).
     pub(crate) external_copy: String,
@@ -1083,9 +1083,9 @@ pub(crate) struct Settings {
     pub(crate) decimal_sizes: bool,
     /// Notification area icon while running in the background.
     pub(crate) tray_icon: bool,
-    /// Arke context menu entries turned off (keys from `workspace/menuprefs.rs`).
+    /// RoyExplorer context menu entries turned off (keys from `workspace/menuprefs.rs`).
     pub(crate) menu_hidden: Vec<String>,
-    /// Arke context menu entries in the order dragged to in Settings › Context menu (keys from
+    /// RoyExplorer context menu entries in the order dragged to in Settings › Context menu (keys from
     /// `menu_order::DEFAULT`), empty for the built-in order. Unknown keys are ignored and missing
     /// entries keep their built-in place, so files from other versions still load (#263).
     pub(crate) menu_order: Vec<String>,
@@ -1135,17 +1135,17 @@ pub(crate) struct Settings {
     /// Download route for updates (`update_route.rs`): empty for GitHub directly, an https prefix
     /// or an HTTP proxy `host:port`. Only update checks and downloads use it.
     pub(crate) update_route: String,
-    /// Windows' RedirectionGuard is on for every program on this PC (a policy): the copy Arke
+    /// Windows' RedirectionGuard is on for every program on this PC (a policy): the copy RoyExplorer
     /// started again through the desktop shell still had it, so later starts don't try that
     /// (`platform/src/windows/redirection_guard.rs`). Cleared by a start without it. Per machine:
     /// not exported.
     pub(crate) redirection_guard_by_policy: bool,
-    /// The AppUserModelID Arke last gave the user's pinned shortcuts to it (#589,
+    /// The AppUserModelID RoyExplorer last gave the user's pinned shortcuts to it (#589,
     /// `platform/src/windows/app_id.rs`); done again only for another ID. Per machine: not
     /// exported.
     pub(crate) taskbar_pins_id: Option<String>,
     /// What's new (`whats_new.rs`): open it after an update, and the version it last saw (`None`
-    /// before Arke 0.4 recorded it).
+    /// before RoyExplorer 0.4 recorded it).
     pub(crate) whats_new_auto: bool,
     pub(crate) whats_new_seen: Option<String>,
     /// The update whose page was read before it was installed (`Some("0.12.0")`, from its
@@ -1155,7 +1155,7 @@ pub(crate) struct Settings {
     pub(crate) open_with_extra: Vec<PathBuf>,
     /// Start in the background at Windows sign-in, via a shortcut in the Startup folder (no registry).
     pub(crate) autostart: bool,
-    /// A shortcut in the Start menu (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Arke.lnk`),
+    /// A shortcut in the Start menu (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\RoyExplorer.lnk`),
     /// rewritten at every start so it follows a moved exe. No registry.
     pub(crate) start_menu: bool,
     /// The first-run card offering the Start menu shortcut was answered or dismissed.
@@ -1168,7 +1168,7 @@ pub(crate) struct Settings {
     /// The tabs of the window used last (the first of `session_windows`), which versions before
     /// 0.7 read as the whole last session.
     pub(crate) session: Session,
-    /// Every window open when Arke last quit, the one used last first, for "New windows open to:
+    /// Every window open when RoyExplorer last quit, the one used last first, for "New windows open to:
     /// Last tabs" (`session.rs`).
     pub(crate) session_windows: Vec<SessionWindow>,
     /// Last window position and size.
@@ -1251,8 +1251,8 @@ impl Default for Settings {
             default_icon_size: IconSize::default(),
             remember_folder_views: true,
             keep_running: true,
-            open_folders_in_arke: false,
-            win_e_opens_arke: false,
+            open_folders_in_royexplorer: false,
+            win_e_opens_royexplorer: false,
             single_window: true,
             nav_scope: NavScope::AcrossTabs,
             swipe_nav: true,
@@ -1359,22 +1359,22 @@ impl Settings {
     /// Records the share root of a network location that was opened. Only real SMB servers: WSL
     /// distros and localhost already have their own place under This PC.
     pub(crate) fn remember_share(&mut self, path: &Path) {
-        if arke_core::net::server_of(path).is_none() {
+        if royexplorer_core::net::server_of(path).is_none() {
             return;
         }
-        let Some(share) = arke_core::net::share_root(path) else {
+        let Some(share) = royexplorer_core::net::share_root(path) else {
             return;
         };
         if self.net_places.first() == Some(&share)
             || self
                 .net_places_removed
                 .iter()
-                .any(|p| arke_core::path::same(p, &share))
+                .any(|p| royexplorer_core::path::same(p, &share))
         {
             return;
         }
         self.net_places
-            .retain(|p| !arke_core::path::same(p, &share));
+            .retain(|p| !royexplorer_core::path::same(p, &share));
         self.net_places.insert(0, share);
         self.net_places.truncate(NET_PLACES_MAX);
     }
@@ -1385,28 +1385,32 @@ impl Settings {
         let removed = &self.net_places_removed;
         let mut seen = std::collections::HashSet::new();
         self.net_places.retain(|p| {
-            let key = arke_core::path::key(p);
-            !removed.iter().any(|r| arke_core::path::key(r) == key) && seen.insert(key)
+            let key = royexplorer_core::path::key(p);
+            !removed
+                .iter()
+                .any(|r| royexplorer_core::path::key(r) == key)
+                && seen.insert(key)
         });
     }
 
     /// A share typed in the path bar: no longer removed, so opening it lists it again. Only
     /// visits by other ways (a link, history) leave a removed share out.
     pub(crate) fn unforget_share(&mut self, path: &Path) {
-        if let Some(share) = arke_core::net::share_root(path) {
+        if let Some(share) = royexplorer_core::net::share_root(path) {
             self.net_places_removed
-                .retain(|p| !arke_core::path::same(p, &share));
+                .retain(|p| !royexplorer_core::path::same(p, &share));
         }
     }
 
     /// Takes a share out of the Network list for good: visiting it later does not add it again,
     /// unless it is typed in the path bar (`unforget_share`).
     pub(crate) fn forget_share(&mut self, share: &Path) {
-        self.net_places.retain(|p| !arke_core::path::same(p, share));
+        self.net_places
+            .retain(|p| !royexplorer_core::path::same(p, share));
         if !self
             .net_places_removed
             .iter()
-            .any(|p| arke_core::path::same(p, share))
+            .any(|p| royexplorer_core::path::same(p, share))
         {
             self.net_places_removed.push(share.to_path_buf());
             let extra = self
@@ -1615,7 +1619,7 @@ pub(crate) struct SettingsStore {
     pub(crate) loaded: bool,
     /// Last folder before the previous exit (first recent entry at load time), for "Open at last location".
     pub(crate) last_session_folder: Option<PathBuf>,
-    /// There was no settings file at startup: Arke runs for the first time with this profile.
+    /// There was no settings file at startup: RoyExplorer runs for the first time with this profile.
     pub(crate) first_run: bool,
     path: Option<PathBuf>,
     save_task: Option<Task<()>>,
@@ -1814,12 +1818,12 @@ fn save_change(path: &Path, settings: &Settings, change: u64, written: &parking_
     }
 }
 
-/// `%APPDATA%\Arke\settings.json` (string handling only).
+/// `%APPDATA%\RoyExplorer\settings.json` (string handling only).
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::settings_file()
 }
 
-/// Turns "Open folders in Arke" off in the settings file (for `--restore-explorer`, which runs
+/// Turns "Open folders in RoyExplorer" off in the settings file (for `--restore-explorer`, which runs
 /// without the UI). A missing file counts as off; an unreadable one is left untouched.
 pub(crate) fn turn_off_takeover(path: &Path) -> bool {
     if !path.exists() {
@@ -1828,21 +1832,21 @@ pub(crate) fn turn_off_takeover(path: &Path) -> bool {
     let Some(mut settings) = load(path) else {
         return false;
     };
-    if !settings.open_folders_in_arke {
+    if !settings.open_folders_in_royexplorer {
         return true;
     }
-    settings.open_folders_in_arke = false;
+    settings.open_folders_in_royexplorer = false;
     save(path, &settings).is_ok()
 }
 
-/// The "Win+E and the File Explorer icon open Arke too" switch, read straight from the settings
+/// The "Win+E and the File Explorer icon open RoyExplorer too" switch, read straight from the settings
 /// file before anything else starts (the folder handler deciding where Home goes). Off when the
 /// file is missing or unreadable; nothing is written.
-pub(crate) fn home_opens_arke() -> bool {
-    file_switch("win_e_opens_arke")
+pub(crate) fn home_opens_royexplorer() -> bool {
+    file_switch("win_e_opens_royexplorer")
 }
 
-/// `redirection_guard_by_policy`, read straight from the settings file like [`home_opens_arke`]:
+/// `redirection_guard_by_policy`, read straight from the settings file like [`home_opens_royexplorer`]:
 /// startup decides with it before the settings are loaded, and only when RedirectionGuard is on.
 pub(crate) fn redirection_guard_by_policy() -> bool {
     file_switch("redirection_guard_by_policy")
@@ -1970,7 +1974,7 @@ fn save(path: &Path, settings: &Settings) -> std::io::Result<()> {
     downgrade_material(&mut value);
     let json = serde_json::to_vec_pretty(&value).map_err(std::io::Error::other)?;
     let tmp = path.with_extension("json.tmp");
-    arke_core::fs::replace_file(path, &tmp, json)
+    royexplorer_core::fs::replace_file(path, &tmp, json)
 }
 
 /// "Open folders from other apps in a tab" before 0.7 (see [`Settings::migrate_single_window`]).
@@ -2011,7 +2015,7 @@ impl Settings {
     fn migrate_to_1(&mut self, bytes: &[u8]) {
         // Older versions also remembered WSL paths as network shares.
         self.net_places
-            .retain(|p| arke_core::net::server_of(p).is_some());
+            .retain(|p| royexplorer_core::net::server_of(p).is_some());
         self.migrate_session();
         self.migrate_single_window(bytes);
         self.migrate_this_pc_collapsed(bytes);
@@ -2021,7 +2025,7 @@ impl Settings {
         crate::legacy_tools::migrate(self, bytes);
     }
 
-    /// Version 1 to 2: paths compare by one rule, [`arke_core::path::key`], where each feature
+    /// Version 1 to 2: paths compare by one rule, [`royexplorer_core::path::key`], where each feature
     /// had its own. The custom names are keyed again in the form they are now saved under
     /// ([`crate::place_names::key`]): the old key kept a `\\?\` prefix, and a hand-edited file
     /// may hold `/` or capitals. A drive root stays `z:`, the form older versions read, so a
@@ -2253,16 +2257,16 @@ pub(crate) enum BackupError {
     /// The file is not JSON.
     #[error("{}", rust_i18n::t!("backup.not_json"))]
     NotJson(#[source] serde_json::Error),
-    /// The file is JSON but not Arke settings.
-    #[error("{}", rust_i18n::t!("backup.not_arke"))]
-    NotArke,
-    /// The file looks like Arke settings but a field does not fit.
+    /// The file is JSON but not RoyExplorer settings.
+    #[error("{}", rust_i18n::t!("backup.not_royexplorer"))]
+    NotRoyExplorer,
+    /// The file looks like RoyExplorer settings but a field does not fit.
     #[error("{}", rust_i18n::t!("backup.broken", error = .0))]
     Broken(#[source] serde_json::Error),
 }
 
-/// Marker in exported files so import only accepts Arke settings, not arbitrary JSON.
-const EXPORT_MARK: &str = "arke_settings_export";
+/// Marker in exported files so import only accepts RoyExplorer settings, not arbitrary JSON.
+const EXPORT_MARK: &str = "royexplorer_settings_export";
 
 impl Settings {
     /// Strips per-machine, per-session state for export (tabs, window placement, recent folders).
@@ -2299,14 +2303,14 @@ pub(crate) fn export_json(settings: &Settings) -> Result<Vec<u8>, BackupError> {
     serde_json::to_vec_pretty(&value).map_err(BackupError::Serialize)
 }
 
-/// Parses an exported file (pure). Also accepts Arke's own `settings.json` (marker present, or settings-only fields).
+/// Parses an exported file (pure). Also accepts RoyExplorer's own `settings.json` (marker present, or settings-only fields).
 pub(crate) fn parse_export(bytes: &[u8]) -> Result<Settings, BackupError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let value: serde_json::Value = serde_json::from_slice(bytes).map_err(BackupError::NotJson)?;
-    let arke = value.get(EXPORT_MARK).is_some()
+    let royexplorer = value.get(EXPORT_MARK).is_some()
         || (value.get("tab_layout").is_some() && value.get("density").is_some());
-    if !value.is_object() || !arke {
-        return Err(BackupError::NotArke);
+    if !value.is_object() || !royexplorer {
+        return Err(BackupError::NotRoyExplorer);
     }
     decode(bytes).map_err(BackupError::Broken)
 }
@@ -2635,7 +2639,7 @@ mod tests {
         assert!(s.hidden_sections.is_empty());
     }
 
-    /// A file with both the old switch and single window mode (an older Arke ran after 0.7 and
+    /// A file with both the old switch and single window mode (an older RoyExplorer ran after 0.7 and
     /// kept the key it knew) is read, not replaced by the defaults; the new key wins.
     #[test]
     fn both_tab_switches_in_one_file_still_read() {
@@ -2759,13 +2763,16 @@ mod tests {
 
         assert!(matches!(
             parse_export(b"{\"name\": \"package\"}"),
-            Err(BackupError::NotArke)
+            Err(BackupError::NotRoyExplorer)
         ));
         assert!(matches!(
             parse_export(b"not json"),
             Err(BackupError::NotJson(_))
         ));
-        assert!(matches!(parse_export(b"[1, 2]"), Err(BackupError::NotArke)));
+        assert!(matches!(
+            parse_export(b"[1, 2]"),
+            Err(BackupError::NotRoyExplorer)
+        ));
     }
 
     /// Pinning fills the tiles first, then the list. Unpinning works from either. Entries can move
@@ -2988,18 +2995,18 @@ mod tests {
             "new switches default to on"
         );
         assert!(
-            !old.open_folders_in_arke,
+            !old.open_folders_in_royexplorer,
             "taking over Explorer is opt-in, never on by default"
         );
         // `--restore-explorer` flips only that switch in the file.
         std::fs::write(
             &path,
-            br#"{"pinned":["D:\\x"],"open_folders_in_arke":true}"#,
+            br#"{"pinned":["D:\\x"],"open_folders_in_royexplorer":true}"#,
         )
         .unwrap();
         assert!(turn_off_takeover(&path));
         let off = load(&path).unwrap();
-        assert!(!off.open_folders_in_arke);
+        assert!(!off.open_folders_in_royexplorer);
         assert_eq!(off.pinned, [PathBuf::from(r"D:\x")], "other settings stay");
         std::fs::write(&path, b"{ broken").unwrap();
         assert!(
@@ -3014,7 +3021,7 @@ mod tests {
         assert_eq!(blue.density, Density::Compact);
         std::fs::write(&path, br#"{"accent":"sparkly","density":"compact"}"#).unwrap();
         let odd = load(&path).unwrap();
-        assert_eq!(odd.accent, Accent::Arke);
+        assert_eq!(odd.accent, Accent::RoyExplorer);
         assert_eq!(odd.density, Density::Compact);
         let windows = Settings {
             accent: Accent::Windows,
@@ -3174,22 +3181,25 @@ mod tests {
     #[test]
     fn the_win_e_switch_is_read_without_loading_the_rest() {
         assert!(switch(
-            br#"{"win_e_opens_arke":true,"pinned":[]}"#,
-            "win_e_opens_arke"
+            br#"{"win_e_opens_royexplorer":true,"pinned":[]}"#,
+            "win_e_opens_royexplorer"
         ));
         assert!(switch(
-            b"\xEF\xBB\xBF{\"win_e_opens_arke\":true}",
-            "win_e_opens_arke"
+            b"\xEF\xBB\xBF{\"win_e_opens_royexplorer\":true}",
+            "win_e_opens_royexplorer"
         ));
         assert!(!switch(
-            br#"{"win_e_opens_arke":false}"#,
-            "win_e_opens_arke"
+            br#"{"win_e_opens_royexplorer":false}"#,
+            "win_e_opens_royexplorer"
         ));
         assert!(
-            !switch(br#"{"open_folders_in_arke":true}"#, "win_e_opens_arke"),
+            !switch(
+                br#"{"open_folders_in_royexplorer":true}"#,
+                "win_e_opens_royexplorer"
+            ),
             "off unless set"
         );
-        assert!(!switch(b"{ broken", "win_e_opens_arke"));
+        assert!(!switch(b"{ broken", "win_e_opens_royexplorer"));
     }
 
     #[test]
@@ -3221,14 +3231,14 @@ mod tests {
         let path = dir.join("settings.json");
         assert!(turn_off_takeover(&path), "no file, nothing to do");
         let settings = Settings {
-            open_folders_in_arke: true,
+            open_folders_in_royexplorer: true,
             show_hidden: true,
             ..Settings::default()
         };
         save(&path, &settings).unwrap();
         assert!(turn_off_takeover(&path));
         let kept = load(&path).unwrap();
-        assert!(!kept.open_folders_in_arke);
+        assert!(!kept.open_folders_in_royexplorer);
         assert!(kept.show_hidden, "other settings stay");
     }
 
@@ -3591,7 +3601,7 @@ mod tests {
                 "material": "mica", "backdrop": "acrylic",
                 "open_external_in_tab": false, "this_pc_collapsed": true,
                 "use_teracopy": false, "space_quicklook": false,
-                "arke_settings_export": 1, "future_switch": true
+                "royexplorer_settings_export": 1, "future_switch": true
             }"#,
         )
         .unwrap();

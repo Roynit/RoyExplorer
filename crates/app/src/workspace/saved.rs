@@ -4,7 +4,7 @@
 //! - **Synchronized browsing** (Ctrl+Shift+S): going into a subfolder or up in the active pane
 //!   repeats the same relative move in the other pane, when that folder exists there.
 //! - **Compare folders** (Ctrl+Shift+D): marks items that only one side has or that differ in size
-//!   or modified time (`arke_core::compare`, run off the UI thread). Stops when either pane goes
+//!   or modified time (`royexplorer_core::compare`, run off the UI thread). Stops when either pane goes
 //!   to another folder; refreshes when a listing changes.
 //! - **Saved workspaces**: the open tabs, with their splits, folders and the folders expanded in
 //!   their lists, saved under a name (`saved_workspaces.rs`). Opening one replaces the open tabs;
@@ -13,12 +13,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use arke_core::NavKind;
-use arke_core::path::{PathMove, apply_move, path_move};
 use gpui::{
     App, ClickEvent, Context, Entity, EventEmitter, Focusable, SharedString, Subscription, Task,
     Window, div, prelude::*, svg,
 };
+use royexplorer_core::NavKind;
+use royexplorer_core::path::{PathMove, apply_move, path_move};
 use rust_i18n::t;
 
 use super::{Tab, Workspace};
@@ -117,7 +117,7 @@ impl Workspace {
         let Some(pane) = tab.panes.get_mut(pane_ix) else {
             return;
         };
-        // The mark of "Open folders in Arke" (#285) holds only while this side stays on its folder.
+        // The mark of "Open folders in RoyExplorer" (#285) holds only while this side stays on its folder.
         if pane
             .early
             .as_ref()
@@ -229,7 +229,7 @@ impl Workspace {
         }
         let work = cx
             .background_executor()
-            .spawn(async move { arke_core::compare::compare(&left, &right) });
+            .spawn(async move { royexplorer_core::compare::compare(&left, &right) });
         let task = cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |this, cx| {
@@ -374,7 +374,7 @@ impl Workspace {
             Some(title) if count > 1 => t!(
                 "workspaces.name_more",
                 name = title,
-                count = arke_core::format::format_count(count - 1)
+                count = royexplorer_core::format::format_count(count - 1)
             )
             .into_owned(),
             Some(title) => title,
@@ -501,7 +501,7 @@ impl Workspace {
 /// `base` followed by `names`, each matched case-insensitively against the folders actually
 /// there (so the path keeps the other side's own spelling). `None` if one is missing.
 fn find_subfolder(
-    fs: &dyn arke_core::Fs,
+    fs: &dyn royexplorer_core::Fs,
     base: &Path,
     names: &[std::ffi::OsString],
 ) -> Option<PathBuf> {

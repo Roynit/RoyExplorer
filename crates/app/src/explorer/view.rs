@@ -12,11 +12,11 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use arke_core::SortColumn;
 use gpui::{
     AnyElement, Context, MouseButton, MouseDownEvent, MouseUpEvent, NavigationDirection, Pixels,
     Window, div, prelude::*, px,
 };
+use royexplorer_core::SortColumn;
 
 use super::drop_policy::Role;
 use super::fold::RowLayout;
@@ -152,7 +152,7 @@ pub(super) struct RowSlots {
     /// Width of the folder's buttons, which never fold (paste, new folder, the comparison's
     /// chip, #474).
     rest: super::path_bar::SlotWidth,
-    /// What the row's layout was last logged with (`arke::fold` at debug level, #528).
+    /// What the row's layout was last logged with (`royexplorer::fold` at debug level, #528).
     logged: Cell<Option<FoldLogged>>,
 }
 
@@ -212,7 +212,7 @@ impl Explorer {
         self.follow_localized(cx);
         // Windows' type names arrive after the first sort: order by what the column shows.
         if self.sort.uses(SortColumn::Type)
-            && self.resort.type_names != Some(arke_core::format::type_names_version())
+            && self.resort.type_names != Some(royexplorer_core::format::type_names_version())
         {
             self.ensure_sorted(cx);
         }

@@ -255,7 +255,7 @@ impl A11y {
         }
     }
 
-    /// Arke: see `StatefulInteractiveElement::a11y_focus_override`.
+    /// RoyExplorer: see `StatefulInteractiveElement::a11y_focus_override`.
     pub(crate) fn set_focus_override(&mut self, node_id: NodeId) {
         if self.nodes.has_node(node_id) {
             self.nodes.focus_override = Some(node_id);
@@ -286,7 +286,7 @@ impl A11y {
         self.nodes.begin_frame(self.window_title.as_ref());
     }
 
-    /// Arke: the root node's bounds, in physical pixels of the window's client area.
+    /// RoyExplorer: the root node's bounds, in physical pixels of the window's client area.
     pub(crate) fn set_root_bounds(&mut self, bounds: accesskit::Rect) {
         if let Some(root) = self.nodes.nodes_stack.first_mut() {
             root.set_bounds(bounds);
@@ -397,12 +397,12 @@ pub(crate) struct A11yNodeBuilder {
     /// pattern, which allows a focused container to act as if a descendant is
     /// focused.
     active_descendant: Option<NodeId>,
-    /// Arke: a node reported as focused wherever the focus is, while something has it (see
+    /// RoyExplorer: a node reported as focused wherever the focus is, while something has it (see
     /// `StatefulInteractiveElement::a11y_focus_override`). Wins over `active_descendant`.
     focus_override: Option<NodeId>,
-    /// Arke: nodes named this frame (see `StatefulInteractiveElement::a11y_key`).
+    /// RoyExplorer: nodes named this frame (see `StatefulInteractiveElement::a11y_key`).
     named: FxHashMap<SharedString, NodeId>,
-    /// Arke: nodes put under another node (see `StatefulInteractiveElement::a11y_parent`), as
+    /// RoyExplorer: nodes put under another node (see `StatefulInteractiveElement::a11y_parent`), as
     /// (node, the parent it was pushed under, its new parent). Applied in [`Self::finalize`].
     moves: Vec<(NodeId, NodeId, NodeId)>,
     #[cfg(debug_assertions)]
@@ -426,13 +426,13 @@ impl A11yNodeBuilder {
         }
     }
 
-    /// Arke: whether `id` is the node on top of the stack, i.e. the element being prepainted
+    /// RoyExplorer: whether `id` is the node on top of the stack, i.e. the element being prepainted
     /// pushed it.
     pub(crate) fn is_current(&self, id: NodeId) -> bool {
         self.ids_stack.len() > 1 && self.ids_stack.last() == Some(&id)
     }
 
-    /// Arke: names the current node `key` for the rest of this frame (a later node with the same
+    /// RoyExplorer: names the current node `key` for the rest of this frame (a later node with the same
     /// key takes the name).
     pub(crate) fn name_current(&mut self, key: SharedString) {
         if let Some(&id) = self.ids_stack.last() {
@@ -440,7 +440,7 @@ impl A11yNodeBuilder {
         }
     }
 
-    /// Arke: makes the current node a child of the node named `key` (see [`Self::name_current`])
+    /// RoyExplorer: makes the current node a child of the node named `key` (see [`Self::name_current`])
     /// instead of its parent on the stack, at the end of the frame. Does nothing when no node has
     /// that name yet. A named node was pushed before the current one, so this makes no cycle.
     pub(crate) fn move_current_under(&mut self, key: &SharedString) {
@@ -457,7 +457,7 @@ impl A11yNodeBuilder {
         }
     }
 
-    /// Arke: applies [`Self::move_current_under`]: takes each moved node out of its parent's
+    /// RoyExplorer: applies [`Self::move_current_under`]: takes each moved node out of its parent's
     /// children and appends it to its new parent's, in the order they were drawn.
     fn apply_moves(&mut self) {
         if self.moves.is_empty() {
@@ -658,7 +658,7 @@ impl A11yNodeBuilder {
         }
         self.apply_moves();
 
-        // Arke: an overlay read as focused instead (`a11y_focus_override`), reported like an
+        // RoyExplorer: an overlay read as focused instead (`a11y_focus_override`), reported like an
         // active descendant so the debug tree shows it too. Only while something has the focus:
         // with none, the window has no keyboard and nothing is read as focused.
         if let Some(id) = self.focus_override.take()
@@ -1009,7 +1009,7 @@ mod tests {
         assert_eq!(update.focus, a);
     }
 
-    // Arke: rows drawn one after another under a list, each moved under the row named as its
+    // RoyExplorer: rows drawn one after another under a list, each moved under the row named as its
     // parent, end up nested; the list keeps only the top row.
     #[test]
     fn moved_nodes_nest_under_the_named_node() {
@@ -1044,7 +1044,7 @@ mod tests {
         assert_eq!(children(mid), vec![low]);
     }
 
-    // Arke: an overlay that asks to be read as focused wins over the real focus and over an
+    // RoyExplorer: an overlay that asks to be read as focused wins over the real focus and over an
     // active descendant, while something in the window has the keyboard.
     #[test]
     fn focus_override_wins_while_something_is_focused() {
@@ -1067,7 +1067,7 @@ mod tests {
         assert_eq!(update.focus, overlay);
     }
 
-    // Arke: with nothing focused the override is ignored, like an active descendant.
+    // RoyExplorer: with nothing focused the override is ignored, like an active descendant.
     #[test]
     fn focus_override_ignored_when_nothing_is_focused() {
         let mut a11y = new_a11y();
@@ -1081,7 +1081,7 @@ mod tests {
         assert_eq!(update.focus, ROOT_NODE_ID);
     }
 
-    // Arke: the override lasts one frame.
+    // RoyExplorer: the override lasts one frame.
     #[test]
     fn focus_override_lasts_one_frame() {
         let mut a11y = new_a11y();
@@ -1104,7 +1104,7 @@ mod tests {
         assert_eq!(a11y.end_frame(Default::default()).focus, list);
     }
 
-    // Arke: the root carries the window's bounds, so a point lookup at the window's edge
+    // RoyExplorer: the root carries the window's bounds, so a point lookup at the window's edge
     // (NVDA's status bar search) lands inside the tree.
     #[test]
     fn root_carries_the_window_bounds() {

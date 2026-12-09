@@ -1,4 +1,4 @@
-Arke: a platform may keep a new window hidden until its accessibility adapter exists (PlatformWindow::show_deferred, called right after a11y_init); the window state is read after it is shown.
+RoyExplorer: a platform may keep a new window hidden until its accessibility adapter exists (PlatformWindow::show_deferred, called right after a11y_init); the window state is read after it is shown.
 
 diff --git a/src/platform.rs b/src/platform.rs
 index 12ae29e6123de1e4b166763e568785ac9cb77b31..ab3b5fbc5372ced23086fbdc73d57b0eddd8bcdb 100644
@@ -8,7 +8,7 @@ index 12ae29e6123de1e4b166763e568785ac9cb77b31..ab3b5fbc5372ced23086fbdc73d57b0e
      /// Initialize the accessibility adapter with callbacks.
      fn a11y_init(&self, _callbacks: A11yCallbacks) {}
  
-+    /// Arke: shows a window opened to be shown that the platform kept hidden until its
++    /// RoyExplorer: shows a window opened to be shown that the platform kept hidden until its
 +    /// accessibility adapter existed ([`Self::a11y_init`]), or until now when there is none.
 +    /// Called once, right after `a11y_init`; nothing for a platform that shows it on opening.
 +    fn show_deferred(&self) {}
@@ -48,7 +48,7 @@ index b98801d4be014eacabfc9f97cbee6de0861531cb..f95e008014daa36a7e5e35c1617823ad
                  .detach();
          }
  
-+        // Arke: a platform that waits for the accessibility adapter before showing the window
++        // RoyExplorer: a platform that waits for the accessibility adapter before showing the window
 +        // (Windows) shows it now, so a screen reader that asks as the window appears finds the
 +        // adapter, not a bare window it then ignores; the state read below is the shown window's.
 +        platform_window.show_deferred();

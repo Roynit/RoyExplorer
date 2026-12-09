@@ -1335,7 +1335,7 @@ struct PolychromeSpriteFragmentInput {
     float4 position: SV_Position;
     float2 tile_position: POSITION;
     nointerpolation float opacity: TEXCOORD1;
-    // Arke: the centers of the tile's first and last texels (see the fragment shader).
+    // RoyExplorer: the centers of the tile's first and last texels (see the fragment shader).
     nointerpolation float4 tile_inner: TEXCOORD2;
 };
 
@@ -1364,7 +1364,7 @@ PolychromeSpriteFragmentInput polychrome_sprite_vertex(uint vertex_id: SV_Vertex
 }
 
 float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Target {
-    // Arke: an image drawn bigger than it is samples past the middle of its outermost texels,
+    // RoyExplorer: an image drawn bigger than it is samples past the middle of its outermost texels,
     // which blends in the image beside it in the atlas; stay inside its own.
     float2 tile_position = clamp(input.tile_position, input.tile_inner.xy, input.tile_inner.zw);
     float4 color = t_sprite.Sample(s_sprite, tile_position);

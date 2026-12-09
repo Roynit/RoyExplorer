@@ -2,7 +2,7 @@
 //! lines into text that can be copied, saved, or used to open a prefilled GitHub issue.
 //!
 //! - Opening an issue needs a GitHub account; without one, copy or save and send it another way.
-//! - Personal details are taken out first (`arke_core::scrub`): the profile folder becomes
+//! - Personal details are taken out first (`royexplorer_core::scrub`): the profile folder becomes
 //!   `%USERPROFILE%`, the account and computer names `<user>` and `<pc>`, servers `<server>`, and
 //!   by default the names of files and folders `***`. The card shows the exact text that is copied
 //!   or saved; saving it as a file is the way to edit it before sending.
@@ -67,9 +67,9 @@ fn draft(cx: &App) -> ReportDraft {
 }
 
 /// Who the report must not name: from the environment.
-fn identity() -> arke_core::scrub::Identity {
+fn identity() -> royexplorer_core::scrub::Identity {
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
-    arke_core::scrub::Identity {
+    royexplorer_core::scrub::Identity {
         profile: var("USERPROFILE"),
         user: var("USERNAME"),
         computer: var("COMPUTERNAME"),
@@ -78,7 +78,7 @@ fn identity() -> arke_core::scrub::Identity {
 
 /// The report as sent: composed, then scrubbed. Runs on a background thread.
 fn prepare(s: &Settings, with_log: bool, mask_names: bool) -> String {
-    arke_core::scrub::scrub(&compose(s, with_log, true), &identity(), mask_names)
+    royexplorer_core::scrub::scrub(&compose(s, with_log, true), &identity(), mask_names)
 }
 
 /// Why copying or saving the report failed.
@@ -102,7 +102,7 @@ fn environment() -> String {
     let windows = crate::platform::sys::windows_version()
         .map_or_else(String::new, |(a, b, c)| format!("{a}.{b} (build {c})"));
     format!(
-        "- Arke: {}\n- Windows: {windows}\n- Locale: {}\n",
+        "- RoyExplorer: {}\n- Windows: {windows}\n- Locale: {}\n",
         build_info::describe(),
         &*rust_i18n::locale()
     )
@@ -148,12 +148,12 @@ fn settings_summary(s: &Settings) -> String {
     )
 }
 
-/// "Open folders in Arke" and Win+E: the settings, and who the registry says handles folders and
+/// "Open folders in RoyExplorer" and Win+E: the settings, and who the registry says handles folders and
 /// Win+E now (read only). `with_registry` is false on the UI thread (the issue URL).
 fn shell_integration(s: &Settings, with_registry: bool) -> String {
     let mut out = format!(
-        "- open folders in Arke {}, Win+E too {}, single window {}\n",
-        s.open_folders_in_arke, s.win_e_opens_arke, s.single_window
+        "- open folders in RoyExplorer {}, Win+E too {}, single window {}\n",
+        s.open_folders_in_royexplorer, s.win_e_opens_royexplorer, s.single_window
     );
     if with_registry {
         for line in crate::platform::takeover::describe_registration() {
@@ -399,7 +399,7 @@ impl Workspace {
         .detach();
     }
 
-    /// Saves a timestamped report `.txt` to Downloads and selects it in the file list (in Arke,
+    /// Saves a timestamped report `.txt` to Downloads and selects it in the file list (in RoyExplorer,
     /// not File Explorer).
     fn save_report(&mut self, cx: &mut Context<Self>) {
         let settings = SettingsStore::global(cx).read(cx).settings.clone();
@@ -444,7 +444,12 @@ impl Workspace {
                         let dir = dir.to_path_buf();
                         let _ = this.update(cx, |ws, cx| {
                             ws.active_view().clone().update(cx, |v, cx| {
-                                v.navigate_selecting(dir, arke_core::NavKind::New, Some(name), cx);
+                                v.navigate_selecting(
+                                    dir,
+                                    royexplorer_core::NavKind::New,
+                                    Some(name),
+                                    cx,
+                                );
                             });
                         });
                     }
@@ -684,9 +689,9 @@ mod tests {
             report.contains(", per-folder views true\n"),
             "whether folders remember their views (#124)"
         );
-        let url = issue_url("me/arke-releases", &report);
+        let url = issue_url("me/royexplorer-releases", &report);
         assert!(url.starts_with(
-            "https://github.com/me/arke-releases/issues/new?template=bug_report.yml&title="
+            "https://github.com/me/royexplorer-releases/issues/new?template=bug_report.yml&title="
         ));
         assert!(url.contains(&format!("&version={}", encode(crate::build_info::VERSION))));
         assert!(url.contains("&arch=x64") || url.contains("&arch=ARM64"));
@@ -714,14 +719,16 @@ mod tests {
     #[test]
     fn a_very_long_log_still_fits_the_url() {
         let lines: Vec<String> = (0..3000)
-            .map(|i| format!("[2026-11-16T00:00:00Z INFO  arke] line number {i} with some words"))
+            .map(|i| {
+                format!("[2026-11-16T00:00:00Z INFO  royexplorer] line number {i} with some words")
+            })
             .collect();
         let report = format!(
-            "## Environment\n\n- Arke: x\n\n## {}\n\n```\n{}\n```\n",
+            "## Environment\n\n- RoyExplorer: x\n\n## {}\n\n```\n{}\n```\n",
             t!("report.log"),
             lines.join("\n")
         );
-        let url = issue_url("me/arke", &report);
+        let url = issue_url("me/royexplorer", &report);
         assert!(url.len() <= MAX_URL, "{}", url.len());
         assert!(url.contains(&encode("line number 2999 ")));
     }
@@ -730,14 +737,16 @@ mod tests {
     #[test]
     fn a_long_log_keeps_its_newest_lines() {
         let lines: Vec<String> = (0..400)
-            .map(|i| format!("[2026-11-16T00:00:00Z INFO  arke] line number {i} with some words"))
+            .map(|i| {
+                format!("[2026-11-16T00:00:00Z INFO  royexplorer] line number {i} with some words")
+            })
             .collect();
         let report = format!(
-            "## Environment\n\n- Arke: x\n\n## {}\n\n```\n{}\n```\n",
+            "## Environment\n\n- RoyExplorer: x\n\n## {}\n\n```\n{}\n```\n",
             t!("report.log"),
             lines.join("\n")
         );
-        let url = issue_url("me/arke", &report);
+        let url = issue_url("me/royexplorer", &report);
         assert!(url.len() <= MAX_URL, "{}", url.len());
         assert!(
             url.contains(&encode("line number 399 ")),

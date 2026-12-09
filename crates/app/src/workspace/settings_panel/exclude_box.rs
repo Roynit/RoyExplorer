@@ -8,10 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use arke_core::index_service::IndexService;
 use gpui::{
     AnyElement, App, Context, Entity, Focusable as _, Subscription, Task, Window, div, prelude::*,
 };
+use royexplorer_core::index_service::IndexService;
 use rust_i18n::t;
 
 use super::SettingsPanel;
@@ -70,7 +70,7 @@ impl ExcludeBox {
 
 /// Leaves `folder` out of the whole-PC search.
 pub(super) fn exclude(st: &mut Settings, folder: &Path) {
-    let same = |p: &PathBuf| arke_core::path::same(p, folder);
+    let same = |p: &PathBuf| royexplorer_core::path::same(p, folder);
     if !st.search_excluded.iter().any(same) {
         st.search_excluded.push(folder.to_path_buf());
     }
@@ -81,7 +81,7 @@ pub(super) fn exclude(st: &mut Settings, folder: &Path) {
 /// left out already. Background thread.
 fn find(
     typed: &str,
-    fs: &dyn arke_core::Fs,
+    fs: &dyn royexplorer_core::Fs,
     index: Option<&IndexService>,
     settings: &Settings,
 ) -> Vec<PathBuf> {
@@ -178,7 +178,11 @@ impl SettingsPanel {
     /// and has the keyboard, for the next one (the button pressed is gone).
     pub(super) fn sync_exclude_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let excluded = &SettingsStore::global(cx).read(cx).settings.search_excluded;
-        let taken = |folder: &PathBuf| excluded.iter().any(|e| arke_core::path::same(e, folder));
+        let taken = |folder: &PathBuf| {
+            excluded
+                .iter()
+                .any(|e| royexplorer_core::path::same(e, folder))
+        };
         if self.exclude_box.found().iter().any(taken) {
             self.clear_exclude_box(cx);
             window.focus(&self.exclude_box.input.focus_handle(cx), cx);

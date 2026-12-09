@@ -28,7 +28,7 @@ index 55f18b50c0716d55c283b3b840ab2030e891454d..33c5532896982f6325ad97a4d5650cb6
 -                        .log_err();
 +                    };
 +                    match posted {
-+                        // Arke: the app is quitting and its platform window is gone already.
++                        // RoyExplorer: the app is quitting and its platform window is gone already.
 +                        Err(err) if err.code() == ERROR_INVALID_WINDOW_HANDLE.to_hresult() => {
 +                            log::debug!("a task came in while quitting")
 +                        }

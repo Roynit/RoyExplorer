@@ -1,7 +1,7 @@
 //! Paths past `MAX_PATH` (#645).
 //!
-//! The file system takes any path as a `\\?\` path ([`arke_core::path::verbatim`]), but the shell
-//! doesn't. Measured in a process that isn't long-path aware, as Arke isn't:
+//! The file system takes any path as a `\\?\` path ([`royexplorer_core::path::verbatim`]), but the shell
+//! doesn't. Measured in a process that isn't long-path aware, as RoyExplorer isn't:
 //!
 //! - On a drive the shell parses a long path by looking up the 8.3 short names itself, and then
 //!   reports items by those (`C:\…\AAAAAA~1\ABCDEF~1.ZIP`): an undo that took them as recorded
@@ -22,7 +22,7 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
-use arke_core::path::{over_max_path, unverbatim, verbatim};
+use royexplorer_core::path::{over_max_path, unverbatim, verbatim};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Storage::FileSystem::{GetShortPathNameW, MOVE_FILE_FLAGS, MoveFileExW};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
@@ -198,10 +198,10 @@ mod tests {
 
     impl Deep {
         fn new(tag: &str) -> Self {
-            let root = crate::windows::long_tempdir(&format!("arke-longpath-{tag}-"));
+            let root = crate::windows::long_tempdir(&format!("royexplorer-longpath-{tag}-"));
             let deep = root
                 .path()
-                .join("a".repeat(arke_core::path::NAME_MAX))
+                .join("a".repeat(royexplorer_core::path::NAME_MAX))
                 .join("b".repeat(100));
             fs::create_dir_all(verbatim(&deep)).unwrap();
             Self { _root: root, deep }
@@ -283,19 +283,21 @@ mod tests {
         fs::write(verbatim(&file), "other").unwrap();
         let taken = rename(&renamed, &file).unwrap_err();
         assert_eq!(
-            arke_core::failure::from_hresult(taken.code().0),
-            arke_core::failure::FailReason::NameTaken
+            royexplorer_core::failure::from_hresult(taken.code().0),
+            royexplorer_core::failure::FailReason::NameTaken
         );
         assert_eq!(fs::read_to_string(verbatim(&file)).unwrap(), "other");
 
-        let folder = deep.deep.join("c".repeat(arke_core::path::NAME_MAX));
+        let folder = deep.deep.join("c".repeat(royexplorer_core::path::NAME_MAX));
         create(&folder, true).unwrap();
         assert!(fs::metadata(verbatim(&folder)).unwrap().is_dir());
         let empty = folder.join("new.txt");
         create(&empty, false).unwrap();
         assert_eq!(fs::metadata(verbatim(&empty)).unwrap().len(), 0);
         assert!(create(&empty, false).is_err(), "never replaced");
-        let too_long = deep.deep.join("d".repeat(arke_core::path::NAME_MAX + 1));
+        let too_long = deep
+            .deep
+            .join("d".repeat(royexplorer_core::path::NAME_MAX + 1));
         assert!(create(&too_long, true).is_err());
         assert!(fs::symlink_metadata(verbatim(&too_long)).is_err());
     }

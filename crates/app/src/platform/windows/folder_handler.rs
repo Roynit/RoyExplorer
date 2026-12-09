@@ -1,5 +1,5 @@
-//! Keeps the folder handler registration (`arke_core::folder_handler`) in step with the "Open
-//! folders in Arke" setting, and implements `arke --restore-explorer`.
+//! Keeps the folder handler registration (`royexplorer_core::folder_handler`) in step with the "Open
+//! folders in RoyExplorer" setting, and implements `royexplorer --restore-explorer`.
 //!
 //! The registry and the backup file are reached through traits, so tests drive the whole flow with
 //! in-memory fakes and never touch the real registry.
@@ -7,31 +7,31 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use arke_core::folder_handler::{self, BackupStore, FileBackup, Registry, VerbMode};
 use gpui::{App, Entity};
+use royexplorer_core::folder_handler::{self, BackupStore, FileBackup, Registry, VerbMode};
 
 use super::machine_class;
 use crate::settings::SettingsStore;
 
-/// Whether the shell reaches Arke's folder-open COM class (`folder_com::works`).
+/// Whether the shell reaches RoyExplorer's folder-open COM class (`folder_com::works`).
 pub(crate) type ComCheck = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// Registers and unregisters Arke as the folder handler.
+/// Registers and unregisters RoyExplorer as the folder handler.
 pub(crate) struct Handler {
     registry: Arc<dyn Registry>,
     backup: Arc<dyn BackupStore>,
     /// The exe the registered commands start.
     exe: PathBuf,
-    /// Decides whether the folder verbs call Arke over COM (#340); without it (an Arke that is not
+    /// Decides whether the folder verbs call RoyExplorer over COM (#340); without it (an RoyExplorer that is not
     /// resident, which doesn't answer COM) the verbs keep the way they are registered.
     com_check: Option<ComCheck>,
     /// Where the machine-wide class's jobs go when the setting changes (#451, #629); only the
-    /// resident Arke has them.
+    /// resident RoyExplorer has them.
     machine_jobs: Option<flume::Sender<machine_class::Job>>,
 }
 
 impl Handler {
-    /// The real thing: this exe, the current user's registry, `%APPDATA%\Arke`'s backup file.
+    /// The real thing: this exe, the current user's registry, `%APPDATA%\RoyExplorer`'s backup file.
     /// `None` when the exe or the settings folder is unknown, or when a test environment asks to
     /// keep the shell alone.
     pub(crate) fn real() -> Option<Self> {
@@ -75,7 +75,7 @@ impl Handler {
         self
     }
 
-    /// Registers the handler. Without a check the verbs keep reaching Arke the way they do now.
+    /// Registers the handler. Without a check the verbs keep reaching RoyExplorer the way they do now.
     /// With one, only the COM class (and its backup entry) goes in first, since the check needs
     /// it; the folder verbs are written once, after the check, straight in the mode it found. So
     /// when COM works they never hold an empty `DelegateExecute` on the way, not even while
@@ -105,8 +105,8 @@ impl Handler {
             log::info!(
                 "folder handler: folder verbs {}",
                 match mode {
-                    VerbMode::Com => "call Arke over COM",
-                    VerbMode::Command => "run the command (COM does not reach Arke)",
+                    VerbMode::Com => "call RoyExplorer over COM",
+                    VerbMode::Command => "run the command (COM does not reach RoyExplorer)",
                 }
             );
         }
@@ -124,8 +124,8 @@ impl Handler {
     /// once COM failed to start an exe that was gone (a copy run from Downloads and deleted), it
     /// keeps answering "Class not registered" even after the value names an exe that is there,
     /// until the key is created anew, and no read tells that apart. One read for the log, a
-    /// delete and a write, on this thread. Arke's class object is registered by then, so a
-    /// request in between still reaches this Arke. Another copy of Arke that registered last
+    /// delete and a write, on this thread. RoyExplorer's class object is registered by then, so a
+    /// request in between still reaches this RoyExplorer. Another copy of RoyExplorer that registered last
     /// gives way to the copy that runs, as `sync` always did: the setting is the same for every
     /// copy of this account (a portable copy never gets here).
     pub(crate) fn repair_com_server(&self) {
@@ -146,7 +146,7 @@ impl Handler {
     }
 
     /// Makes the registry match `wanted`: on registers (or repairs) the handler, Win+E included
-    /// only with `win_e`; off restores the previous values when Arke registered anything.
+    /// only with `win_e`; off restores the previous values when RoyExplorer registered anything.
     pub(crate) fn sync(&self, wanted: bool, win_e: bool) {
         if wanted {
             match self.register(win_e) {
@@ -192,9 +192,9 @@ impl Handler {
     }
 }
 
-/// How the folder verbs reach Arke when COM is not known to: the check failed (DCOM was seen to
+/// How the folder verbs reach RoyExplorer when COM is not known to: the check failed (DCOM was seen to
 /// refuse the per-user class on some per-machine installs under Program Files; see
-/// `folder_com.rs`), or this Arke is not resident and cannot check while the verbs aren't using
+/// `folder_com.rs`), or this RoyExplorer is not resident and cannot check while the verbs aren't using
 /// COM yet. For now they run the command, which takes an empty
 /// `DelegateExecute`: the shape some antivirus programs flag (#540). This is the one place to
 /// change once per-machine installs have been tried on a real machine.
@@ -202,7 +202,7 @@ const fn verbs_without_com() -> VerbMode {
     VerbMode::Command
 }
 
-/// `%APPDATA%\Arke`.
+/// `%APPDATA%\RoyExplorer`.
 fn settings_dir() -> Option<PathBuf> {
     crate::settings::default_path()?
         .parent()
@@ -216,15 +216,15 @@ pub(crate) fn shell_allowed() -> bool {
     !crate::paths::is_portable() && allowed_here(|name| std::env::var_os(name).is_some())
 }
 
-/// Live checks (`ARKE_TAKEOVER_TEST_ROOT`) and `ARKE_NO_FOLDER_HANDLER` never touch the shell
+/// Live checks (`ROYEXPLORER_TAKEOVER_TEST_ROOT`) and `ROYEXPLORER_NO_FOLDER_HANDLER` never touch the shell
 /// registration; `is_set` answers whether an environment variable exists.
 fn allowed_here(is_set: impl Fn(&str) -> bool) -> bool {
-    !is_set("ARKE_TAKEOVER_TEST_ROOT") && !is_set("ARKE_NO_FOLDER_HANDLER")
+    !is_set("ROYEXPLORER_TAKEOVER_TEST_ROOT") && !is_set("ROYEXPLORER_NO_FOLDER_HANDLER")
 }
 
 /// Follows the setting for the rest of the run. The registry work happens on its own thread; only
 /// the latest wish counts. At startup with the setting on, the registration is verified and
-/// repaired (an exe that moved, a COM class that starts no Arke), with it off a leftover
+/// repaired (an exe that moved, a COM class that starts no RoyExplorer), with it off a leftover
 /// registration is undone.
 pub(crate) fn follow_setting(store: &Entity<SettingsStore>, handler: Handler, cx: &mut App) {
     let (tx, rx) = flume::unbounded::<(bool, bool)>();
@@ -257,8 +257,8 @@ pub(crate) fn follow_setting(store: &Entity<SettingsStore>, handler: Handler, cx
             return;
         }
         let wanted = (
-            store.settings.open_folders_in_arke,
-            store.settings.win_e_opens_arke,
+            store.settings.open_folders_in_royexplorer,
+            store.settings.win_e_opens_royexplorer,
         );
         if applied.replace(wanted) != Some(wanted) {
             let _ = tx.send(wanted);
@@ -269,9 +269,9 @@ pub(crate) fn follow_setting(store: &Entity<SettingsStore>, handler: Handler, cx
         .detach();
 }
 
-/// Keeps the registration in step with the setting ([`follow_setting`]) in every Arke that runs,
-/// resident or not (a standalone Arke started through the folder verb keeps it repaired too). Only
-/// the resident Arke answers COM, so only it decides whether the verbs use it.
+/// Keeps the registration in step with the setting ([`follow_setting`]) in every RoyExplorer that runs,
+/// resident or not (a standalone RoyExplorer started through the folder verb keeps it repaired too). Only
+/// the resident RoyExplorer answers COM, so only it decides whether the verbs use it.
 pub(crate) fn follow_registration(store: &Entity<SettingsStore>, resident: bool, cx: &mut App) {
     if crate::paths::is_portable() {
         log::info!("portable: no folder handler registration");
@@ -280,7 +280,7 @@ pub(crate) fn follow_registration(store: &Entity<SettingsStore>, resident: bool,
     let Some(handler) = Handler::real() else {
         return;
     };
-    // Only the resident Arke asks for approval to register the class machine-wide: one prompt
+    // Only the resident RoyExplorer asks for approval to register the class machine-wide: one prompt
     // for one change, whichever window it was made in.
     let handler = if resident {
         let machine = Arc::new(machine_class::SystemMachine::new(handler.exe.clone()));
@@ -301,7 +301,7 @@ pub(crate) fn describe() -> Vec<String> {
         return Vec::new();
     };
     let mut lines = folder_handler::describe(&super::registry::UserRegistry, &exe);
-    // Where this is on, Win+E skips the registration and Arke takes it with a hook (#34).
+    // Where this is on, Win+E skips the registration and RoyExplorer takes it with a hook (#34).
     lines.push(format!(
         "- Windows sends Win+E straight to File Explorer: {}",
         super::e_hook::direct_launch_active()
@@ -309,12 +309,12 @@ pub(crate) fn describe() -> Vec<String> {
     lines
 }
 
-/// `arke --restore-explorer`: undoes the registration and turns the setting off so it is not
+/// `royexplorer --restore-explorer`: undoes the registration and turns the setting off so it is not
 /// registered again at the next start. Returns whether everything worked.
 ///
-/// The one time a portable copy changes the registry (#345): it may be the only Arke left when
+/// The one time a portable copy changes the registry (#345): it may be the only RoyExplorer left when
 /// the one that opened folders was deleted, and then no folder opens. What it undoes is the other
-/// copy's, so it goes by that one's backup and settings in `%APPDATA%\Arke`, not its own.
+/// copy's, so it goes by that one's backup and settings in `%APPDATA%\RoyExplorer`, not its own.
 pub(crate) fn restore_cli() -> bool {
     if !allowed_here(|name| std::env::var_os(name).is_some()) {
         return false;
@@ -347,12 +347,12 @@ pub(crate) enum RestoreError {
 
 /// Makes File Explorer open folders again (the uninstaller's step). Blocking; call from a
 /// background thread or the uninstaller's own process. Nothing to undo when the environment keeps
-/// the shell alone or Arke never registered.
+/// the shell alone or RoyExplorer never registered.
 pub(crate) fn restore_folder_handler() -> Result<(), RestoreError> {
     let Some(handler) = Handler::real() else {
         return Ok(());
     };
-    // What Arke registered machine-wide for this exe goes too (#451, #629): one approval prompt
+    // What RoyExplorer registered machine-wide for this exe goes too (#451, #629): one approval prompt
     // when there is something; declined, it stays, harmless on its own.
     machine_class::remove_for_uninstall(&handler.exe);
     if handler.restore() {
@@ -362,7 +362,7 @@ pub(crate) fn restore_folder_handler() -> Result<(), RestoreError> {
     }
 }
 
-/// Whether folders or Win+E are registered to this exe (and not to another copy of Arke).
+/// Whether folders or Win+E are registered to this exe (and not to another copy of RoyExplorer).
 pub(crate) fn handled_by_this_exe() -> bool {
     Handler::real().is_some_and(|h| folder_handler::handled_by(&*h.registry, &h.exe))
 }
@@ -370,14 +370,14 @@ pub(crate) fn handled_by_this_exe() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arke_core::folder_handler::{MemoryBackup, MemoryRegistry, RegValue};
     use gpui::TestAppContext;
+    use royexplorer_core::folder_handler::{MemoryBackup, MemoryRegistry, RegValue};
     use std::time::{Duration, Instant};
 
     const DIR_CMD: &str = r"Software\Classes\Folder\shell\open\command";
     const EXPLORE_CMD: &str = r"Software\Classes\Folder\shell\explore\command";
     const COM_SERVER: &str =
-        r"Software\Classes\CLSID\{8F3B6C21-4E7A-4D2B-9C5E-A1D04F7E3340}\LocalServer32";
+        r"Software\Classes\CLSID\{7CB77348-5352-44CF-847A-B4F99A6F43C9}\LocalServer32";
     const STOCK_DELEGATE: &str = "{11dbb47c-a525-400b-9e80-a54615a090c0}";
 
     fn wait_for(cx: &mut TestAppContext, what: &str, done: impl Fn() -> bool) {
@@ -392,11 +392,11 @@ mod tests {
     #[test]
     fn the_environment_can_keep_the_shell_alone() {
         assert!(allowed_here(|_| false));
-        assert!(!allowed_here(|n| n == "ARKE_TAKEOVER_TEST_ROOT"));
-        assert!(!allowed_here(|n| n == "ARKE_NO_FOLDER_HANDLER"));
+        assert!(!allowed_here(|n| n == "ROYEXPLORER_TAKEOVER_TEST_ROOT"));
+        assert!(!allowed_here(|n| n == "ROYEXPLORER_NO_FOLDER_HANDLER"));
     }
 
-    /// `--restore-explorer` from another copy of Arke (a portable one) undoes what a deleted copy
+    /// `--restore-explorer` from another copy of RoyExplorer (a portable one) undoes what a deleted copy
     /// registered, by that copy's backup, and turns its setting off so it doesn't come back.
     #[test]
     fn another_copy_restores_by_the_backup_and_settings_it_finds() {
@@ -405,25 +405,28 @@ mod tests {
         let before = reg.snapshot();
         let tmp = tempfile::tempdir().unwrap();
         let settings = tmp.path().join("settings.json");
-        std::fs::write(&settings, r#"{"open_folders_in_arke":true}"#).unwrap();
+        std::fs::write(&settings, r#"{"open_folders_in_royexplorer":true}"#).unwrap();
         let backup = FileBackup(tmp.path().join(folder_handler::BACKUP_FILE));
-        let gone = Path::new(r"C:\Gone\arke.exe");
+        let gone = Path::new(r"C:\Gone\royexplorer.exe");
         folder_handler::apply_mode(&*reg, &backup, gone, true, VerbMode::Command).unwrap();
         assert!(reg.text(DIR_CMD, "").is_some_and(|t| t.contains("Gone")));
 
         assert!(restore_from(
             Arc::clone(&reg) as Arc<dyn Registry>,
             tmp.path(),
-            PathBuf::from(r"E:\usb\arke.exe"),
+            PathBuf::from(r"E:\usb\royexplorer.exe"),
         ));
         assert_eq!(reg.snapshot(), before);
         assert!(backup.load().unwrap().is_none());
         let saved = std::fs::read_to_string(&settings).unwrap();
         assert!(
-            !saved.contains(r#""open_folders_in_arke": true"#),
+            !saved.contains(r#""open_folders_in_royexplorer": true"#),
             "{saved}"
         );
-        assert!(!saved.contains(r#""open_folders_in_arke":true"#), "{saved}");
+        assert!(
+            !saved.contains(r#""open_folders_in_royexplorer":true"#),
+            "{saved}"
+        );
     }
 
     #[gpui::test]
@@ -432,7 +435,7 @@ mod tests {
         let backup = Arc::new(MemoryBackup::default());
         reg.put(DIR_CMD, "", r#""D:\Other\fm.exe" "%1""#);
         let before = reg.snapshot();
-        let exe = PathBuf::from(r"C:\Apps\Arke\arke.exe");
+        let exe = PathBuf::from(r"C:\Apps\RoyExplorer\royexplorer.exe");
         let store = cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, SettingsStore::mark_loaded);
@@ -455,18 +458,18 @@ mod tests {
 
         cx.update(|cx| {
             store.update(cx, |s, cx| {
-                s.update(|st| st.open_folders_in_arke = true, cx);
+                s.update(|st| st.open_folders_in_royexplorer = true, cx);
             });
         });
         wait_for(cx, "registered", || {
             reg.text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"C:\Apps\Arke\arke.exe"))
+                .is_some_and(|t| t.contains(r"C:\Apps\RoyExplorer\royexplorer.exe"))
         });
         assert!(backup.load().unwrap().is_some(), "backup saved first");
 
         cx.update(|cx| {
             store.update(cx, |s, cx| {
-                s.update(|st| st.open_folders_in_arke = false, cx);
+                s.update(|st| st.open_folders_in_royexplorer = false, cx);
             });
         });
         wait_for(cx, "restored", || backup.load().unwrap().is_none());
@@ -477,10 +480,10 @@ mod tests {
         );
     }
 
-    /// The resident Arke's check decides whether the folder verbs call it over COM, both ways;
+    /// The resident RoyExplorer's check decides whether the folder verbs call it over COM, both ways;
     /// without a check the verbs stay as they are (#340).
     #[test]
-    fn the_com_check_decides_how_the_folder_verbs_reach_arke() {
+    fn the_com_check_decides_how_the_folder_verbs_reach_royexplorer() {
         use std::sync::atomic::{AtomicBool, Ordering};
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
@@ -490,7 +493,7 @@ mod tests {
             let h = Handler::new(
                 Arc::clone(&reg) as Arc<dyn Registry>,
                 Arc::clone(&backup) as Arc<dyn BackupStore>,
-                PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+                PathBuf::from(r"C:\Apps\RoyExplorer\royexplorer.exe"),
             );
             if check {
                 let answer = Arc::clone(&answer);
@@ -501,9 +504,15 @@ mod tests {
         };
         let delegate = || reg.text(DIR_CMD, "DelegateExecute");
         handler(true).sync(true, false);
-        assert_eq!(delegate().as_deref(), Some(folder_handler::ARKE_CLSID));
+        assert_eq!(
+            delegate().as_deref(),
+            Some(folder_handler::ROYEXPLORER_CLSID)
+        );
         handler(false).sync(true, false);
-        assert_eq!(delegate().as_deref(), Some(folder_handler::ARKE_CLSID));
+        assert_eq!(
+            delegate().as_deref(),
+            Some(folder_handler::ROYEXPLORER_CLSID)
+        );
         reaches.store(false, Ordering::SeqCst);
         handler(true).sync(true, false);
         assert_eq!(delegate().as_deref(), Some(""));
@@ -553,12 +562,12 @@ mod tests {
             .any(|verb| value(state, verb, "delegateexecute") == Some(""))
     }
 
-    /// A folder verb has a command without Arke's class id as its `DelegateExecute`.
+    /// A folder verb has a command without RoyExplorer's class id as its `DelegateExecute`.
     fn command_without_arkes_delegate(state: &[(String, String, String)]) -> bool {
         VERBS.iter().any(|verb| {
             value(state, verb, "").is_some()
                 && value(state, verb, "delegateexecute")
-                    .is_none_or(|id| !id.eq_ignore_ascii_case(folder_handler::ARKE_CLSID))
+                    .is_none_or(|id| !id.eq_ignore_ascii_case(folder_handler::ROYEXPLORER_CLSID))
         })
     }
 
@@ -570,12 +579,12 @@ mod tests {
         })
     }
 
-    /// A folder verb names Arke's class while the class is not registered.
+    /// A folder verb names RoyExplorer's class while the class is not registered.
     fn delegate_to_a_missing_class(state: &[(String, String, String)]) -> bool {
         value(state, COM_SERVER, "").is_none()
             && VERBS.iter().any(|verb| {
                 value(state, verb, "delegateexecute")
-                    .is_some_and(|id| id.eq_ignore_ascii_case(folder_handler::ARKE_CLSID))
+                    .is_some_and(|id| id.eq_ignore_ascii_case(folder_handler::ROYEXPLORER_CLSID))
             })
     }
 
@@ -612,9 +621,9 @@ mod tests {
         }
     }
 
-    /// When the check passes, the folder verbs go straight to Arke's class id: turning the setting
+    /// When the check passes, the folder verbs go straight to RoyExplorer's class id: turning the setting
     /// on, repairing a moved exe and repairing a half-missing registration never leave an empty
-    /// `DelegateExecute` on them, nor a command without Arke's class id next to it; the check runs
+    /// `DelegateExecute` on them, nor a command without RoyExplorer's class id next to it; the check runs
     /// with the class registered and the verbs untouched, and turning off still restores exactly
     /// (#540).
     #[test]
@@ -645,7 +654,7 @@ mod tests {
         let fresh = Handler::new(
             Arc::clone(&rec) as Arc<dyn Registry>,
             Arc::clone(&backup) as Arc<dyn BackupStore>,
-            PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+            PathBuf::from(r"C:\Apps\RoyExplorer\royexplorer.exe"),
         )
         .with_com_check({
             let seen = Arc::clone(&rec);
@@ -668,7 +677,7 @@ mod tests {
         for key in [DIR_CMD, EXPLORE_CMD] {
             assert_eq!(
                 rec.reg.text(key, "DelegateExecute").as_deref(),
-                Some(folder_handler::ARKE_CLSID)
+                Some(folder_handler::ROYEXPLORER_CLSID)
             );
         }
         assert!(
@@ -680,19 +689,19 @@ mod tests {
         );
 
         // The exe moved.
-        handler(r"E:\New\arke.exe").sync(true, false);
+        handler(r"E:\New\royexplorer.exe").sync(true, false);
         assert!(
             rec.reg
                 .text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"E:\New\arke.exe"))
+                .is_some_and(|t| t.contains(r"E:\New\royexplorer.exe"))
         );
 
         // Something removed one of the values: the repair goes straight back to COM.
         rec.reg.delete_value(DIR_CMD, "DelegateExecute").unwrap();
-        handler(r"E:\New\arke.exe").sync(true, false);
+        handler(r"E:\New\royexplorer.exe").sync(true, false);
         assert_eq!(
             rec.reg.text(DIR_CMD, "DelegateExecute").as_deref(),
-            Some(folder_handler::ARKE_CLSID)
+            Some(folder_handler::ROYEXPLORER_CLSID)
         );
 
         assert!(!rec.states.lock().is_empty(), "writes were recorded");
@@ -700,12 +709,12 @@ mod tests {
         assert_eq!(
             rec.count(command_without_arkes_delegate),
             0,
-            "a command never sits there without Arke's class id: {:?}",
+            "a command never sits there without RoyExplorer's class id: {:?}",
             rec.states.lock()
         );
 
         rec.states.lock().clear();
-        handler(r"E:\New\arke.exe").sync(false, false);
+        handler(r"E:\New\royexplorer.exe").sync(false, false);
         assert_eq!(rec.reg.snapshot(), before, "turning off restores exactly");
         assert_eq!(
             rec.count(|state| command_without_a_delegate(state) && state != before.as_slice()),
@@ -730,7 +739,7 @@ mod tests {
         for order in ["0.10.2", "this build", "reversed"] {
             let rec = Arc::new(Recording::default());
             let backup = Arc::new(MemoryBackup::default());
-            let exe = PathBuf::from(r"C:\Apps\Arke\arke.exe");
+            let exe = PathBuf::from(r"C:\Apps\RoyExplorer\royexplorer.exe");
             rec.reg.put(DIR_CMD, "DelegateExecute", STOCK_DELEGATE);
             let before = rec.reg.snapshot();
             if order == "0.10.2" {
@@ -746,7 +755,7 @@ mod tests {
             handler.sync(true, true);
             assert_eq!(
                 rec.reg.text(EXPLORE_CMD, "DelegateExecute").as_deref(),
-                Some(folder_handler::ARKE_CLSID),
+                Some(folder_handler::ROYEXPLORER_CLSID),
                 "{order}"
             );
             if order == "reversed" {
@@ -777,11 +786,11 @@ mod tests {
     fn starting_with_the_setting_on_repairs_a_moved_exe(cx: &mut TestAppContext) {
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
-        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\arke.exe")).unwrap();
+        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\royexplorer.exe")).unwrap();
         cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, |s, cx| {
-                s.update(|st| st.open_folders_in_arke = true, cx);
+                s.update(|st| st.open_folders_in_royexplorer = true, cx);
                 s.mark_loaded(cx);
             });
             follow_setting(
@@ -789,14 +798,14 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"E:\New\arke.exe"),
+                    PathBuf::from(r"E:\New\royexplorer.exe"),
                 ),
                 cx,
             );
         });
         wait_for(cx, "repaired", || {
             reg.text(DIR_CMD, "")
-                .is_some_and(|t| t.contains(r"E:\New\arke.exe"))
+                .is_some_and(|t| t.contains(r"E:\New\royexplorer.exe"))
         });
     }
 
@@ -812,7 +821,7 @@ mod tests {
         let store = cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, |s, cx| {
-                s.update(|st| st.open_folders_in_arke = true, cx);
+                s.update(|st| st.open_folders_in_royexplorer = true, cx);
                 s.mark_loaded(cx);
             });
             follow_setting(
@@ -820,7 +829,7 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"C:\Apps\Arke\arke.exe"),
+                    PathBuf::from(r"C:\Apps\RoyExplorer\royexplorer.exe"),
                 )
                 .with_machine_jobs(jobs),
                 cx,
@@ -846,10 +855,10 @@ mod tests {
             reg.text(DIR_CMD, "").is_some(),
             "the per-user registration comes first"
         );
-        set(cx, |st| st.win_e_opens_arke = true);
-        set(cx, |st| st.open_folders_in_arke = false);
+        set(cx, |st| st.win_e_opens_royexplorer = true);
+        set(cx, |st| st.open_folders_in_royexplorer = false);
         assert_eq!(next(cx), Job::Unregister, "Win+E alone asks nothing");
-        set(cx, |st| st.open_folders_in_arke = true);
+        set(cx, |st| st.open_folders_in_royexplorer = true);
         assert_eq!(next(cx), Job::Register);
         std::thread::sleep(Duration::from_millis(50));
         cx.run_until_parked();
@@ -857,36 +866,36 @@ mod tests {
     }
 
     /// At startup the COM class is written anew for this exe whatever it held: this exe (COM may
-    /// still remember an exe that was gone), an exe that is gone, a value Arke doesn't write, or
+    /// still remember an exe that was gone), an exe that is gone, a value RoyExplorer doesn't write, or
     /// another copy that is still there (#750, #793).
     #[test]
     fn the_com_class_is_written_anew_at_startup() {
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
-        let exe = PathBuf::from(r"C:\Apps\Arke\arke.exe");
+        let exe = PathBuf::from(r"C:\Apps\RoyExplorer\royexplorer.exe");
         folder_handler::apply(&*reg, &*backup, &exe).unwrap();
         let handler = Handler::new(
             Arc::clone(&reg) as Arc<dyn Registry>,
             Arc::clone(&backup) as Arc<dyn BackupStore>,
             exe,
         );
-        let ours = r#""C:\Apps\Arke\arke.exe""#;
+        let ours = r#""C:\Apps\RoyExplorer\royexplorer.exe""#;
         let writes = reg.writes();
         handler.repair_com_server();
         assert_eq!(reg.writes(), writes + 1, "this exe: written anew");
         assert_eq!(reg.text(COM_SERVER, "").as_deref(), Some(ours), "this exe");
 
         let tmp = tempfile::tempdir().unwrap();
-        let gone = tmp.path().join("moved").join("arke.exe");
+        let gone = tmp.path().join("moved").join("royexplorer.exe");
         reg.put(COM_SERVER, "", &format!(r#""{}""#, gone.display()));
         handler.repair_com_server();
         assert_eq!(reg.text(COM_SERVER, "").as_deref(), Some(ours), "gone exe");
 
-        reg.put(COM_SERVER, "", r"C:\Apps\Arke\arke.exe");
+        reg.put(COM_SERVER, "", r"C:\Apps\RoyExplorer\royexplorer.exe");
         handler.repair_com_server();
         assert_eq!(reg.text(COM_SERVER, "").as_deref(), Some(ours), "unquoted");
 
-        let other = tmp.path().join("arke.exe");
+        let other = tmp.path().join("royexplorer.exe");
         std::fs::write(&other, b"x").unwrap();
         let theirs = format!(r#""{}""#, other.display());
         reg.put(COM_SERVER, "", &theirs);
@@ -902,7 +911,7 @@ mod tests {
     fn starting_with_the_setting_off_undoes_a_leftover_registration(cx: &mut TestAppContext) {
         let reg = Arc::new(MemoryRegistry::default());
         let backup = Arc::new(MemoryBackup::default());
-        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\arke.exe")).unwrap();
+        folder_handler::apply(&*reg, &*backup, Path::new(r"C:\Old\royexplorer.exe")).unwrap();
         cx.update(|cx| {
             let store = SettingsStore::global(cx);
             store.update(cx, SettingsStore::mark_loaded);
@@ -911,7 +920,7 @@ mod tests {
                 Handler::new(
                     Arc::clone(&reg) as Arc<dyn Registry>,
                     Arc::clone(&backup) as Arc<dyn BackupStore>,
-                    PathBuf::from(r"C:\Old\arke.exe"),
+                    PathBuf::from(r"C:\Old\royexplorer.exe"),
                 ),
                 cx,
             );

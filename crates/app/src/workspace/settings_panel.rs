@@ -148,7 +148,7 @@ pub(crate) struct SettingsPanel {
     /// The window it is in: its title bar's drag areas and tab strip are the window's.
     workspace: WeakEntity<Workspace>,
     /// The window's file system, which the background image's thumbnail is read from.
-    fs: Arc<dyn arke_core::Fs>,
+    fs: Arc<dyn royexplorer_core::Fs>,
     /// The window's shell, which writes dates the way the file list does (About › Last checked).
     shell: Arc<dyn crate::shell::Shell>,
     pub(super) focus: FocusHandle,
@@ -212,7 +212,7 @@ pub(crate) struct SettingsPanel {
     backdrop: Option<appearance::BackdropThumb>,
     /// Whether the opacity slider is being dragged.
     slider_drag: Rc<Cell<bool>>,
-    /// "Remove Arke from this PC" confirmation, when open.
+    /// "Remove RoyExplorer from this PC" confirmation, when open.
     #[cfg(windows)]
     pub(super) uninstall: Option<super::uninstall_page::UninstallAsk>,
     /// The confirmation, cancelled and fading out.
@@ -302,7 +302,7 @@ fn nav_w_compact() -> gpui::Pixels {
     crate::theme::scaled_px(56.)
 }
 
-/// The line that sets the last category, about Arke itself, apart from the settings.
+/// The line that sets the last category, about RoyExplorer itself, apart from the settings.
 fn nav_line() -> AnyElement {
     div()
         .flex_none()
@@ -328,7 +328,7 @@ pub(super) struct Page<'a> {
     pub(super) window: &'a Window,
 }
 
-/// The General page, where the settings' backup is: the "Import Arke settings" context menu
+/// The General page, where the settings' backup is: the "Import RoyExplorer settings" context menu
 /// opens it.
 pub(super) const GENERAL: usize = 0;
 
@@ -537,7 +537,7 @@ impl Workspace {
     }
 
     /// Closes Settings and shows `path`, selected, in the active tab (not in File Explorer:
-    /// someone who opens folders in Arke expects Arke here too).
+    /// someone who opens folders in RoyExplorer expects RoyExplorer here too).
     fn reveal_in_tab(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
             return;
@@ -546,7 +546,7 @@ impl Workspace {
         let name = Arc::from(name.to_string_lossy().as_ref());
         let dir = dir.to_path_buf();
         self.active_view().clone().update(cx, |v, cx| {
-            v.navigate_selecting(dir, arke_core::NavKind::New, Some(name), cx);
+            v.navigate_selecting(dir, royexplorer_core::NavKind::New, Some(name), cx);
         });
     }
 
@@ -622,7 +622,7 @@ impl SettingsPanel {
     )]
     fn new(
         workspace: WeakEntity<Workspace>,
-        (fs, shell): (Arc<dyn arke_core::Fs>, Arc<dyn crate::shell::Shell>),
+        (fs, shell): (Arc<dyn royexplorer_core::Fs>, Arc<dyn crate::shell::Shell>),
         dropdown_window: Rc<Cell<Option<gpui::AnyWindowHandle>>>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1400,7 +1400,7 @@ impl SettingsPanel {
 mod tests {
     use super::*;
 
-    /// The "Import Arke settings" menu opens General, where the backup is.
+    /// The "Import RoyExplorer settings" menu opens General, where the backup is.
     #[test]
     fn the_import_opens_the_page_with_the_backup() {
         assert_eq!(PAGES[GENERAL].id, registry::PageId::General);

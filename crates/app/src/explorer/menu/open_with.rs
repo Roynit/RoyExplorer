@@ -9,7 +9,7 @@
 //! is kept for the next menu.
 //!
 //! Windows lists the apps and opens the file with one in the menu host (`shell_host.rs`), never
-//! in Arke's process, which loads nothing third-party: an app may be started through objects of
+//! in RoyExplorer's process, which loads nothing third-party: an app may be started through objects of
 //! its own in the process that asks. A host that fails, hangs or crashes leaves the submenu with
 //! the apps added in Settings and "Choose another app".
 
@@ -69,7 +69,7 @@ pub(super) fn open_with_submenu(apps: &[OpenWithApp]) -> MenuEntry {
     }
 }
 
-/// The row of the `ix`th app Windows offers: its name, with its icon (Arke's "Open with" icon
+/// The row of the `ix`th app Windows offers: its name, with its icon (RoyExplorer's "Open with" icon
 /// for a packaged app, whose icon isn't in a file).
 fn type_app_row(ix: usize, app: &TypeApp) -> MenuEntry {
     let icon = app

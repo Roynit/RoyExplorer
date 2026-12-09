@@ -28,8 +28,8 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use arke_core::filetype::kind_for_extension;
-use arke_core::format::format_size;
+use royexplorer_core::filetype::kind_for_extension;
+use royexplorer_core::format::format_size;
 
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -707,7 +707,7 @@ impl HomePage {
         }
     }
 
-    /// Reload recent files (when the home page opens or Arke regains focus).
+    /// Reload recent files (when the home page opens or RoyExplorer regains focus).
     pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
         let shell = Arc::clone(&self.shell);
         let (tx, rx) = flume::bounded::<(bool, Vec<RecentFile>)>(1);
@@ -1625,7 +1625,7 @@ impl HomePage {
             .places
             .iter()
             .filter(|p| drive_card_space(p, network_hidden).is_some())
-            .position(|p| arke_core::path::same(&p.path, root))
+            .position(|p| royexplorer_core::path::same(&p.path, root))
         else {
             return;
         };
@@ -1844,7 +1844,10 @@ impl Render for HomePage {
             })
             .collect();
         for share in self.shares.iter().filter(|_| !network_hidden) {
-            if !net.iter().any(|(_, p)| arke_core::path::same(p, share)) {
+            if !net
+                .iter()
+                .any(|(_, p)| royexplorer_core::path::same(p, share))
+            {
                 let label = crate::place_names::shown_name(&self.names, share)
                     .unwrap_or_else(|| share.display().to_string());
                 net.push((label, share.clone()));

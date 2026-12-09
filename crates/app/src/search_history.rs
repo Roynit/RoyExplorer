@@ -1,9 +1,9 @@
 //! Search history: which files the user opens and which folders they visit, so "This PC" search
-//! ranks the copy they actually use first (`arke_core::frecency`, `arke_core::rank`).
+//! ranks the copy they actually use first (`royexplorer_core::frecency`, `royexplorer_core::rank`).
 //!
-//! Local only: `%APPDATA%\Arke\search_history.json`, next to the settings but not inside them (it
+//! Local only: `%APPDATA%\RoyExplorer\search_history.json`, next to the settings but not inside them (it
 //! holds this computer's paths, so it stays out of settings export and backups). At most
-//! [`arke_core::frecency::MAX_ITEMS`] items, each fading with time. Settings › Search turns it off
+//! [`royexplorer_core::frecency::MAX_ITEMS`] items, each fading with time. Settings › Search turns it off
 //! (nothing is recorded or used) and clears it.
 //!
 //! Like `folder_views.rs`, the file is only read and written on background threads: read at
@@ -14,8 +14,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
-use arke_core::frecency::{Frecency, FrecencySnapshot, Visit};
 use gpui::{App, AppContext, Context, Entity, Global, Task};
+use royexplorer_core::frecency::{Frecency, FrecencySnapshot, Visit};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::SettingsStore;
@@ -152,10 +152,10 @@ fn save(path: &Path, file: &StoredFile) -> Result<(), HistoryError> {
     }
     let json = serde_json::to_vec_pretty(file).map_err(HistoryError::Encode)?;
     let tmp = path.with_extension("json.tmp");
-    arke_core::fs::replace_file(path, &tmp, json).map_err(write_err)
+    royexplorer_core::fs::replace_file(path, &tmp, json).map_err(write_err)
 }
 
-/// `%APPDATA%\Arke\search_history.json`, next to the settings (string work only).
+/// `%APPDATA%\RoyExplorer\search_history.json`, next to the settings (string work only).
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("search_history.json")
 }
@@ -163,7 +163,7 @@ pub(crate) fn default_path() -> Option<PathBuf> {
 /// Whether `path` is worth remembering: a local or network path, not a server (SFTP, WebDAV) or
 /// a virtual location.
 fn recordable(path: &Path) -> bool {
-    path.is_absolute() && !arke_core::remote::is_remote(path)
+    path.is_absolute() && !royexplorer_core::remote::is_remote(path)
 }
 
 /// The app-wide history. Explorers record into it; global search reads a snapshot.

@@ -422,7 +422,7 @@ impl LineLayout {
         for (line_ix, &line_start) in line_starts.iter().enumerate() {
             let line_end = line_starts.get(line_ix + 1).copied().unwrap_or(text.len());
             let line = line_start..line_end;
-            // Arke: the whitespace a wrapped line ends with takes no room, as it was not
+            // RoyExplorer: the whitespace a wrapped line ends with takes no room, as it was not
             // counted when the line was fitted; otherwise it would push the line past the
             // wrap width (on the left of a right-to-left line).
             let content_end = if line_end < text.len() {
@@ -819,7 +819,7 @@ impl LineLayoutCache {
             let text = SharedString::from(text);
             let unwrapped_layout = self.layout_line::<&SharedString>(&text, font_size, runs, None);
             let (unwrapped_layout, wrap_boundaries) = match wrap_width {
-                // Arke: a line that fits is left alone without looking at its glyphs (the
+                // RoyExplorer: a line that fits is left alone without looking at its glyphs (the
                 // reordered path would find no break either).
                 Some(wrap_width)
                     if unwrapped_layout.width > wrap_width
@@ -1212,7 +1212,7 @@ mod tests {
 
         let (wrapped, boundaries) = layout.wrap_reordered(text, px(40.), None).unwrap();
         // The first word comes first, still right to left, with its trailing space on
-        // the left; the second word starts the next line. (Arke: the trailing space
+        // the left; the second word starts the next line. (RoyExplorer: the trailing space
         // takes no room.)
         assert_eq!(
             runs_of(&wrapped),

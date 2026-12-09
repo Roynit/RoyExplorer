@@ -25,15 +25,15 @@ fn builds_from_a_listing_with_the_same_rules_and_walks_the_rest() {
         listed(3, "OneDrive-placeholder", DIR | 0x0040_0000, 0), // 7: cloud, entered (#827)
         // proj's children span several batches (3 per batch): recognizing target as a build
         // folder needs Cargo.toml.
-        listed(5, "src", DIR, 0),              // 8
-        listed(5, "target", DIR, 0),           // 9
-        listed(5, "README.md", 0x20, 10),      // 10
-        listed(5, "Cargo.toml", 0x20, 20),     // 11
-        listed(6, "inside-link.txt", 0x20, 1), // 12
-        listed(7, "cloud.txt", 0x20, 1),       // 13
-        listed(8, "main.rs", 0x20, 30),        // 14
-        listed(9, "debug", DIR, 0),            // 15
-        listed(15, "arke.exe", 0x20, 1),       // 16
+        listed(5, "src", DIR, 0),               // 8
+        listed(5, "target", DIR, 0),            // 9
+        listed(5, "README.md", 0x20, 10),       // 10
+        listed(5, "Cargo.toml", 0x20, 20),      // 11
+        listed(6, "inside-link.txt", 0x20, 1),  // 12
+        listed(7, "cloud.txt", 0x20, 1),        // 13
+        listed(8, "main.rs", 0x20, 30),         // 14
+        listed(9, "debug", DIR, 0),             // 15
+        listed(15, "royexplorer.exe", 0x20, 1), // 16
     ];
     let journal = crate::journal::FakeJournal::new(1);
     journal.set_listing(r"C:\", listing);

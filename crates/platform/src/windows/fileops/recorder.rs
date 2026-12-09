@@ -16,7 +16,7 @@ use windows::core::{HRESULT, PCWSTR};
 #[windows::core::implement(IFileOperationProgressSink)]
 pub(super) struct Recorder {
     pub(super) done: std::cell::RefCell<Vec<Done>>,
-    /// Set when Arke draws its own progress: progress goes here, cancel is read here.
+    /// Set when RoyExplorer draws its own progress: progress goes here, cancel is read here.
     pub(super) progress: Option<std::sync::Arc<crate::types::OpProgress>>,
     /// Failed items (path when known, display name, reason), reported together when Windows
     /// shows no error UI.
@@ -30,14 +30,14 @@ pub(super) struct Recorder {
     pub(super) guard: Option<super::Guard>,
 }
 
-/// Stands in for Windows' progress window while Arke draws its own progress, for its Cancel: the
+/// Stands in for Windows' progress window while RoyExplorer draws its own progress, for its Cancel: the
 /// engine asks it for the operation's status all through an item, while the sink is only asked
 /// between items, so a cancel waited for the whole of a big file (#1005). It draws nothing.
 #[windows::core::implement(IOperationsProgressDialog)]
 pub(super) struct CancelWindow(std::sync::Arc<crate::types::OpProgress>);
 
 impl CancelWindow {
-    /// For the operation `sink` (a [`Recorder`]) follows, when Arke draws its progress.
+    /// For the operation `sink` (a [`Recorder`]) follows, when RoyExplorer draws its progress.
     ///
     /// # Safety
     /// `sink` must wrap a [`Recorder`] made in this process.

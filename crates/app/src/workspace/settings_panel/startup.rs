@@ -1,4 +1,4 @@
-//! The rows about how Arke starts and runs: starting with Windows, the tray and staying in the
+//! The rows about how RoyExplorer starts and runs: starting with Windows, the tray and staying in the
 //! background (General), where a new window opens and the single window (Tabs and windows), and
 //! opening folders in place of File Explorer, Win+E and the Start menu (Integration). A portable
 //! copy writes nothing outside its folder, so what would is dimmed there (#345).
@@ -45,16 +45,16 @@ pub(super) fn keep_running(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyE
         Icon::Power,
         t!("settings.keep_running"),
         // Said before it happens, while it would (#34).
-        Some(if p.s.open_folders_in_arke {
+        Some(if p.s.open_folders_in_royexplorer {
             t!("settings.keep_running_takeover")
         } else {
             t!("settings.keep_running_desc")
         }),
         switch("keep-running", p.s.keep_running, |st| {
             st.keep_running = !st.keep_running;
-            // Taking over Explorer only works while Arke stays in the background.
+            // Taking over Explorer only works while RoyExplorer stays in the background.
             if !st.keep_running {
-                st.open_folders_in_arke = false;
+                st.open_folders_in_royexplorer = false;
             }
         }),
     )
@@ -96,18 +96,18 @@ pub(super) fn single_window(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> Any
     )
 }
 
-/// "Open folders in Arke". While it is on but programs running as administrator still open File
-/// Explorer (the approval to register Arke for them was declined, or the setting was on before
-/// Arke asked), a line under it says so, with "Fix" to ask again (#451, #629).
+/// "Open folders in RoyExplorer". While it is on but programs running as administrator still open File
+/// Explorer (the approval to register RoyExplorer for them was declined, or the setting was on before
+/// RoyExplorer asked), a line under it says so, with "Fix" to ask again (#451, #629).
 pub(super) fn takeover(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
-    let on = p.s.open_folders_in_arke;
+    let on = p.s.open_folders_in_royexplorer;
     let row = card(
         Icon::Folder,
         t!("settings.takeover"),
         Some(t!("settings.takeover_desc")),
         switch("takeover", on, |st| {
-            st.open_folders_in_arke = !st.open_folders_in_arke;
-            if st.open_folders_in_arke {
+            st.open_folders_in_royexplorer = !st.open_folders_in_royexplorer;
+            if st.open_folders_in_royexplorer {
                 st.keep_running = true;
             }
         }),
@@ -139,21 +139,22 @@ fn admin_line(row: AnyElement, on: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Win+E too: a line of "Open folders in Arke", which it turns on.
+/// Win+E too: a line of "Open folders in RoyExplorer", which it turns on.
 pub(super) fn win_e(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     unless_portable(sub_row_with(
         t!("settings.win_e"),
         Some(t!("settings.win_e_desc")),
-        // Off while Arke doesn't open folders, whatever was chosen before: it does nothing then
-        // (#34). The choice is kept for when folders open in Arke again.
+        // Off while RoyExplorer doesn't open folders, whatever was chosen before: it does nothing then
+        // (#34). The choice is kept for when folders open in RoyExplorer again.
         switch(
             "win-e",
-            p.s.win_e_opens_arke && p.s.open_folders_in_arke,
+            p.s.win_e_opens_royexplorer && p.s.open_folders_in_royexplorer,
             |st| {
-                st.win_e_opens_arke = !(st.win_e_opens_arke && st.open_folders_in_arke);
-                // Only means something while Arke opens folders.
-                if st.win_e_opens_arke {
-                    st.open_folders_in_arke = true;
+                st.win_e_opens_royexplorer =
+                    !(st.win_e_opens_royexplorer && st.open_folders_in_royexplorer);
+                // Only means something while RoyExplorer opens folders.
+                if st.win_e_opens_royexplorer {
+                    st.open_folders_in_royexplorer = true;
                     st.keep_running = true;
                 }
             },

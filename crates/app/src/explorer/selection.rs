@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use arke_core::{Entry, NavKind, SearchHit, Selection};
 use gpui::{App, Context, KeyDownEvent, MouseDownEvent, Pixels, ScrollStrategy, Window};
+use royexplorer_core::{Entry, NavKind, SearchHit, Selection};
 
 use super::{
     AppEvent, Escape, Explorer, ExplorerEvent, ExtendFirst, ExtendLast, ExtendLeft, ExtendNext,
@@ -629,8 +629,8 @@ impl Explorer {
 
     /// Opens with the default app, in this view's sort order (Photos steps through the folder in
     /// it). ShellExecuteExW loads third-party shell extensions, so it runs on a dedicated STA
-    /// thread. Shortcuts (`.lnk`) to folders open in Arke instead of Explorer. A file whose type
-    /// Windows opens with Arke itself isn't handed over: that would only start Arke with it again,
+    /// thread. Shortcuts (`.lnk`) to folders open in RoyExplorer instead of Explorer. A file whose type
+    /// Windows opens with RoyExplorer itself isn't handed over: that would only start RoyExplorer with it again,
     /// over and over (#913); the tab says so instead.
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
         // Opened files rank first among same-name results in "This PC" search.
@@ -646,9 +646,12 @@ impl Explorer {
                 let _ = tx.send(AppEvent::OpenFolder(target));
                 return;
             }
-            if shell.opens_with_arke(&path) {
-                log::info!("{} opens with Arke: not handed to Windows", path.display());
-                let error = crate::shell::ShellError::OpensWithArke;
+            if shell.opens_with_royexplorer(&path) {
+                log::info!(
+                    "{} opens with RoyExplorer: not handed to Windows",
+                    path.display()
+                );
+                let error = crate::shell::ShellError::OpensWithRoyExplorer;
                 let _ = tx.send(AppEvent::OpenFailed { path, error });
                 return;
             }
@@ -660,7 +663,7 @@ impl Explorer {
 
     /// Opens several files at once (#747): those that open with the same program go to it in one
     /// call, as File Explorer hands them over, so three videos open as one playlist in one
-    /// window. Shortcuts open one by one (one to a folder opens it in Arke). A single file
+    /// window. Shortcuts open one by one (one to a folder opens it in RoyExplorer). A single file
     /// takes [`Self::open_file`]'s way.
     pub(in crate::explorer) fn open_files(&self, mut paths: Vec<PathBuf>, cx: &mut App) {
         if paths.len() < 2 {
@@ -688,11 +691,12 @@ impl Explorer {
         let tx = self.events_tx.clone();
         let sort = self.sort;
         spawn_thread("shell-open", move || {
-            // As in `open_file`: what opens with Arke itself isn't handed over (#913).
-            let (ours, files): (Vec<_>, Vec<_>) =
-                files.into_iter().partition(|p| shell.opens_with_arke(p));
+            // As in `open_file`: what opens with RoyExplorer itself isn't handed over (#913).
+            let (ours, files): (Vec<_>, Vec<_>) = files
+                .into_iter()
+                .partition(|p| shell.opens_with_royexplorer(p));
             for path in ours {
-                let error = crate::shell::ShellError::OpensWithArke;
+                let error = crate::shell::ShellError::OpensWithRoyExplorer;
                 let _ = tx.send(AppEvent::OpenFailed { path, error });
             }
             if files.is_empty() {
@@ -728,7 +732,7 @@ impl Explorer {
         self.press.rename = None;
         let alt_props_opened = std::mem::take(&mut self.press.alt_props_opened);
         // Explorer's slow second click: the item was already the only selection, the list
-        // already had focus (the click isn't the one bringing Arke or the list back), and the
+        // already had focus (the click isn't the one bringing RoyExplorer or the list back), and the
         // press is on the name.
         if on_name
             && list_was_focused

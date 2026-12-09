@@ -1,15 +1,15 @@
-//! System queries the rest of Arke makes, one implementation per operating system with the same
+//! System queries the rest of RoyExplorer makes, one implementation per operating system with the same
 //! signatures (no trait object: tests don't replace these). Grouped as in the port plan. Where
-//! Arke isn't ported, the stand-ins of `unported/sys.rs` take these names; what only Windows'
+//! RoyExplorer isn't ported, the stand-ins of `unported/sys.rs` take these names; what only Windows'
 //! helper processes use (the menu and thumbnail hosts) has none.
 
 // The current user's SID as text (`None` when it can't be read)
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::current_user_sid;
 #[cfg(windows)]
-pub(crate) use arke_indexd::sec::current_user_sid;
+pub(crate) use royexplorer_indexd::sec::current_user_sid;
 
-// The whole-computer search service (Windows: arke-indexd, `arke.exe --indexd`): whether it is
+// The whole-computer search service (Windows: royexplorer-indexd, `royexplorer.exe --indexd`): whether it is
 // installed and its version, its journal of the drives' changes and file tables, and whose
 // profile folders it lists without contents
 #[cfg(not(windows))]
@@ -17,7 +17,7 @@ pub(crate) use super::unported::sys::{
     SearchServiceJournal, search_service_installed, search_service_profiles, search_service_version,
 };
 #[cfg(windows)]
-pub(crate) use arke_indexd::client::{
+pub(crate) use royexplorer_indexd::client::{
     ServiceJournal as SearchServiceJournal, installed as search_service_installed,
     installed_version as search_service_version, profiles as search_service_profiles,
 };
@@ -27,7 +27,7 @@ pub(crate) use arke_indexd::client::{
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{SystemPortable, SystemSecrets};
 #[cfg(windows)]
-pub(crate) use arke_remote::{
+pub(crate) use royexplorer_remote::{
     creds::CredentialManager as SystemSecrets, wpd::Wpd as SystemPortable,
 };
 
@@ -64,9 +64,9 @@ pub(crate) use super::windows::{
     set_dark_frame, supports_mica, sync_ui_settings, system_accent,
 };
 
-// Arke's own windows
-// Requests other programs send to one of Arke's windows (Windows: `WM_COPYDATA`), answered with
-// the handler's bytes, and Arke's windows front to back (their HWNDs)
+// RoyExplorer's own windows
+// Requests other programs send to one of RoyExplorer's windows (Windows: `WM_COPYDATA`), answered with
+// the handler's bytes, and RoyExplorer's windows front to back (their HWNDs)
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::serve_window_requests;
 #[cfg(not(windows))]
@@ -79,8 +79,8 @@ pub(crate) use super::windows::windows_front_to_back;
 pub(crate) use super::windows::{bring_to_front, move_window, restore_window};
 #[cfg(windows)]
 pub(crate) use gpui_windows::set_copydata_handler as serve_window_requests;
-// Arke's identity on the taskbar: the process takes it before its first window, and each window
-// as it opens, so that a pin starts a plain Arke (#589)
+// RoyExplorer's identity on the taskbar: the process takes it before its first window, and each window
+// as it opens, so that a pin starts a plain RoyExplorer (#589)
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{label_app_window, take_taskbar_identity};
 #[cfg(windows)]
@@ -206,12 +206,12 @@ pub(crate) use super::windows::cloud::available as cloud_files_available;
 #[cfg(all(windows, test))]
 pub(crate) use super::windows::{long_tempdir, profile_label};
 
-// Arke's process: what the system needs as it starts and before it ends
+// RoyExplorer's process: what the system needs as it starts and before it ends
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::before_quit;
 #[cfg(windows)]
 pub(crate) use super::windows::before_quit;
-// The platform's one-shot helper commands of arke.exe (`None`: not one of them)
+// The platform's one-shot helper commands of royexplorer.exe (`None`: not one of them)
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::run_helper;
 #[cfg(not(windows))]
@@ -221,7 +221,7 @@ pub(crate) use super::windows::fast_recycle::warm_up as warm_up_recycle_bin;
 #[cfg(windows)]
 pub(crate) use super::windows::run_helper;
 
-// Arke's process: how it was started. A copy started with rights or restrictions the desktop's
+// RoyExplorer's process: how it was started. A copy started with rights or restrictions the desktop's
 // programs don't have (Windows: as administrator alone, or with the RedirectionGuard an installer
 // passed on) starts again through the desktop shell; `RELAUNCHED_ARG` marks that copy.
 #[cfg(not(windows))]
@@ -239,18 +239,18 @@ pub(crate) use super::windows::redirection_guard::{
     RELAUNCHED_ARG, remembered_policy as remembered_redirection_policy, restart_unguarded,
 };
 
-// Arke's processes: priority and memory while waiting in the background, and starting helpers
+// RoyExplorer's processes: priority and memory while waiting in the background, and starting helpers
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{
-    attach_parent_console, end_with_arke, memory_use, on_crash, process_running,
+    attach_parent_console, end_with_royexplorer, memory_use, on_crash, process_running,
     set_background_priority, set_thread_background_priority, wait_for_process, without_any_console,
     without_console,
 };
 #[cfg(windows)]
 pub(crate) use super::windows::process::{
-    allow_foreground, as_background_helper, attach_parent_console, cap_working_set, end_with_arke,
-    has_visible_window, keep_stdio_private, lift_working_set_cap, memory_use, on_crash,
-    process_running, set_background_priority, set_memory_priority_low,
+    allow_foreground, as_background_helper, attach_parent_console, cap_working_set,
+    end_with_royexplorer, has_visible_window, keep_stdio_private, lift_working_set_cap, memory_use,
+    on_crash, process_running, set_background_priority, set_memory_priority_low,
     set_thread_background_priority, trim_working_set, wait_for_process, without_any_console,
     without_console,
 };
@@ -264,9 +264,9 @@ pub(crate) use super::windows::icons::video_thumbnail as make_video_thumbnail;
 #[cfg(all(windows, not(test)))]
 pub(crate) use super::windows::pdf::render_page as render_pdf_page;
 // A video's or audio file's details (frame size, length, bitrate) from the system's property
-// handlers, which `thumb_host.rs` also keeps out of Arke's process.
+// handlers, which `thumb_host.rs` also keeps out of RoyExplorer's process.
 #[cfg(all(windows, not(test)))]
-pub(crate) use arke_platform::windows::media_info::media_details as read_media_details;
+pub(crate) use royexplorer_platform::windows::media_info::media_details as read_media_details;
 
 // Video in Quick Look (#37): closing a closed video's texture handles, and the player
 // `video_host.rs` runs in its helper process with the 1 ms timer it plays by (test builds play
@@ -278,14 +278,14 @@ pub(crate) use super::unported::sys::{
     VideoEvent, VideoOpenRequest, VideoOpened, close_shared_handle, precise_video_timer,
 };
 #[cfg(all(windows, not(test)))]
-pub(crate) use arke_platform::windows::video::Player as VideoPlayer;
+pub(crate) use royexplorer_platform::windows::video::Player as VideoPlayer;
 #[cfg(windows)]
-pub(crate) use arke_platform::windows::video::{
+pub(crate) use royexplorer_platform::windows::video::{
     OpenRequest as VideoOpenRequest, Opened as VideoOpened, PlayerEvent as VideoEvent,
     close_shared_handle, precise_timer as precise_video_timer,
 };
 
-// Arke's own pipe: the resident process listens on it, later launches send it what to open
+// RoyExplorer's own pipe: the resident process listens on it, later launches send it what to open
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{
     Listener, ask, listen, process_exe, quit_resident_of, resident_exists, send, serve,

@@ -1,4 +1,4 @@
-//! Arke's own Properties window (Alt+Enter, "Properties" in the menus).
+//! RoyExplorer's own Properties window (Alt+Enter, "Properties" in the menus).
 //!
 //! One scrolling page in a window of its own (several can be open), built like the main window:
 //! the same material and title bar, cards like the settings page. From the top: what the item is
@@ -19,13 +19,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use arke_core::Entry;
-use arke_core::dirsize::{Category, Space};
-use arke_core::exif::PhotoInfo;
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, KeyBinding, RenderImage, Subscription, Window,
     actions, prelude::*,
 };
+use royexplorer_core::Entry;
+use royexplorer_core::dirsize::{Category, Space};
+use royexplorer_core::exif::PhotoInfo;
 use rust_i18n::t;
 
 use crate::explorer::{Services, spawn_thread};
@@ -184,7 +184,7 @@ pub(crate) struct Properties {
     services: Services,
     /// The search index, which answers a folder's space at once when it follows its drive live
     /// (`IndexService::usage_below`); otherwise the folder is walked.
-    index: Option<Arc<arke_core::index_service::IndexService>>,
+    index: Option<Arc<royexplorer_core::index_service::IndexService>>,
     /// How long reading each drive's file table took before (`Settings::mft_list`).
     table_times: std::collections::BTreeMap<String, crate::settings::TableTime>,
     focus: FocusHandle,
@@ -562,7 +562,7 @@ struct InfoRow {
     id: &'static str,
     label: String,
     value: String,
-    /// Clicking the value shows this in Arke.
+    /// Clicking the value shows this in RoyExplorer.
     link: Option<PathBuf>,
     /// A "Stop" link follows while it is still being counted.
     stoppable: bool,

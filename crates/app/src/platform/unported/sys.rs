@@ -1,4 +1,4 @@
-//! [`crate::platform::sys`] where Arke isn't ported, grouped as there. What each answers follows
+//! [`crate::platform::sys`] where RoyExplorer isn't ported, grouped as there. What each answers follows
 //! the rule of the module above: nothing found, nothing done, unsupported, or a neutral default.
 
 use std::ffi::{OsStr, OsString};
@@ -8,10 +8,10 @@ use std::process::{Child, Command, ExitCode};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use arke_core::journal::{Cursor, Journal, JournalCallback};
-use arke_core::net::{NetProbe, Reach};
-use arke_remote::RemoteResult;
-use arke_remote::mtp::{Device, NoDevices, Object, Portable};
+use royexplorer_core::journal::{Cursor, Journal, JournalCallback};
+use royexplorer_core::net::{NetProbe, Reach};
+use royexplorer_remote::RemoteResult;
+use royexplorer_remote::mtp::{Device, NoDevices, Object, Portable};
 
 use super::VirtualDrop;
 use crate::instance::{Asked, Quit, Reply, Request, SendOutcome};
@@ -64,12 +64,12 @@ pub(crate) fn search_service_version() -> Option<String> {
 }
 
 /// Whose profile folders the search service lists without contents: no service here.
-pub(crate) fn search_service_profiles() -> Option<arke_core::dirsize::Profiles> {
+pub(crate) fn search_service_profiles() -> Option<royexplorer_core::dirsize::Profiles> {
     None
 }
 
 /// Where remembered passwords go: nowhere here, nothing is remembered.
-pub(crate) use arke_remote::creds::NoSecrets as SystemSecrets;
+pub(crate) use royexplorer_remote::creds::NoSecrets as SystemSecrets;
 
 /// Phones and other portable devices: none are found here.
 #[derive(Default)]
@@ -101,7 +101,7 @@ impl Portable for SystemPortable {
         path: &str,
         out: &mut dyn io::Write,
         max: u64,
-        sink: &dyn arke_remote::TransferSink,
+        sink: &dyn royexplorer_remote::TransferSink,
     ) -> RemoteResult<u64> {
         NoDevices.read(device, path, out, max, sink)
     }
@@ -109,10 +109,10 @@ impl Portable for SystemPortable {
 
 // ─── Locale
 
-/// The UI language: `ARKE_LANG` when set, as on Windows, else English (the system's language
+/// The UI language: `ROYEXPLORER_LANG` when set, as on Windows, else English (the system's language
 /// isn't read here).
 pub(crate) fn ui_locale() -> String {
-    std::env::var("ARKE_LANG").unwrap_or_else(|_| "en".to_owned())
+    std::env::var("ROYEXPLORER_LANG").unwrap_or_else(|_| "en".to_owned())
 }
 
 /// The user's locale name: a neutral default, the system's isn't read here.
@@ -175,10 +175,10 @@ pub(crate) fn system_accent() -> Option<u32> {
     None
 }
 
-// ─── Arke's own windows: the system's handles to them aren't used here, so nothing is moved,
+// ─── RoyExplorer's own windows: the system's handles to them aren't used here, so nothing is moved,
 // raised, restored or labelled, and no other program sends them requests
 
-/// Arke's windows front to back: not known here.
+/// RoyExplorer's windows front to back: not known here.
 pub(crate) fn windows_front_to_back() -> Vec<isize> {
     Vec::new()
 }
@@ -198,16 +198,16 @@ pub(crate) fn move_window(
 /// Restores `window` from maximized or minimized: left as it is here.
 pub(crate) fn restore_window(_window: WindowRef) {}
 
-/// Answers requests other programs send to Arke's windows: none arrive here.
+/// Answers requests other programs send to RoyExplorer's windows: none arrive here.
 pub(crate) fn serve_window_requests(
     _handler: impl Fn(isize, &[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
 ) {
 }
 
-/// Labels `window` as Arke's on the taskbar: no taskbar identity here.
+/// Labels `window` as RoyExplorer's on the taskbar: no taskbar identity here.
 pub(crate) fn label_app_window(_window: WindowRef) {}
 
-/// Takes Arke's taskbar identity for this process: none here.
+/// Takes RoyExplorer's taskbar identity for this process: none here.
 pub(crate) fn take_taskbar_identity() {}
 
 // ─── Process and system
@@ -219,11 +219,11 @@ pub(crate) fn background_work_ok() -> bool {
 
 /// The current time, for date filters in global search. The local time zone isn't read here,
 /// so times are UTC.
-pub(crate) fn clock() -> arke_core::index_query::Clock {
+pub(crate) fn clock() -> royexplorer_core::index_query::Clock {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
-    arke_core::index_query::Clock { now, utc_offset: 0 }
+    royexplorer_core::index_query::Clock { now, utc_offset: 0 }
 }
 
 /// Lowers this thread's I/O priority: left as it is here.
@@ -371,7 +371,7 @@ pub(crate) fn file_in_use(_path: &Path) -> bool {
 }
 
 /// The HTTP transport for WebDAV: none here, and the log says so.
-pub(crate) fn webdav_transport() -> Option<Arc<dyn arke_remote::dav::Transport>> {
+pub(crate) fn webdav_transport() -> Option<Arc<dyn royexplorer_remote::dav::Transport>> {
     log::info!("WebDAV: no HTTP transport on this system yet");
     None
 }
@@ -381,9 +381,9 @@ pub(crate) fn cloud_files_available() -> bool {
     false
 }
 
-// ─── Arke's process: how it starts and ends, priority, consoles and crashes
+// ─── RoyExplorer's process: how it starts and ends, priority, consoles and crashes
 
-/// What the system needs before Arke's process ends: nothing here.
+/// What the system needs before RoyExplorer's process ends: nothing here.
 pub(crate) fn before_quit() {}
 
 /// Sums the Recycle Bin ahead of the first delete: no fast Recycle Bin here.
@@ -394,7 +394,7 @@ pub(crate) fn run_helper(_args: &[String]) -> Option<ExitCode> {
     None
 }
 
-/// What a starting Arke does about running as administrator: here it always starts as usual.
+/// What a starting RoyExplorer does about running as administrator: here it always starts as usual.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ElevationPlan {
     /// Start as usual, resident included.
@@ -406,7 +406,7 @@ pub(crate) fn elevation_plan() -> ElevationPlan {
     ElevationPlan::Normal
 }
 
-/// Starts Arke again without administrator rights: never needed here, so it runs on.
+/// Starts RoyExplorer again without administrator rights: never needed here, so it runs on.
 pub(crate) fn start_unelevated(_plan: ElevationPlan) -> bool {
     false
 }
@@ -421,18 +421,18 @@ pub(crate) fn remembered_redirection_policy(stored: bool) -> bool {
     stored
 }
 
-/// Starts Arke again without RedirectionGuard: no such mitigation here, so it runs on.
+/// Starts RoyExplorer again without RedirectionGuard: no such mitigation here, so it runs on.
 pub(crate) fn restart_unguarded(_by_policy: impl FnOnce() -> bool) -> bool {
     false
 }
 
-/// Reaches the terminal that started Arke: its output already does here.
+/// Reaches the terminal that started RoyExplorer: its output already does here.
 pub(crate) fn attach_parent_console() -> bool {
     false
 }
 
-/// Ends a helper process with Arke: not arranged here.
-pub(crate) fn end_with_arke(_child: &Child) {}
+/// Ends a helper process with RoyExplorer: not arranged here.
+pub(crate) fn end_with_royexplorer(_child: &Child) {}
 
 /// This process's memory use: not read here.
 pub(crate) fn memory_use() -> Option<(u64, u64, u64, u64)> {
@@ -476,10 +476,10 @@ pub(crate) fn without_console(command: &mut Command) -> &mut Command {
 pub(crate) struct VideoOpenRequest<'a> {
     /// The video file.
     pub(crate) path: &'a Path,
-    /// The adapter Arke renders with.
+    /// The adapter RoyExplorer renders with.
     pub(crate) adapter_luid: u64,
-    /// Arke's process.
-    pub(crate) arke_pid: u32,
+    /// RoyExplorer's process.
+    pub(crate) royexplorer_pid: u32,
     /// The largest frame worth making, in device pixels.
     pub(crate) max_width: u32,
     /// See `max_width`.
@@ -497,7 +497,7 @@ pub(crate) struct VideoOpened {
     pub(crate) duration: Option<f64>,
     /// Whether it has sound.
     pub(crate) has_audio: bool,
-    /// The ring's texture handles in Arke's process.
+    /// The ring's texture handles in RoyExplorer's process.
     pub(crate) handles: Vec<u64>,
     /// The adapter the decoder got.
     pub(crate) adapter_luid: u64,
@@ -587,18 +587,18 @@ pub(crate) fn close_shared_handle(_handle: u64) {}
 /// A finer timer for the video host: left as it is here.
 pub(crate) fn precise_video_timer() {}
 
-// ─── Arke's own pipe: no resident Arke here, so every launch runs on its own
+// ─── RoyExplorer's own pipe: no resident RoyExplorer here, so every launch runs on its own
 
-/// Holding it makes this process the resident Arke: never held here, so there is no value of
+/// Holding it makes this process the resident RoyExplorer: never held here, so there is no value of
 /// this type.
 pub(crate) enum Listener {}
 
-/// Asks the resident Arke an integration API request: there is none.
+/// Asks the resident RoyExplorer an integration API request: there is none.
 pub(crate) fn ask(_json: &str, _timeout: Duration) -> Asked {
     Asked::NoServer
 }
 
-/// Becomes the resident Arke: not here.
+/// Becomes the resident RoyExplorer: not here.
 pub(crate) fn listen() -> Option<Listener> {
     None
 }
@@ -608,22 +608,22 @@ pub(crate) fn process_exe(_pid: u32) -> Option<PathBuf> {
     None
 }
 
-/// Asks the resident Arke running `exe` to quit: there is none.
+/// Asks the resident RoyExplorer running `exe` to quit: there is none.
 pub(crate) fn quit_resident_of(_exe: &Path, _timeout: Duration) -> Quit {
     Quit::Gone
 }
 
-/// Whether a resident Arke runs: never here.
+/// Whether a resident RoyExplorer runs: never here.
 pub(crate) fn resident_exists() -> bool {
     false
 }
 
-/// Hands a request to the resident Arke: there is none.
+/// Hands a request to the resident RoyExplorer: there is none.
 pub(crate) fn send(_req: &Request, _timeout: Duration) -> SendOutcome {
     SendOutcome::NoServer
 }
 
-/// Serves requests as the resident Arke: no listener exists here to serve with.
+/// Serves requests as the resident RoyExplorer: no listener exists here to serve with.
 pub(crate) fn serve<R: Into<Reply>>(
     listener: Listener,
     _handler: impl Fn(Request) -> R + Send + 'static,
@@ -674,7 +674,7 @@ pub(crate) fn has_thumbnail_handler(_ext: &str) -> bool {
     false
 }
 
-/// What the system calls files of type `ext`: none known here, Arke's own names stay.
+/// What the system calls files of type `ext`: none known here, RoyExplorer's own names stay.
 pub(crate) fn registered_type_name(_ext: &str) -> Option<String> {
     None
 }

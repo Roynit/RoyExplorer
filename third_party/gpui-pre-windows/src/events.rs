@@ -14,7 +14,7 @@ use windows::{
             Input::{
                 Ime::*,
                 KeyboardAndMouse::*,
-                // Arke: touch screen contacts (see `handle_pointer_msg`).
+                // RoyExplorer: touch screen contacts (see `handle_pointer_msg`).
                 Pointer::{GetPointerInfo, POINTER_FLAG_CANCELED, POINTER_FLAGS, POINTER_INFO},
             },
             WindowsAndMessaging::*,
@@ -37,7 +37,7 @@ pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_USER + 10;
 
 const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
 
-/// Arke: `WM_APPCOMMAND` and the parts of its `lparam` (`GET_DEVICE_LPARAM`, `GET_APPCOMMAND_LPARAM`).
+/// RoyExplorer: `WM_APPCOMMAND` and the parts of its `lparam` (`GET_DEVICE_LPARAM`, `GET_APPCOMMAND_LPARAM`).
 const WM_APPCOMMAND_MSG: u32 = 0x0319;
 const APPCOMMAND_DEVICE_MASK: u32 = 0xF000;
 const APPCOMMAND_DEVICE_KEY: u32 = 0;
@@ -168,19 +168,19 @@ impl WindowsWindowInner {
             WM_CAPTURECHANGED => self.handle_capture_changed_msg(lparam),
             WM_MOUSEWHEEL => self.handle_mouse_wheel_msg(handle, wparam, lparam),
             WM_MOUSEHWHEEL => self.handle_mouse_horizontal_wheel_msg(handle, wparam, lparam),
-            // Arke: a finger on a touch screen is a touch, not a mouse (see `touch.rs`).
+            // RoyExplorer: a finger on a touch screen is a touch, not a mouse (see `touch.rs`).
             WM_POINTERDOWN | WM_POINTERUPDATE | WM_POINTERUP => {
                 self.handle_pointer_msg(handle, wparam)
             }
             WM_POINTERCAPTURECHANGED => self.handle_pointer_capture_changed_msg(wparam),
-            // Arke: touching a menu leaves focus in the window it belongs to, as clicking does.
+            // RoyExplorer: touching a menu leaves focus in the window it belongs to, as clicking does.
             WM_POINTERACTIVATE if self.popup => Some(PA_NOACTIVATE as isize),
             WM_SYSKEYUP => self.handle_syskeyup_msg(wparam, lparam),
             WM_KEYUP => self.handle_keyup_msg(wparam, lparam),
             WM_CHAR => self.handle_char_msg(wparam),
-            // Arke: clipboard managers that paste by sending `WM_PASTE` (see `handle_paste_msg`).
+            // RoyExplorer: clipboard managers that paste by sending `WM_PASTE` (see `handle_paste_msg`).
             WM_PASTE => self.handle_paste_msg(),
-            // Arke: Browser Back / Forward sent by gesture and mouse software (see `handle_appcommand_msg`).
+            // RoyExplorer: Browser Back / Forward sent by gesture and mouse software (see `handle_appcommand_msg`).
             WM_APPCOMMAND_MSG => self.handle_appcommand_msg(lparam),
             WM_IME_STARTCOMPOSITION => self.handle_ime_position(handle),
             WM_IME_COMPOSITION => self.handle_ime_composition(handle, lparam),
@@ -309,7 +309,7 @@ impl WindowsWindowInner {
             self.state
                 .invalidate_devices
                 .store(true, std::sync::atomic::Ordering::Release);
-            // Arke: the vsync thread handles it, so it must not be asleep.
+            // RoyExplorer: the vsync thread handles it, so it must not be asleep.
             self.state.frames.wake();
         }
         if let Some(mut callback) = self.state.callbacks.resize.take() {
@@ -367,7 +367,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_destroy_msg(&self, handle: HWND) -> Option<isize> {
-        // Arke: the registered drop target holds this window's state, renderer and GPU memory
+        // RoyExplorer: the registered drop target holds this window's state, renderer and GPU memory
         // included, and OLE lets go of it only if told while the window still exists. A window
         // closed from its title bar was gone by the time upstream told it (when the app drops
         // the window), so each one kept some 90 MB of GPU memory for as long as the app ran.
@@ -552,7 +552,7 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    /// Arke: `WM_PASTE` (what a clipboard manager sends to paste an item it just put on the
+    /// RoyExplorer: `WM_PASTE` (what a clipboard manager sends to paste an item it just put on the
     /// clipboard, instead of typing Ctrl+V) is delivered as a Ctrl+V key press, so the focused
     /// element pastes as it does for the keyboard: text in a text box, files in the file list.
     /// Without this, `DefWindowProc` drops it, since the window has no edit control.
@@ -567,7 +567,7 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    /// Arke: `WM_APPCOMMAND` with `APPCOMMAND_BROWSER_BACKWARD` / `APPCOMMAND_BROWSER_FORWARD`,
+    /// RoyExplorer: `WM_APPCOMMAND` with `APPCOMMAND_BROWSER_BACKWARD` / `APPCOMMAND_BROWSER_FORWARD`,
     /// which gesture and mouse software send instead of a key or a side button, is delivered as
     /// the `back` / `forward` key (what `VK_BROWSER_BACK` / `VK_BROWSER_FORWARD` already are).
     /// A command that came from the keyboard is left alone: its `WM_KEYDOWN` was delivered
@@ -599,7 +599,7 @@ impl WindowsWindowInner {
 
     fn handle_mouse_activate_msg(&self, lparam: LPARAM) -> isize {
         if self.popup {
-            // Arke: clicking a menu leaves focus in the window it belongs to.
+            // RoyExplorer: clicking a menu leaves focus in the window it belongs to.
             return MA_NOACTIVATE as isize;
         }
         let answer = mouse_activate_answer(u32::from(lparam.loword()), u32::from(lparam.hiword()));
@@ -682,7 +682,7 @@ impl WindowsWindowInner {
         if handled { Some(0) } else { Some(1) }
     }
 
-    /// Arke: a touch screen contact went down, moved or lifted. It is reported to GPUI as a touch
+    /// RoyExplorer: a touch screen contact went down, moved or lifted. It is reported to GPUI as a touch
     /// event and not passed on, so Windows makes no mouse messages for it; GPUI's recognizer
     /// turns taps into clicks and drags into scrolling (#378). Other pointers (pen, touchpad)
     /// go to `DefWindowProc`, which makes mouse messages of them as before.
@@ -718,7 +718,7 @@ impl WindowsWindowInner {
         Some(0)
     }
 
-    /// Arke: the window lost a pointer it was following; a touch on it is cancelled.
+    /// RoyExplorer: the window lost a pointer it was following; a touch on it is cancelled.
     fn handle_pointer_capture_changed_msg(&self, wparam: WPARAM) -> Option<isize> {
         let pointer = u32::from(wparam.loword());
         let touches = &self.state.touches;
@@ -763,7 +763,7 @@ impl WindowsWindowInner {
         {
             return None;
         }
-        // Arke: a press cut short by another program (Alt+Tab, a window popping up) is worth a line
+        // RoyExplorer: a press cut short by another program (Alt+Tab, a window popping up) is worth a line
         // in a problem report.
         log::info!(
             "mouse capture taken by another window ({:?}) with buttons {pressed:#x} down",
@@ -813,7 +813,7 @@ impl WindowsWindowInner {
         lparam: LPARAM,
     ) -> Option<isize> {
         let mut modifiers = current_modifiers();
-        // Arke: a pinch on a touchpad that Direct Manipulation didn't take reaches the window as
+        // RoyExplorer: a pinch on a touchpad that Direct Manipulation didn't take reaches the window as
         // a wheel message with `MK_CONTROL` in its key state and no real Ctrl key down, so the
         // thread's key state (`current_modifiers`) says no Ctrl and the app scrolled instead of
         // zooming. Believe the message's own key state too (as Windows does for Ctrl+wheel).
@@ -1102,7 +1102,7 @@ impl WindowsWindowInner {
     /// Whether this window has to put its top border back by hand, which only
     /// windows that hide the system title bar need, and only on Windows 10.
     ///
-    /// Arke: never an anchored popup (a menu level). It is a `WS_POPUP` with no
+    /// RoyExplorer: never an anchored popup (a menu level). It is a `WS_POPUP` with no
     /// frame, so there is no border to restore, and it is never activated, so it
     /// would carry the inactive border at all times.
     pub(crate) fn needs_win10_top_border(&self) -> bool {
@@ -1161,7 +1161,7 @@ impl WindowsWindowInner {
         self.state.active.set(activated);
         self.update_top_border();
 
-        // Arke: noted as told only when it was; a borrowed adapter is told on the next tree
+        // RoyExplorer: noted as told only when it was; a borrowed adapter is told on the next tree
         // update instead (`a11y_tree_update`).
         let events = self
             .state
@@ -1344,7 +1344,7 @@ impl WindowsWindowInner {
 
     fn handle_hit_test_msg(&self, handle: HWND, lparam: LPARAM) -> Option<isize> {
         if self.popup {
-            // Arke: a popup is all client area, or lets the mouse through: all of it while a
+            // RoyExplorer: a popup is all client area, or lets the mouse through: all of it while a
             // menu fades out, and outside its hit area (the room around a menu's panel for the
             // shadow), so a press there reaches what is below, as File Explorer's menus do.
             // Windows passes such a press only to a window of this thread: over the desktop or
@@ -1408,7 +1408,7 @@ impl WindowsWindowInner {
             }
         }
 
-        // Arke (#658): the frame around the client area (the resize borders left, right and
+        // RoyExplorer (#658): the frame around the client area (the resize borders left, right and
         // below, and the system's title bar when it draws one) is the system's to answer. The
         // window controls are areas of the client, and the app answers for the point where it
         // last saw the pointer, not this one: asked out here, a title bar the pointer just left
@@ -1420,14 +1420,14 @@ impl WindowsWindowInner {
             return None;
         }
 
-        // Arke: not asked during a modal drag, when the app can't answer (see `begin_modal_drag`).
+        // RoyExplorer: not asked during a modal drag, when the app can't answer (see `begin_modal_drag`).
         let callback = if in_modal_drag() {
             None
         } else {
             self.state.callbacks.hit_test_window_control.take()
         };
         let mut callback = callback?;
-        // Arke: asked for this point, which the system asks about, as File Explorer answers; the
+        // RoyExplorer: asked for this point, which the system asks about, as File Explorer answers; the
         // point where the app last saw the pointer is a move behind (the pointer jumped onto the
         // maximize button: no snap layouts, #658).
         let scale_factor = self.state.scale_factor.get();
@@ -1483,7 +1483,7 @@ impl WindowsWindowInner {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> Option<isize> {
-        // Arke (#658, zed-industries/zed#67410): a left press on a resize border starts the
+        // RoyExplorer (#658, zed-industries/zed#67410): a left press on a resize border starts the
         // system's resize loop in `DefWindowProc`, which also takes the release. It doesn't reach
         // the app: a listener that kept it (stopped its propagation) would leave the window
         // unable to resize, and the others would be left holding a press with no release.
@@ -1663,7 +1663,7 @@ impl WindowsWindowInner {
 
                 let changed = new_appearance != self.state.appearance.get();
                 self.state.appearance.set(new_appearance);
-                // Arke: also when only the accent color changed, which this message reports too.
+                // RoyExplorer: also when only the accent color changed, which this message reports too.
                 let mut callback = self.state.callbacks.appearance_changed.take()?;
 
                 callback();
@@ -1707,7 +1707,7 @@ impl WindowsWindowInner {
     // update completes, as activation does. The state is read at delivery so
     // a burst of messages collapses to the final value.
     fn report_visibility(self: &Rc<Self>) {
-        // Arke: hidden and minimized windows aren't ticked; tick again once shown, so whatever
+        // RoyExplorer: hidden and minimized windows aren't ticked; tick again once shown, so whatever
         // changed meanwhile gets drawn.
         self.state.frames.wake();
         if self.state.last_visibility.get().is_none() {
@@ -1771,7 +1771,7 @@ impl WindowsWindowInner {
 
     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
         self.state.direct_manipulation.on_pointer_hit_test(wparam);
-        // Arke: Direct Manipulation's touchpad gestures are only read when the window draws
+        // RoyExplorer: Direct Manipulation's touchpad gestures are only read when the window draws
         // (`draw_window`), and an idle window doesn't draw until something wakes it. Without
         // this, a two-finger scroll over a window that had been left alone (behind another
         // program, say) did nothing until a click woke it (#258).
@@ -1791,7 +1791,7 @@ impl WindowsWindowInner {
             // loop until the in-progress draw unwinds. The vsync thread
             // re-invalidates every window on each vsync (see
             // `begin_vsync_thread`), so the deferred frame still gets drawn,
-            // at most one vsync late. Arke: only busy windows are ticked, so
+            // at most one vsync late. RoyExplorer: only busy windows are ticked, so
             // mark this one busy.
             self.state.frames.wake();
             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
@@ -1821,7 +1821,7 @@ impl WindowsWindowInner {
             (None, FrameRequestSource::NativeCallback),
             |(at, source)| (Some(at), source),
         );
-        // Arke: the window goes idle unless GPUI presents or asks for another frame meanwhile.
+        // RoyExplorer: the window goes idle unless GPUI presents or asks for another frame meanwhile.
         self.state.frames.begin_frame();
         request_frame(RequestFrameOptions {
             require_presentation: false,
@@ -1829,7 +1829,7 @@ impl WindowsWindowInner {
             signal_at,
             signal_source,
         });
-        // Arke: a touchpad gesture's updates are read in this function, so the window keeps
+        // RoyExplorer: a touchpad gesture's updates are read in this function, so the window keeps
         // drawing while one runs or glides on (#258).
         if self.state.direct_manipulation.interacting() {
             self.state.frames.wake();
@@ -2262,7 +2262,7 @@ fn get_frame_thicknessy(dpi: u32) -> i32 {
     resize_frame_thickness + padding_thickness
 }
 
-/// Arke: whether hit-test code `hit` is one of the resize borders, where the system shows the
+/// RoyExplorer: whether hit-test code `hit` is one of the resize borders, where the system shows the
 /// resize cursor and a left press starts its resize loop.
 pub(crate) const fn is_resize_border(hit: u32) -> bool {
     matches!(
@@ -2278,7 +2278,7 @@ pub(crate) const fn is_resize_border(hit: u32) -> bool {
     )
 }
 
-/// Arke (#658): whether `at`, in client coordinates, is in the client area `client` (from
+/// RoyExplorer (#658): whether `at`, in client coordinates, is in the client area `client` (from
 /// `GetClientRect`; right and bottom exclusive). Outside it is the window's frame, which the
 /// system hit-tests (see `handle_hit_test_msg`).
 pub(crate) const fn in_client_area(at: POINT, client: &RECT) -> bool {
@@ -2301,7 +2301,7 @@ pub(crate) fn mouse_activate_answer(hit_test: u32, mouse_message: u32) -> u32 {
     }
 }
 
-/// Arke: whether a visible window of this thread other than `popup` (the window the popup belongs
+/// RoyExplorer: whether a visible window of this thread other than `popup` (the window the popup belongs
 /// to, the menu a submenu was opened from) is under screen point `at`. Windows passes a press a
 /// popup lets through (`HTTRANSPARENT`) only to those.
 fn thread_window_under(popup: HWND, at: POINT) -> bool {
@@ -2343,7 +2343,7 @@ fn thread_window_under(popup: HWND, at: POINT) -> bool {
     search.found
 }
 
-/// Arke: a touch event for GPUI's recognizer (see `handle_pointer_msg`).
+/// RoyExplorer: a touch event for GPUI's recognizer (see `handle_pointer_msg`).
 fn touch_event(id: TouchId, phase: TouchPhase, position: Point<Pixels>) -> PlatformInput {
     PlatformInput::Touch(TouchEvent {
         id,
@@ -2394,7 +2394,7 @@ mod tests {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::UI::WindowsAndMessaging::*;
 
-    /// `WM_PASTE` is the key press Ctrl+V: that is what Arke's paste bindings match.
+    /// `WM_PASTE` is the key press Ctrl+V: that is what RoyExplorer's paste bindings match.
     #[test]
     fn wm_paste_is_ctrl_v() {
         let keystroke = paste_keystroke();

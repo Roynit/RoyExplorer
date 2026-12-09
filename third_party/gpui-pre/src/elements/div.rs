@@ -1346,7 +1346,7 @@ pub trait InteractiveElement: Sized {
         self
     }
 
-    /// Arke: calls `listener` with this element's bounds each time it is prepainted while it has
+    /// RoyExplorer: calls `listener` with this element's bounds each time it is prepainted while it has
     /// focus, so the app can bring a control that Tab moved to into view. Requires that the
     /// element is focusable.
     fn on_focused_bounds(
@@ -1413,7 +1413,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
-    /// Arke: the access key that activates this element while its menu (or dialog) is open,
+    /// RoyExplorer: the access key that activates this element while its menu (or dialog) is open,
     /// such as the underlined letter of a menu item (maps to AccessKit's `access_key`, UI
     /// Automation's `AccessKey`). Like [`Self::aria_keyshortcuts`], it only tells assistive
     /// technology; it doesn't bind the key.
@@ -1442,7 +1442,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
-    /// Arke: reports this element as the focused node in the accessibility tree while it is
+    /// RoyExplorer: reports this element as the focused node in the accessibility tree while it is
     /// drawn, wherever the keyboard focus is in the window (as long as something has it). For an
     /// overlay whose keys stay with the element below it on purpose, such as a preview that
     /// follows a list's cursor: a screen reader reads the overlay instead of what it covers, and
@@ -1454,14 +1454,14 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
-    /// Arke: names this element's accessibility node `key` for the rest of the frame, so elements
+    /// RoyExplorer: names this element's accessibility node `key` for the rest of the frame, so elements
     /// drawn after it can be put under it with [`Self::a11y_parent`].
     fn a11y_key(mut self, key: impl Into<SharedString>) -> Self {
         self.interactivity().a11y_key = Some(key.into());
         self
     }
 
-    /// Arke: makes this element's accessibility node a child of the node named `key` earlier in
+    /// RoyExplorer: makes this element's accessibility node a child of the node named `key` earlier in
     /// the frame (see [`Self::a11y_key`]) instead of its nearest ancestor's, like `aria-owns` on
     /// the web: rows of a tree drawn one after another then read as nested. Without such a node
     /// it stays where it is.
@@ -2248,7 +2248,7 @@ pub(crate) struct AriaProperties {
     pub(crate) label: Option<SharedString>,
     pub(crate) description: Option<SharedString>,
     pub(crate) keyshortcuts: Option<SharedString>,
-    /// Arke: see [`StatefulInteractiveElement::aria_access_key`].
+    /// RoyExplorer: see [`StatefulInteractiveElement::aria_access_key`].
     pub(crate) access_key: Option<SharedString>,
     pub(crate) selected: Option<bool>,
     pub(crate) expanded: Option<bool>,
@@ -2285,7 +2285,7 @@ pub struct Interactivity {
     pub(crate) key_context: Option<KeyContext>,
     pub(crate) focusable: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
-    /// Arke: see [`InteractiveElement::on_focused_bounds`].
+    /// RoyExplorer: see [`InteractiveElement::on_focused_bounds`].
     pub(crate) focused_bounds_listener: Option<Box<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
@@ -2339,11 +2339,11 @@ pub struct Interactivity {
         Vec<(accesskit::Action, crate::window::a11y::A11yActionListener)>,
     pub(crate) a11y_synthetic_children: Option<Box<dyn FnOnce(&mut crate::A11ySubtreeBuilder)>>,
     pub(crate) report_active_descendant_focus: bool,
-    /// Arke: see [`StatefulInteractiveElement::a11y_focus_override`].
+    /// RoyExplorer: see [`StatefulInteractiveElement::a11y_focus_override`].
     pub(crate) a11y_focus_override: bool,
-    /// Arke: see [`StatefulInteractiveElement::a11y_key`].
+    /// RoyExplorer: see [`StatefulInteractiveElement::a11y_key`].
     pub(crate) a11y_key: Option<SharedString>,
-    /// Arke: see [`StatefulInteractiveElement::a11y_parent`].
+    /// RoyExplorer: see [`StatefulInteractiveElement::a11y_parent`].
     pub(crate) a11y_parent: Option<SharedString>,
     pub(crate) override_role: Option<accesskit::Role>,
     pub(crate) aria: AriaProperties,
@@ -2508,7 +2508,7 @@ impl Interactivity {
             }
         }
 
-        // Arke: an overlay read as focused while the keys stay below it (`a11y_focus_override`).
+        // RoyExplorer: an overlay read as focused while the keys stay below it (`a11y_focus_override`).
         if self.a11y_focus_override
             && window.a11y.is_active()
             && let Some(global_id) = global_id
@@ -2518,7 +2518,7 @@ impl Interactivity {
                 .set_focus_override(global_id.accesskit_node_id());
         }
 
-        // Arke: names this element's node and moves it under another (`a11y_key`, `a11y_parent`).
+        // RoyExplorer: names this element's node and moves it under another (`a11y_key`, `a11y_parent`).
         if (self.a11y_key.is_some() || self.a11y_parent.is_some())
             && window.a11y.is_active()
             && let Some(global_id) = global_id

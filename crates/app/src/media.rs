@@ -1,26 +1,26 @@
 //! Thumbnail and system icon cache, one per app, shared by all tabs and windows.
 //!
 //! - Thumbnails: up to 3 background threads read via `Fs::read` and decode with
-//!   `arke_core::thumbs` (a loader's threads start with work and end after a while without any,
-//!   `arke_core::loader`).
-//!   Each result is also kept compressed ([`arke_core::thumb_cache`]) in memory and on disk, so
+//!   `royexplorer_core::thumbs` (a loader's threads start with work and end after a while without any,
+//!   `royexplorer_core::loader`).
+//!   Each result is also kept compressed ([`royexplorer_core::thumb_cache`]) in memory and on disk, so
 //!   seeing it again costs a 0.1–0.2 ms decode instead of reading the original.
 //! - Design files (PSD, PSB, AI) get the thumbnail they carry, on the same threads
-//!   (`arke_core::design`, #365); one without falls back to its type's icon.
+//!   (`royexplorer_core::design`, #365); one without falls back to its type's icon.
 //! - Office documents and types with a thumbnail provider registered in Windows (found out per
 //!   extension in the background, [`start_handler_probe`]) get Windows' thumbnail, made in the
 //!   thumbnail host like a video's frame (#777); one Windows makes none for keeps its icon.
-//! - An image or PDF Arke can't make a thumbnail of itself (an unusual TIFF, one too big to
+//! - An image or PDF RoyExplorer can't make a thumbnail of itself (an unusual TIFF, one too big to
 //!   decode, an encrypted PDF) gets Windows' the same way (#751, #824).
 //! - Photos and videos on a phone get the small picture the phone has of them, one at a time
 //!   (#1009); the files themselves aren't read.
 //! - System icons: 1 background thread (COM STA), only for `.exe`, `.lnk`, `.ico`, and folders'
 //!   custom icons from their `desktop.ini` (#274); the same read tells Windows' own folders
-//!   (Desktop, Downloads...) apart, which get Arke's icons for them (#915).
+//!   (Desktop, Downloads...) apart, which get RoyExplorer's icons for them (#915).
 //! - Both only on local fixed drives (cached per drive letter; the check itself runs in the
 //!   background).
 //! - The visible tab calls [`MediaStore::want`] every frame with visible items first; requests
-//!   scrolled away are dropped before work starts (`arke_core::loader`).
+//!   scrolled away are dropped before work starts (`royexplorer_core::loader`).
 //! - Decoded images have a small budget: least recently used ones are freed and removed from the GPU
 //!   atlas, but never the ones on screen or one page around it, in any window or pane, nor a
 //!   picture of another size standing in for one (`media_budget.rs` has the rules). Scrolling back
@@ -34,20 +34,20 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use arke_core::Entry;
-use arke_core::filetype::{
+use gpui::{
+    App, AppContext, Context, Entity, EntityId, Global, RenderImage, Subscription, Task, WindowId,
+};
+use parking_lot::Mutex;
+use royexplorer_core::Entry;
+use royexplorer_core::filetype::{
     FileKind, MAX_THUMBNAIL_SOURCE, can_audio_thumbnail, can_design_thumbnail,
     can_device_thumbnail, can_handler_thumbnail, can_office_thumbnail, can_oversized_thumbnail,
     can_pdf_thumbnail, can_raw_thumbnail, can_thumbnail, can_video_thumbnail, design_file,
     maybe_transport_stream, sniffed_kind, wants_system_icon, wants_type_icon,
 };
-use arke_core::loader::Loader;
-use arke_core::thumb_cache::{ThumbCache, ThumbKey};
-use arke_core::thumbs::{SOURCE_SIZES, THUMBNAIL_SIZE, Thumbnail, decode_thumbnail};
-use gpui::{
-    App, AppContext, Context, Entity, EntityId, Global, RenderImage, Subscription, Task, WindowId,
-};
-use parking_lot::Mutex;
+use royexplorer_core::loader::Loader;
+use royexplorer_core::thumb_cache::{ThumbCache, ThumbKey};
+use royexplorer_core::thumbs::{SOURCE_SIZES, THUMBNAIL_SIZE, Thumbnail, decode_thumbnail};
 
 use crate::explorer::Services;
 use crate::media_budget::{Decoded, Pins};
@@ -65,7 +65,7 @@ const TYPE_ICON_PREFIX: &str = "*.";
 const CACHE_BUDGET: usize = 16 * 1024 * 1024;
 /// Compressed thumbnails in memory: 5–15 KB each, so several thousand.
 const COMPRESSED_BUDGET: usize = 48 * 1024 * 1024;
-/// The disk cache folder's cap (`%LOCALAPPDATA%\Arke\thumbs`): tens of thousands of thumbnails.
+/// The disk cache folder's cap (`%LOCALAPPDATA%\RoyExplorer\thumbs`): tens of thousands of thumbnails.
 const DISK_CAP: u64 = 256 * 1024 * 1024;
 /// Time per frame for decoding compressed thumbnails on the UI thread (the rest go to the loader).
 const SYNC_DECODE: Duration = Duration::from_millis(3);
@@ -225,7 +225,7 @@ fn remember(files: &mut HashSet<FileVersion>, key: &MediaKey) {
     files.insert((key.path.clone(), key.modified, key.size));
 }
 
-/// Images and PDFs Arke couldn't make a thumbnail of this run: Windows is asked instead (#751),
+/// Images and PDFs RoyExplorer couldn't make a thumbnail of this run: Windows is asked instead (#751),
 /// by the loader that waits for the thumbnail host, so the others' threads don't.
 static ASK_WINDOWS: LazyLock<Mutex<HashSet<FileVersion>>> = LazyLock::new(Mutex::default);
 
@@ -271,8 +271,9 @@ pub(crate) fn start_icon_probe(
         .name("icon-probe".into())
         .spawn(move || {
             while let Ok(ext) = rx.recv() {
-                let per_file = source(&ext)
-                    .is_some_and(|icon| arke_core::filetype::default_icon_is_the_file(&icon));
+                let per_file = source(&ext).is_some_and(|icon| {
+                    royexplorer_core::filetype::default_icon_is_the_file(&icon)
+                });
                 PER_FILE_ICONS.lock().known.insert(ext, per_file);
                 changed();
             }
@@ -397,7 +398,8 @@ impl MediaKey {
     pub(crate) fn unread(dir: &Path, entry: &Entry, thumbnails: bool) -> Option<Self> {
         if thumbnails
             && can_device_thumbnail(entry)
-            && arke_core::remote::RemoteUrl::from_path(dir).is_some_and(|url| url.scheme.is_mtp())
+            && royexplorer_core::remote::RemoteUrl::from_path(dir)
+                .is_some_and(|url| url.scheme.is_mtp())
         {
             let path = dir.join(&*entry.name);
             if !has_no_preview(&path, entry) {
@@ -434,7 +436,7 @@ impl MediaKey {
     /// folder, not one with a custom icon of its own ([`Self::folder_icon`]), a link (it may lead
     /// anywhere, a network share included) or an online-only cloud folder (listing it downloads).
     pub(crate) fn shows_pictures(entry: &Entry) -> bool {
-        entry.kind == arke_core::EntryKind::Dir
+        entry.kind == royexplorer_core::EntryKind::Dir
             && !entry.is_cloud_placeholder()
             && !crate::localized::may_have_name(entry.attributes)
     }
@@ -515,7 +517,7 @@ impl MediaKey {
 enum MediaEvent {
     Loaded(MediaKey, Option<Thumbnail>),
     /// A folder's `desktop.ini` says it is one of Windows' own folders (#915): it has no picture,
-    /// and the list draws Arke's icon for that folder.
+    /// and the list draws RoyExplorer's icon for that folder.
     Known(MediaKey, KnownFolder),
     /// The thumbnail host couldn't be asked: nothing is kept, so the item is asked again the next
     /// time it's wanted (by then the host may start).
@@ -586,16 +588,16 @@ enum FolderLook {
     /// The icon it names (#274).
     Icon(Thumbnail),
     /// It is one of the folders Windows makes (Desktop, Downloads...), by the icon or name
-    /// Windows wrote for it: drawn with Arke's own icon for that folder (#915).
+    /// Windows wrote for it: drawn with RoyExplorer's own icon for that folder (#915).
     Known(KnownFolder),
 }
 
 /// The look of the folder `dir`, its icon at `px`, as its `desktop.ini` says (#274, #915);
 /// `None` when it says nothing the list shows, the folder isn't one Windows reads a
-/// `desktop.ini` for, or it names an icon Windows gives a folder of its own that Arke has no icon
+/// `desktop.ini` for, or it names an icon Windows gives a folder of its own that RoyExplorer has no icon
 /// for (those keep the plain folder). Reads the disk: background thread. Nothing is ever written.
 fn folder_look(
-    fs: &dyn arke_core::Fs,
+    fs: &dyn royexplorer_core::Fs,
     shell: &dyn crate::shell::Shell,
     dir: &Path,
     px: u32,
@@ -635,16 +637,16 @@ fn folder_look(
 
 /// The pictures on the icon of the folder `dir`, at `px`: one read of its listing, then the
 /// thumbnails of its first pictures (those the grid made for the same size are taken from the
-/// cache, the others made and kept for it), laid out by [`arke_core::folder_pictures::compose`].
+/// cache, the others made and kept for it), laid out by [`royexplorer_core::folder_pictures::compose`].
 /// `None` when it holds no picture. Reads the disk: background thread. Nothing is ever written
 /// but the thumbnail cache.
-fn folder_pictures(fs: &dyn arke_core::Fs, dir: &Path, px: u32) -> Option<Thumbnail> {
+fn folder_pictures(fs: &dyn royexplorer_core::Fs, dir: &Path, px: u32) -> Option<Thumbnail> {
     #[cfg(test)]
     FOLDER_PICTURE_READS.lock().push(dir.to_path_buf());
     let listing = fs.read_dir(dir).ok()?;
     let mut photos = Vec::new();
-    for entry in arke_core::folder_pictures::pick(listing) {
-        if photos.len() == arke_core::folder_pictures::MAX_PICTURES {
+    for entry in royexplorer_core::folder_pictures::pick(listing) {
+        if photos.len() == royexplorer_core::folder_pictures::MAX_PICTURES {
             break;
         }
         let path = dir.join(&*entry.name);
@@ -661,7 +663,7 @@ fn folder_pictures(fs: &dyn arke_core::Fs, dir: &Path, px: u32) -> Option<Thumbn
         });
         photos.extend(photo);
     }
-    arke_core::folder_pictures::compose(&photos, px)
+    royexplorer_core::folder_pictures::compose(&photos, px)
 }
 
 /// Side to ask Windows for a system icon of a key with `px` (0: the fixed size).
@@ -874,19 +876,21 @@ impl MediaStore {
                     .and_then(|ext| ext.to_str())
                     .map_or_else(String::new, str::to_ascii_lowercase);
                 let design = design_file(&ext);
-                let raw = arke_core::raw::is_raw_extension(&ext);
+                let raw = royexplorer_core::raw::is_raw_extension(&ext);
                 let thumb = thumb_cache().load(&key.thumb_key(), || match design {
                     // Only the part that holds the picture is read, however big the file is.
-                    Some(design) => arke_core::thumbs::design_thumbnail(
+                    Some(design) => royexplorer_core::thumbs::design_thumbnail(
                         fs.as_ref(),
                         &key.path,
                         design,
                         key.px.max(1),
                     ),
                     // A camera raw file: the preview it carries (#333), the same way.
-                    None if raw => {
-                        arke_core::thumbs::raw_thumbnail(fs.as_ref(), &key.path, key.px.max(1))
-                    }
+                    None if raw => royexplorer_core::thumbs::raw_thumbnail(
+                        fs.as_ref(),
+                        &key.path,
+                        key.px.max(1),
+                    ),
                     None => {
                         let bytes = fs.read(&key.path, MAX_THUMBNAIL_SOURCE).ok()?;
                         let thumb = decode_thumbnail(&bytes, key.px.max(1)).ok();
@@ -1310,7 +1314,7 @@ impl MediaStore {
             }
             if let Some(thumb) = thumb_cache()
                 .in_memory(&key.thumb_key())
-                .and_then(|bytes| arke_core::thumb_cache::decode(&bytes))
+                .and_then(|bytes| royexplorer_core::thumb_cache::decode(&bytes))
             {
                 self.insert(key.clone(), Some(thumb));
                 self.decoded_in_frame = true;
@@ -1395,7 +1399,7 @@ fn is_ts_path(path: &Path) -> bool {
 /// Whether the `.ts` file at `path` (as listed: `modified`, `size`) is a recording, read and
 /// remembered by [`sniffed_kind`] so the preview and Quick Look know it too. Background thread.
 fn is_ts_stream(
-    fs: &dyn arke_core::Fs,
+    fs: &dyn royexplorer_core::Fs,
     path: &Path,
     modified: Option<SystemTime>,
     size: u64,
@@ -1403,7 +1407,7 @@ fn is_ts_stream(
     let name = path
         .file_name()
         .map_or_default(|n| n.to_string_lossy().into_owned());
-    let entry = Entry::new(name, arke_core::EntryKind::File, size, modified, 0);
+    let entry = Entry::new(name, royexplorer_core::EntryKind::File, size, modified, 0);
     sniffed_kind(fs, path, &entry) == FileKind::Video
 }
 
@@ -1488,7 +1492,7 @@ mod dark_mono_tests {
 #[cfg(test)]
 mod icon_fit_tests {
     use super::{MediaKey, MediaKind, fit_icon, icon_request_px, icon_source_px};
-    use arke_core::thumbs::Thumbnail;
+    use royexplorer_core::thumbs::Thumbnail;
     use std::path::PathBuf;
 
     /// `side` x `side`, opaque `ink` in the first `stripe` columns, transparent elsewhere.
@@ -1600,7 +1604,7 @@ mod icon_fit_tests {
 #[cfg(test)]
 mod folder_picture_tests {
     use super::{MediaKey, MediaKind, remember_no_preview};
-    use arke_core::{Entry, EntryKind};
+    use royexplorer_core::{Entry, EntryKind};
     use std::path::{Path, PathBuf};
     use std::time::{Duration, SystemTime};
 

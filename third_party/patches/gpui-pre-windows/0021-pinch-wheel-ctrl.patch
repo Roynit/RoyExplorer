@@ -8,7 +8,7 @@ index 9c83cce02899fb2181e5213d03fd2e42d3477704..9d220a9913a20c0dcd7c88176430d2a3
      ) -> Option<isize> {
 -        let modifiers = current_modifiers();
 +        let mut modifiers = current_modifiers();
-+        // Arke: a pinch on a touchpad that Direct Manipulation didn't take reaches the window as
++        // RoyExplorer: a pinch on a touchpad that Direct Manipulation didn't take reaches the window as
 +        // a wheel message with `MK_CONTROL` in its key state and no real Ctrl key down, so the
 +        // thread's key state (`current_modifiers`) says no Ctrl and the app scrolled instead of
 +        // zooming. Believe the message's own key state too (as Windows does for Ctrl+wheel).

@@ -1,16 +1,16 @@
-//! Arke's folder-open COM class (#340): the folder verbs' `DelegateExecute` once it was checked to
-//! work (`arke_core::folder_handler::ARKE_CLSID`).
+//! RoyExplorer's folder-open COM class (#340): the folder verbs' `DelegateExecute` once it was checked to
+//! work (`royexplorer_core::folder_handler::ROYEXPLORER_CLSID`).
 //!
-//! With an empty `DelegateExecute` the shell starts `"arke.exe" "%1"` from the calling program's
+//! With an empty `DelegateExecute` the shell starts `"royexplorer.exe" "%1"` from the calling program's
 //! process. Programs that block their own child processes (an "Open file location" command in
-//! some office suites) then fail. With Arke's class id the shell asks COM for the class instead:
-//! the resident Arke has registered it ([`serve`]), so the call reaches it over RPC and no process
-//! is started; with no Arke running, COM starts `arke.exe -Embedding`, which becomes the resident
-//! Arke.
+//! some office suites) then fail. With RoyExplorer's class id the shell asks COM for the class instead:
+//! the resident RoyExplorer has registered it ([`serve`]), so the call reaches it over RPC and no process
+//! is started; with no RoyExplorer running, COM starts `royexplorer.exe -Embedding`, which becomes the resident
+//! RoyExplorer.
 //!
 //! `Execute` runs on an MTA thread of COM's and only queues the folders; a worker thread routes
-//! them the way `lib.rs` routes a folder argument and hands them to the resident Arke through
-//! its pipe, so the caller never waits for Arke's UI.
+//! them the way `lib.rs` routes a folder argument and hands them to the resident RoyExplorer through
+//! its pipe, so the caller never waits for RoyExplorer's UI.
 //!
 //! Whether COM accepts the class is checked before the verbs rely on it ([`works`]). On some
 //! per-machine installs (the exe under Program Files, a per-user `HKCU` class) DCOM was seen to
@@ -42,16 +42,16 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{BOOL, GUID, IUnknown, Interface, PCWSTR, Ref, implement};
 
-use arke_core::takeover::{Repeat, Route, Target};
+use royexplorer_core::takeover::{Repeat, Route, Target};
 
 use crate::instance::{self, OpenRequest, Page, Request, SendOutcome};
 use crate::platform::windows::to_explorer::ItemId;
 
-/// `arke.exe --com-check`: asks COM for Arke's class and exits 0 when it got it ([`works`]).
+/// `royexplorer.exe --com-check`: asks COM for RoyExplorer's class and exits 0 when it got it ([`works`]).
 pub(crate) const CHECK_ARG: &str = "--com-check";
 
-/// The class id; the same as `arke_core::folder_handler::ARKE_CLSID`.
-const CLSID: GUID = GUID::from_u128(0x8F3B_6C21_4E7A_4D2B_9C5E_A1D0_4F7E_3340);
+/// The class id; the same as `royexplorer_core::folder_handler::ROYEXPLORER_CLSID`.
+const CLSID: GUID = GUID::from_u128(0x7CB7_7348_5352_44CF_847A_B4F9_9A6F_43C9);
 
 /// How long [`works`] waits for the check: a working class answers in milliseconds; a refused one
 /// makes the caller wait about a minute.
@@ -60,7 +60,7 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a forwarding server ([`forward_until_idle`]) stays after its last call.
 const IDLE_EXIT: Duration = Duration::from_secs(10);
 
-/// How long a folder waits for the resident Arke's pipe (COM started Arke a moment ago).
+/// How long a folder waits for the resident RoyExplorer's pipe (COM started RoyExplorer a moment ago).
 const PIPE_WAIT: Duration = Duration::from_secs(15);
 
 /// When COM last created or called an object here, in ms since [`START`].
@@ -169,8 +169,8 @@ fn asked(items: &IShellItemArray) -> Vec<Asked> {
         if let Ok(name) = unsafe { name.to_string() } {
             // Only what may go to File Explorer needs it; an ordinary folder doesn't wait for it.
             let id = matches!(
-                arke_core::takeover::route_argument(&name),
-                Route::Explorer(_) | Route::Arke(Target::Home)
+                royexplorer_core::takeover::route_argument(&name),
+                Route::Explorer(_) | Route::RoyExplorer(Target::Home)
             ) || name.is_empty();
             let id = id.then(|| ItemId::of(&item)).flatten();
             out.push(Asked { name, id });
@@ -256,8 +256,8 @@ pub(crate) fn serve() -> flume::Receiver<bool> {
     done
 }
 
-/// COM started this Arke (`-Embedding`) though another one is resident (it had not registered the
-/// class yet, or an older Arke is running): passes each call on to it, then returns once nothing
+/// COM started this RoyExplorer (`-Embedding`) though another one is resident (it had not registered the
+/// class yet, or an older RoyExplorer is running): passes each call on to it, then returns once nothing
 /// called for a while.
 pub(crate) fn forward_until_idle() {
     if !serve().recv().unwrap_or(false) {
@@ -268,14 +268,14 @@ pub(crate) fn forward_until_idle() {
         std::thread::sleep(Duration::from_millis(500));
         let last = Duration::from_millis(LAST_CALL_MS.load(Ordering::Relaxed));
         if START.elapsed().saturating_sub(last) >= IDLE_EXIT {
-            log::info!("folder COM: idle, the forwarding Arke exits");
+            log::info!("folder COM: idle, the forwarding RoyExplorer exits");
             return;
         }
     }
 }
 
 /// Hands the folder `id` to File Explorer (by its name `target` if that can't be), unless it keeps
-/// coming back to Arke through the folder verb (`open_request::hand_back`, #913): then it is left
+/// coming back to RoyExplorer through the folder verb (`open_request::hand_back`, #913): then it is left
 /// alone, and that is logged once.
 fn hand_to_explorer(target: &str, id: Option<ItemId>) {
     match crate::open_request::hand_back(target) {
@@ -294,10 +294,10 @@ fn hand_to_explorer(target: &str, id: Option<ItemId>) {
 }
 
 /// Routes one folder from `Execute` like a folder argument (`lib.rs`) and hands it to the
-/// resident Arke.
+/// resident RoyExplorer.
 fn open(Asked { name, id }: Asked) {
     let name = name.as_str();
-    let (path, page) = match arke_core::takeover::route_argument(name) {
+    let (path, page) = match royexplorer_core::takeover::route_argument(name) {
         // A virtual folder without a name.
         _ if name.is_empty() => {
             hand_to_explorer(name, id);
@@ -307,14 +307,14 @@ fn open(Asked { name, id }: Asked) {
             hand_to_explorer(&target, id);
             return;
         }
-        Route::Arke(Target::Home) if !crate::settings::home_opens_arke() => {
+        Route::RoyExplorer(Target::Home) if !crate::settings::home_opens_royexplorer() => {
             hand_to_explorer(name, id);
             return;
         }
-        Route::Arke(Target::Home) => (None, None),
-        Route::Arke(Target::RecycleBin) => (None, Some(Page::RecycleBin)),
-        // A drive Arke handed to File Explorer (a blank disc it burns, #470) stays there.
-        Route::Arke(Target::Folder(path))
+        Route::RoyExplorer(Target::Home) => (None, None),
+        Route::RoyExplorer(Target::RecycleBin) => (None, Some(Page::RecycleBin)),
+        // A drive RoyExplorer handed to File Explorer (a blank disc it burns, #470) stays there.
+        Route::RoyExplorer(Target::Folder(path))
             if crate::platform::windows::takeover::handed_to_explorer(&path) =>
         {
             log::info!("folder COM: {name} is on a drive handed to Explorer, opening it there");
@@ -323,7 +323,7 @@ fn open(Asked { name, id }: Asked) {
             crate::platform::windows::open_in_explorer(name);
             return;
         }
-        Route::Arke(Target::Folder(path)) => (Some(path), None),
+        Route::RoyExplorer(Target::Folder(path)) => (Some(path), None),
     };
     // "Show in folder" looks the folder's window up next: the stand-in collects what it selects.
     if let Some(folder) = path.clone().filter(|p| p.is_absolute()) {
@@ -357,7 +357,7 @@ fn open(Asked { name, id }: Asked) {
     }
 }
 
-/// Whether the shell would reach Arke through COM: runs `arke.exe --com-check` and waits for it
+/// Whether the shell would reach RoyExplorer through COM: runs `royexplorer.exe --com-check` and waits for it
 /// for a few seconds at most. Blocking; call from a background thread.
 pub(crate) fn works() -> bool {
     use std::os::windows::process::CommandExt as _;
@@ -403,7 +403,7 @@ pub(crate) fn works() -> bool {
     passed
 }
 
-/// `arke.exe --com-check`: what the shell does, short of calling `Execute`.
+/// `royexplorer.exe --com-check`: what the shell does, short of calling `Execute`.
 pub(crate) fn check_cli() -> std::process::ExitCode {
     // Ignored: without COM the activation below fails, and the check says so.
     // SAFETY: first COM call of this short-lived process.
@@ -436,10 +436,10 @@ mod tests {
     #[test]
     fn the_class_id_is_the_one_the_folder_verbs_name() {
         assert!(
-            clsid_text().eq_ignore_ascii_case(arke_core::folder_handler::ARKE_CLSID),
+            clsid_text().eq_ignore_ascii_case(royexplorer_core::folder_handler::ROYEXPLORER_CLSID),
             "{} vs {}",
             clsid_text(),
-            arke_core::folder_handler::ARKE_CLSID
+            royexplorer_core::folder_handler::ROYEXPLORER_CLSID
         );
     }
 

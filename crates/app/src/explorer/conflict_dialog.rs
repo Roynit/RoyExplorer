@@ -22,13 +22,13 @@ use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::rc::Rc;
 
-use arke_core::filetype::{FileKind, kind_for_extension};
-use arke_core::format::{format_count, format_size};
 use gpui::{
     App, ClickEvent, Context, FocusHandle, KeyBinding, KeyDownEvent, KeyUpEvent, ScrollStrategy,
     SharedString, UniformListScrollHandle, Window, actions, anchored, deferred, div, point,
     prelude::*, px, uniform_list,
 };
+use royexplorer_core::filetype::{FileKind, kind_for_extension};
+use royexplorer_core::format::{format_count, format_size};
 use rust_i18n::t;
 
 use super::Explorer;

@@ -1,5 +1,5 @@
 //! GPUI tests for quiet updates (`update_quiet.rs`): a found update downloads in the background
-//! with nothing popping up, then goes in when Arke quits, or after a while with no window open;
+//! with nothing popping up, then goes in when RoyExplorer quits, or after a while with no window open;
 //! never while file operations run. The network, files and processes are a fake [`Host`].
 
 use std::sync::atomic::AtomicBool;
@@ -106,8 +106,8 @@ impl FakeHost {
 fn release(version: &str) -> Release {
     Release {
         version: version.into(),
-        exe_url: format!("https://example.test/arke-{version}.exe"),
-        exe_name: format!("arke-{version}.exe"),
+        exe_url: format!("https://example.test/royexplorer-{version}.exe"),
+        exe_name: format!("royexplorer-{version}.exe"),
         size: 100,
         sha_url: None,
         sig_url: String::new(),
@@ -117,7 +117,7 @@ fn release(version: &str) -> Release {
 }
 
 fn downloaded(version: &str) -> PathBuf {
-    PathBuf::from(format!(r"C:\fake\updates\arke-{version}.exe"))
+    PathBuf::from(format!(r"C:\fake\updates\royexplorer-{version}.exe"))
 }
 
 fn fake_host(cx: &mut VisualTestContext) -> Arc<FakeHost> {
@@ -244,7 +244,7 @@ fn an_installer_waits_through_a_shutdown(cx: &mut TestAppContext) {
     host.applied.lock().clear();
 
     check_finds(cx, "99.1.0");
-    let setup = PathBuf::from(r"C:\fake\updates\arke-99.1.0-setup.exe");
+    let setup = PathBuf::from(r"C:\fake\updates\royexplorer-99.1.0-setup.exe");
     host.report(Report::Done(Ok(setup.clone())));
     cx.run_until_parked();
     quit_as(cx, None);
@@ -511,7 +511,7 @@ fn ready_in_background(cx: &mut TestAppContext, host: &FakeHost) -> PathBuf {
 }
 
 /// Running in the background with no window open, a download that finishes goes in at once and
-/// Arke starts again in the background: the next window is the new version.
+/// RoyExplorer starts again in the background: the next window is the new version.
 #[gpui::test]
 fn in_the_background_it_goes_in_when_the_download_finishes(cx: &mut TestAppContext) {
     update_quiet::mark_resident(true, false);
@@ -680,7 +680,7 @@ fn no_background_update_without_residency_or_with_an_approval_prompt(cx: &mut Te
     let channel = cx.update(|cx| SettingsStore::global(cx).read(cx).settings.update_channel());
     cx.update(|cx| crate::update::checked(channel, Ok(Some(release("99.1.0"))), cx));
     cx.run_until_parked();
-    let setup = PathBuf::from(r"C:\fake\updates\arke-99.1.0-setup.exe");
+    let setup = PathBuf::from(r"C:\fake\updates\royexplorer-99.1.0-setup.exe");
     host.report(Report::Done(Ok(setup)));
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(

@@ -11,18 +11,18 @@ use super::{AppEvent, Explorer, FocusPathBar, TypingIn, spawn_thread};
 use crate::text_input::{InputEvent, TextInput};
 
 /// What File Explorer is to be given for `typed` when it names one of the shell's own places by
-/// prefix (`shell:Downloads`, `::{CLSID}`, `shell:::{CLSID}`) and Arke has no page for it (#504);
-/// `None` for anything else, and for the few places Arke does show (Home, the Recycle Bin), which
+/// prefix (`shell:Downloads`, `::{CLSID}`, `shell:::{CLSID}`) and RoyExplorer has no page for it (#504);
+/// `None` for anything else, and for the few places RoyExplorer does show (Home, the Recycle Bin), which
 /// go the way they did.
 fn namespace_argument(typed: &str) -> Option<String> {
-    let typed = arke_core::path::unquote(typed);
+    let typed = royexplorer_core::path::unquote(typed);
     let lower = typed.to_ascii_lowercase();
     if !(lower.starts_with("shell:") || lower.starts_with("::")) {
         return None;
     }
-    match arke_core::takeover::route_argument(typed) {
-        arke_core::takeover::Route::Explorer(arg) => Some(arg),
-        arke_core::takeover::Route::Arke(_) => None,
+    match royexplorer_core::takeover::route_argument(typed) {
+        royexplorer_core::takeover::Route::Explorer(arg) => Some(arg),
+        royexplorer_core::takeover::Route::RoyExplorer(_) => None,
     }
 }
 
@@ -171,7 +171,7 @@ impl Explorer {
             return;
         }
         let expanded = self.services.shell.expand_env(&text);
-        // `shell:...` and `::{CLSID}`: Explorer's places Arke can't list (#504).
+        // `shell:...` and `::{CLSID}`: Explorer's places RoyExplorer can't list (#504).
         if let Some(arg) = namespace_argument(&expanded) {
             self.open_namespace(arg, cx);
             return;
@@ -179,7 +179,7 @@ impl Explorer {
         let base = self
             .display_path()
             .map_or_else(|| PathBuf::from("C:\\"), Path::to_path_buf);
-        if let Some(target) = arke_core::path::resolve_input(&base, &expanded) {
+        if let Some(target) = royexplorer_core::path::resolve_input(&base, &expanded) {
             // A relative path that starts with no name in this folder may be a Control Panel page
             // typed as Explorer shows it (`Control Panel\Network and Internet`): the shell says,
             // off the UI thread, and Explorer opens it (#504). Typing a name that is here, or
@@ -189,7 +189,7 @@ impl Explorer {
                 return;
             }
             // A network location removed from the sidebar comes back when typed (#250).
-            if arke_core::net::server_of(&target).is_some() {
+            if royexplorer_core::net::server_of(&target).is_some() {
                 crate::settings::SettingsStore::global(cx).update(cx, |s, cx| {
                     s.update(|st| st.unforget_share(&target), cx);
                 });
@@ -208,12 +208,12 @@ impl Explorer {
     /// Cheap: no shell or disk access. Not on Home or in a pinned tab, where a path goes through
     /// other routes, and never for a remote location.
     fn may_be_namespace_path(&self, typed: &str, target: &Path) -> bool {
-        let typed = arke_core::path::unquote(typed);
+        let typed = royexplorer_core::path::unquote(typed);
         let rooted = typed.starts_with(['\\', '/', '.']) || typed.contains(':');
         if rooted
             || self.path_bar.on_home()
-            || arke_core::remote::is_remote(target)
-            || arke_core::net::server_of(target).is_some()
+            || royexplorer_core::remote::is_remote(target)
+            || royexplorer_core::net::server_of(target).is_some()
             || self.locked_elsewhere(target)
         {
             return false;
@@ -255,7 +255,7 @@ impl Explorer {
     /// `\`, `/`, `:`, `%`, `~`, no leading `.`) and no subfolder here has that name.
     fn command_in_path_bar(&self, text: &str) -> Option<String> {
         // A path pasted from "Copy as path" comes in quotes; it's still a path.
-        let text = arke_core::path::unquote(text);
+        let text = royexplorer_core::path::unquote(text);
         let first = text.split_whitespace().next()?;
         // A quoted first word is a full program path with spaces; run it as a command.
         let pathy = !first.starts_with('"')

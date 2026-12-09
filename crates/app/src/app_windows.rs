@@ -1,12 +1,12 @@
-//! Opening Arke's windows: on a folder, where "New windows open to" says, or the last
+//! Opening RoyExplorer's windows: on a folder, where "New windows open to" says, or the last
 //! session's windows.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use arke_core::takeover::Target;
 use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, size};
+use royexplorer_core::takeover::Target;
 
 use crate::bench::Bench;
 use crate::explorer::Services;
@@ -20,7 +20,7 @@ pub(crate) const BEHIND_SETTLE: Duration = Duration::from_millis(250);
 
 /// Opens the other windows of the last session behind `front` (the window that took the one used
 /// last, or the window something was asked for in), each where it was, a turn apart: the request
-/// that started the session, a second `arke.exe` waiting for its answer (`instance.rs`), is
+/// that started the session, a second `royexplorer.exe` waiting for its answer (`instance.rs`), is
 /// answered once `front` is up. Then `front` comes forward again, ahead of any of them that
 /// Windows activated on showing it.
 pub(crate) fn open_session_windows(
@@ -86,7 +86,7 @@ async fn next_turn() {
     .await;
 }
 
-/// The Arke window used last, else the newest; `None` when no window is open.
+/// The RoyExplorer window used last, else the newest; `None` when no window is open.
 pub(crate) fn last_window(cx: &App) -> Option<gpui::WindowHandle<Workspace>> {
     let windows: Vec<_> = cx
         .windows()
@@ -106,7 +106,7 @@ fn pick_tab_host<H: Copy + PartialEq>(windows: &[H], last: Option<H>) -> Option<
         .or_else(|| windows.last().copied())
 }
 
-/// Brings Arke's window to the front, even when another program owns the foreground (a window
+/// Brings RoyExplorer's window to the front, even when another program owns the foreground (a window
 /// opened for a File Explorer window that was just replaced, or by a folder the shell handed over).
 pub(crate) fn bring_to_front(window: &gpui::Window, explorer_thread: Option<u32>) {
     if let Some(hwnd) = explorer::Explorer::owner_from(window) {
@@ -151,7 +151,7 @@ pub(crate) fn open_in_front(
 }
 
 /// What a window is opened for: a folder (from the command line, another program or a second
-/// `arke.exe`), Home or the Recycle Bin, with the items to select in it.
+/// `royexplorer.exe`), Home or the Recycle Bin, with the items to select in it.
 pub(crate) struct Asked {
     pub(crate) target: Target,
     pub(crate) select: Vec<Arc<str>>,
@@ -364,7 +364,7 @@ fn open_workspace_window(
             // The title bar is drawn by us (the frame's top bar); the system keeps only the border
             // and snap layouts.
             titlebar: Some(TitlebarOptions {
-                title: Some("Arke".into()),
+                title: Some("RoyExplorer".into()),
                 appears_transparent: true,
                 ..Default::default()
             }),

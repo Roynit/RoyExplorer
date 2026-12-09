@@ -1,4 +1,4 @@
-Arke's changes to src/direct_manipulation.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
+RoyExplorer's changes to src/direct_manipulation.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/direct_manipulation.rs b/src/direct_manipulation.rs
 index 4ad4cc77b3bf21d906eebb5971db4af1de2097f8..597624a8be933a895787e33150307b5d41ef1781 100644
@@ -8,7 +8,7 @@ index 4ad4cc77b3bf21d906eebb5971db4af1de2097f8..597624a8be933a895787e33150307b5d
      window: HWND,
      scale_factor: Rc<Cell<f32>>,
      pending_events: Rc<RefCell<Vec<PlatformInput>>>,
-+    /// Arke: a gesture is running or gliding on (inertia), see [`Self::interacting`].
++    /// RoyExplorer: a gesture is running or gliding on (inertia), see [`Self::interacting`].
 +    interacting: Rc<Cell<bool>>,
  }
  
@@ -40,7 +40,7 @@ index 4ad4cc77b3bf21d906eebb5971db4af1de2097f8..597624a8be933a895787e33150307b5d
          }
      }
  
-+    /// Arke: whether a gesture is running or gliding on. Its updates are only read when the
++    /// RoyExplorer: whether a gesture is running or gliding on. Its updates are only read when the
 +    /// window draws, so the window keeps drawing until the gesture ends; an idle window would
 +    /// otherwise read one update and stop (#258).
 +    pub fn interacting(&self) -> bool {

@@ -1,4 +1,4 @@
-//! [`Shell`] where Arke isn't ported: no places, system menus, icons or clipboard, and every
+//! [`Shell`] where RoyExplorer isn't ported: no places, system menus, icons or clipboard, and every
 //! action the user asks for fails as unsupported. What the trait answers by default (most of
 //! it: nothing found, or unsupported) stays as it is.
 
@@ -11,7 +11,7 @@ use crate::shell::{
     Undo, WindowRef,
 };
 
-/// The operating system's shell, where Arke has none yet.
+/// The operating system's shell, where RoyExplorer has none yet.
 #[derive(Default)]
 pub(crate) struct SystemShell;
 
@@ -20,7 +20,11 @@ impl Shell for SystemShell {
         Vec::new()
     }
 
-    fn open(&self, _path: &Path, _sort: Option<arke_core::SortSpec>) -> Result<(), ShellError> {
+    fn open(
+        &self,
+        _path: &Path,
+        _sort: Option<royexplorer_core::SortSpec>,
+    ) -> Result<(), ShellError> {
         Err(ShellError::Unsupported)
     }
 
@@ -74,7 +78,7 @@ impl Shell for SystemShell {
         false
     }
 
-    fn file_icon(&self, _path: &Path, _size: u32) -> Option<arke_core::thumbs::Thumbnail> {
+    fn file_icon(&self, _path: &Path, _size: u32) -> Option<royexplorer_core::thumbs::Thumbnail> {
         None
     }
 
@@ -123,7 +127,7 @@ fn utc_text(time: SystemTime) -> String {
     else {
         return String::new();
     };
-    let (year, month, day) = arke_core::time::civil_from_days(secs.div_euclid(86_400));
+    let (year, month, day) = royexplorer_core::time::civil_from_days(secs.div_euclid(86_400));
     let of_day = secs.rem_euclid(86_400);
     format!(
         "{year:04}-{month:02}-{day:02} {:02}:{:02}",

@@ -49,7 +49,7 @@ fn remembered(cx: &mut VisualTestContext, kind: &str) -> Option<u32> {
 }
 
 /// With the switch on, a file's menu has no "More options" row: the items Windows and other
-/// programs add are in the main menu, below Arke's own rows, and what Arke has its own of is
+/// programs add are in the main menu, below RoyExplorer's own rows, and what RoyExplorer has its own of is
 /// still left out.
 #[gpui::test]
 fn the_items_are_in_the_main_menu(cx: &mut TestAppContext) {
@@ -74,11 +74,11 @@ fn the_items_are_in_the_main_menu(cx: &mut TestAppContext) {
     let labels = menu_labels(&view, cx).unwrap_or_default();
     assert!(!labels.contains(&more_row()), "{labels:?}");
     let at = |label: &str| labels.iter().position(|l| l == label);
-    let props = at(&t!("menu.properties")).expect("Arke's own rows are there");
+    let props = at(&t!("menu.properties")).expect("RoyExplorer's own rows are there");
     let compress = at("Compress with 7-Zip").expect("a Windows item is in the main menu");
     let send_to = at("Send to ›").expect("a Windows submenu is in the main menu");
     assert!(props < compress && compress < send_to, "{labels:?}");
-    // Windows' own Open and Copy are Arke's, as under "More options".
+    // Windows' own Open and Copy are RoyExplorer's, as under "More options".
     assert_eq!(
         labels.iter().filter(|l| *l == "Copy").count(),
         0,

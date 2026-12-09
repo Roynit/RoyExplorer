@@ -1,8 +1,8 @@
 //! Single instance and background residency.
 //!
-//! The first Arke creates a named pipe and stays resident after its last window closes. Later
-//! launches of `arke.exe` just pass the path to open to the resident process and exit, skipping GPU
-//! init (about 260 ms). `arke.exe --api <json>` asks it integration API requests the same way
+//! The first RoyExplorer creates a named pipe and stays resident after its last window closes. Later
+//! launches of `royexplorer.exe` just pass the path to open to the resident process and exit, skipping GPU
+//! init (about 260 ms). `royexplorer.exe --api <json>` asks it integration API requests the same way
 //! (`api.rs`); their reply is the JSON reply instead of a status byte.
 //!
 //! Guards against hangs:
@@ -11,7 +11,7 @@
 //! - The pipe (`platform/windows/pipe.rs`) accepts local clients only
 //!   (`PIPE_REJECT_REMOTE_CLIENTS`), and its name includes the user and session plus
 //!   debug/release, so instances never cross.
-//! - No autostart of its own; residency only exists after the user launched Arke.
+//! - No autostart of its own; residency only exists after the user launched RoyExplorer.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -21,7 +21,7 @@ use crate::bench::BenchMode;
 /// How long the resident process waits for the window to open before replying failure so the sender
 /// opens its own.
 /// Long enough for a resident paged out while idle, or on a busy PC, to come back: at 2 s a second
-/// Arke and window opened beside the one that was still coming (#933).
+/// RoyExplorer and window opened beside the one that was still coming (#933).
 pub(crate) const SERVER_ACK_TIMEOUT: Duration = Duration::from_millis(8000);
 /// Timeout for handing a window or a selection over to the resident process, past its own wait.
 pub(crate) const OPEN_TIMEOUT: Duration = Duration::from_millis(9000);
@@ -33,7 +33,7 @@ pub(crate) use crate::platform::sys::{
     Listener, ask, listen, process_exe, quit_resident_of, resident_exists, send, serve,
 };
 
-/// `arke.exe --new-window [path]`: a window of its own even in single window mode.
+/// `royexplorer.exe --new-window [path]`: a window of its own even in single window mode.
 pub(crate) const NEW_WINDOW_ARG: &str = "--new-window";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,7 +50,7 @@ pub(crate) struct OpenRequest {
     pub(crate) new_window: bool,
 }
 
-/// A page Arke shows instead of a folder.
+/// A page RoyExplorer shows instead of a folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Page {
     Home,
@@ -58,10 +58,10 @@ pub(crate) enum Page {
 }
 
 impl Page {
-    pub(crate) const fn target(self) -> arke_core::takeover::Target {
+    pub(crate) const fn target(self) -> royexplorer_core::takeover::Target {
         match self {
-            Self::Home => arke_core::takeover::Target::Home,
-            Self::RecycleBin => arke_core::takeover::Target::RecycleBin,
+            Self::Home => royexplorer_core::takeover::Target::Home,
+            Self::RecycleBin => royexplorer_core::takeover::Target::RecycleBin,
         }
     }
 }
@@ -76,14 +76,14 @@ pub(crate) enum Request {
         items: Vec<PathBuf>,
     },
     Quit,
-    /// `arke.exe --search <text>`: a window searching the whole computer for the text.
+    /// `royexplorer.exe --search <text>`: a window searching the whole computer for the text.
     Search(String),
-    /// An integration API request (`api.rs`, `arke.exe --api <json>`): the JSON text. Its reply
+    /// An integration API request (`api.rs`, `royexplorer.exe --api <json>`): the JSON text. Its reply
     /// is the JSON reply, not a status byte.
     Api(String),
 }
 
-/// The status byte that answers [`Request::Quit`] when file operations are running: Arke quits
+/// The status byte that answers [`Request::Quit`] when file operations are running: RoyExplorer quits
 /// once they are done (#1078).
 pub(crate) const QUITS_LATER: u8 = 2;
 
@@ -197,13 +197,13 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<Request> {
             };
             let bench_out = as_path(fields.next()?);
             let launched_unix_ms = as_string(fields.next()?)?.parse().ok()?;
-            // Absent when an older Arke sent it.
+            // Absent when an older RoyExplorer sent it.
             let page = match fields.next().and_then(as_string).as_deref() {
                 Some("home") => Some(Page::Home),
                 Some("recycle") => Some(Page::RecycleBin),
                 _ => None,
             };
-            // Absent from older Arkes too.
+            // Absent from older RoyExplorers too.
             let new_window = fields.next().and_then(as_string).as_deref() == Some("new");
             Some(Request::Open(OpenRequest {
                 path,
@@ -241,18 +241,18 @@ pub(crate) enum Asked {
     Replied(Vec<u8>),
     /// No resident process
     NoServer,
-    /// Resident process exists but didn't answer in time, or is an Arke that doesn't know the API
+    /// Resident process exists but didn't answer in time, or is an RoyExplorer that doesn't know the API
     Failed,
 }
 
 /// What [`quit_resident_of`] did.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Quit {
-    /// No resident Arke, or it quit.
+    /// No resident RoyExplorer, or it quit.
     Gone,
     /// It was asked but is still there after the timeout.
     StillRunning,
-    /// The resident Arke runs another exe, so it was left alone.
+    /// The resident RoyExplorer runs another exe, so it was left alone.
     OtherCopy(PathBuf),
 }
 
@@ -266,7 +266,7 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Opens a new window by launching Arke again, on a background thread: at `path`, or where a new
+/// Opens a new window by launching RoyExplorer again, on a background thread: at `path`, or where a new
 /// window starts without one. In background mode the running process takes it over, so it's fast.
 /// Marked as a new window, so single window mode doesn't turn it into a tab.
 pub(crate) fn open_new_window(path: Option<PathBuf>) {
@@ -341,7 +341,7 @@ mod tests {
         }
     }
 
-    /// A request from an Arke before "Open in new window" was marked is no new window request.
+    /// A request from an RoyExplorer before "Open in new window" was marked is no new window request.
     #[test]
     fn older_open_requests_ask_for_no_new_window() {
         // Path, no benchmark, no output file, launch time 5, no page.

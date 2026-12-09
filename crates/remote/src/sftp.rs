@@ -1,14 +1,14 @@
 //! SFTP over SSH (russh). Connects with a timeout at every step, checks the host key against
-//! Arke's known_hosts, and signs in with a key file, a password or a running SSH agent
+//! RoyExplorer's known_hosts, and signs in with a key file, a password or a running SSH agent
 //! (Windows OpenSSH agent or Pageant).
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use arke_core::remote::RemoteUrl;
-use arke_core::{Entry, EntryKind};
 use parking_lot::Mutex;
+use royexplorer_core::remote::RemoteUrl;
+use royexplorer_core::{Entry, EntryKind};
 use russh::client::{self, Handle};
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
 use russh_sftp::client::SftpSession;

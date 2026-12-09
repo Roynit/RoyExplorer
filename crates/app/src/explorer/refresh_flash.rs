@@ -13,8 +13,8 @@
 
 use std::time::Duration;
 
-use arke_core::Gen;
 use gpui::{Context, Styled, Task, Window};
+use royexplorer_core::Gen;
 
 use super::Explorer;
 

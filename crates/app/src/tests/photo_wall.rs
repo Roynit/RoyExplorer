@@ -42,7 +42,7 @@ fn wall_fs() -> Arc<FakeFs> {
 /// A picture of shape `SHAPES[shape]` taken on `day` December 2026, named `name`, and its bytes.
 fn picture(shape: usize, day: usize, name: &str) -> (Entry, Vec<u8>) {
     let (w, h) = SHAPES[shape % SHAPES.len()];
-    let days = arke_core::time::days_from_civil(2026, 12, i64::try_from(day).unwrap());
+    let days = royexplorer_core::time::days_from_civil(2026, 12, i64::try_from(day).unwrap());
     let secs = u64::try_from(days * 86_400 + 12 * 3600).unwrap();
     let bytes = png_bytes(w, h);
     let entry = Entry::new(
@@ -370,7 +370,7 @@ fn pictures_out_of_time_order_offer_to_sort_by_date(cx: &mut TestAppContext) {
         .expect("the offer to sort by date");
     cx.simulate_click(offer.center(), Modifiers::none());
     wait_until(cx, &view, "sorted by date", |v| {
-        v.sort.column == arke_core::SortColumn::Modified
+        v.sort.column == royexplorer_core::SortColumn::Modified
     });
     redraw(cx);
     redraw(cx);

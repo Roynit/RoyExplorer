@@ -1,7 +1,7 @@
 //! The Windows context menu ("More options") is read and invoked in a separate
-//! process, `arke.exe --shell-host`.
+//! process, `royexplorer.exe --shell-host`.
 //!
-//! Arke never loads third-party shell extensions in its own process, so a crashing or
+//! RoyExplorer never loads third-party shell extensions in its own process, so a crashing or
 //! hung extension can't take it down. Reading the menu always loads them, hence:
 //!
 //! - A standby host starts in the background and reads one menu up front, so slow
@@ -9,7 +9,7 @@
 //! - The host is asked to read as soon as the context menu opens (`platform/src/windows/menu.rs`
 //!   runs inside it), so the menu is usually ready by the time "More options" is reached.
 //! - A read with no answer [`QUERY_TIMEOUT`] after the host got to it means the host is stuck:
-//!   kill it and start a new one later. A crash looks the same to Arke: the read just fails. The
+//!   kill it and start a new one later. A crash looks the same to RoyExplorer: the read just fails. The
 //!   host reads whole menus one at a time, so the time a menu waits behind an earlier one (a menu
 //!   the user already closed, waiting on a slow extension) doesn't count: it used to, and the warm
 //!   host was killed for it (#726). A menu asked while the host has been on an earlier one for
@@ -23,12 +23,12 @@
 //!   exits once its windows have been closed for a while. A spare takes its place at once.
 //! - The spare starts a moment after the first menu read and warms up at low priority (EcoQoS, low
 //!   memory priority) with the menus of the kinds of items last right-clicked ([`Learned`]), so
-//!   their extensions are loaded before it takes over: warmed with arke.exe's menu only, its first
+//!   their extensions are loaded before it takes over: warmed with royexplorer.exe's menu only, its first
 //!   menu took 2.5 to 9.4 s on a developer's PC (#726). It then gives its memory back to Windows
 //!   until it takes over:
 //!   about 0 MB in use instead of about 10 MB, and its first read is only a few ms slower than a
 //!   warm host's, against about 1.2 s for a host started then (#278).
-//! - A host that only read menus exits as soon as Arke closes it (Arke quitting, the installer
+//! - A host that only read menus exits as soon as RoyExplorer closes it (RoyExplorer quitting, the installer
 //!   replacing the exe): nothing of the user's is running in it.
 //! - A host is replaced after [`RECYCLE_AFTER`] menus: some Windows extensions leave a thread
 //!   behind every time they are loaded (Work Folders, `WorkfoldersShell.dll`, on a PC where it
@@ -41,12 +41,12 @@
 //! - A submenu filled only when opened (`platform::context_menu::fill_submenu`) is filled in the
 //!   host that read its menu, answered the same way.
 //! - The drag-and-drop handlers of a folder (an archiver's "Extract here") are found and read the
-//!   same way, one at a time, for Arke's drop menu, and their items run here too.
+//!   same way, one at a time, for RoyExplorer's drop menu, and their items run here too.
 //! - A file's "Open with" submenu (#821): the apps Windows offers for its type are listed here
 //!   (answered beside a whole menu, like a single extension), and a file is opened with one of
 //!   them here; the host then retires, as after a command.
 //!
-//! Transport is one JSON message per line over stdin/stdout. Arke reads and writes on
+//! Transport is one JSON message per line over stdin/stdout. RoyExplorer reads and writes on
 //! dedicated threads; the UI thread never waits on the host.
 
 use std::collections::HashMap;
@@ -69,7 +69,7 @@ use crate::shell::{AssocApp, ShellError, ShellMenu, ShellMenuEntry};
 
 mod again;
 
-/// Starts arke.exe as a menu host only: no window, no tray, no settings.
+/// Starts royexplorer.exe as a menu host only: no window, no tray, no settings.
 pub(crate) const HOST_ARG: &str = "--shell-host";
 /// Second argument of a spare host, one waiting to take over.
 const SPARE_ARG: &str = "--spare";
@@ -88,7 +88,7 @@ const BEGUN_REPLY: u64 = u64::MAX - 1;
 const STUCK_AFTER: Duration = Duration::from_secs(5);
 /// How long a new host waits to be told what to warm up with ([`HostRequest::Warm`], sent to a
 /// spare as it starts) or to be asked for a menu (a host started for one), before it warms up with
-/// arke.exe's menu.
+/// royexplorer.exe's menu.
 const WARM_WAIT: Duration = Duration::from_millis(300);
 /// A retired host exits after its windows have been closed this long; some extensions
 /// keep working after the command returns.
@@ -140,7 +140,7 @@ enum HostRequest {
         #[serde(default)]
         extended: bool,
         handler: MenuHandler,
-        /// Arke's menu asking; older menus' extension menus are released.
+        /// RoyExplorer's menu asking; older menus' extension menus are released.
         group: u64,
     },
     /// The drag-and-drop handlers of `folder` (answered at once, beside a whole menu being read).
@@ -154,7 +154,7 @@ enum HostRequest {
         paths: Vec<PathBuf>,
         folder: PathBuf,
         handler: MenuHandler,
-        /// Arke's menu asking; older menus' extension menus are released.
+        /// RoyExplorer's menu asking; older menus' extension menus are released.
         group: u64,
     },
     /// A submenu its extension fills only when opened (answered when ready, beside a whole menu
@@ -246,7 +246,7 @@ struct HostReply {
 
 // ───────────────────────── Host side ─────────────────────────
 
-/// Entry point of `arke.exe --shell-host`. Serves requests from stdin until Arke closes it.
+/// Entry point of `royexplorer.exe --shell-host`. Serves requests from stdin until RoyExplorer closes it.
 pub(crate) fn run() {
     crate::platform::sys::keep_stdio_private();
     if std::env::args_os().nth(2).is_some_and(|a| a == SPARE_ARG) {
@@ -398,7 +398,7 @@ where
 }
 
 /// Watches the whole menus read here (told `true` as one starts, `false` as it ends): one still
-/// going [`STUCK_AFTER`] in is described to Arke ([`Reply::Stuck`]), once. Sleeps on the channel
+/// going [`STUCK_AFTER`] in is described to RoyExplorer ([`Reply::Stuck`]), once. Sleeps on the channel
 /// in between, so an idle host isn't woken.
 fn watch_whole_reads(send_reply: impl Fn(&HostReply) + Send + 'static) -> flume::Sender<bool> {
     let (tx, rx) = flume::unbounded::<bool>();
@@ -468,11 +468,11 @@ fn start_writer<W: Write + Send + 'static>(
     (out_tx, writer)
 }
 
-/// Waits until everything sent so far is written, so Arke gets it even if this process ends now.
+/// Waits until everything sent so far is written, so RoyExplorer gets it even if this process ends now.
 fn wait_written(out_tx: &flume::Sender<Out>) {
     let (done, written) = flume::bounded(1);
     if out_tx.send(Out::Written(done)).is_ok() {
-        // An error means the writer is gone, and Arke with it.
+        // An error means the writer is gone, and RoyExplorer with it.
         let _ = written.recv();
     }
 }
@@ -647,7 +647,7 @@ fn warm_and_say_so(
 /// Warms a new host up before it is asked anything, at the priority it was started with: reads
 /// menus once so their extensions are loaded, and "Send to" builds its list. A spare is told
 /// which menus ([`HostRequest::Warm`]: the kinds of items last right-clicked, #726); otherwise,
-/// and when it is told none, it reads arke.exe's. A host started for a menu is asked for it at
+/// and when it is told none, it reads royexplorer.exe's. A host started for a menu is asked for it at
 /// once and doesn't warm up: that menu loads what it needs. A request that comes in meanwhile
 /// stops the warm-up between two reads; the one that came first is returned, to serve first.
 fn warm_up(rx: &flume::Receiver<HostRequest>) -> Option<HostRequest> {
@@ -672,7 +672,7 @@ fn warm_up(rx: &flume::Receiver<HostRequest>) -> Option<HostRequest> {
         }
     }
     if rx.is_empty() {
-        // Send To, which Arke lists itself (#278).
+        // Send To, which RoyExplorer lists itself (#278).
         crate::platform::context_menu::warm_send_to(&exe);
     }
     None
@@ -773,10 +773,10 @@ mod idle {
         }
     }
 
-    /// [`AFTER`]; `ARKE_MENU_HOST_IDLE` (seconds) overrides it in debug builds, for measuring.
+    /// [`AFTER`]; `ROYEXPLORER_MENU_HOST_IDLE` (seconds) overrides it in debug builds, for measuring.
     fn after() -> Duration {
         #[cfg(debug_assertions)]
-        if let Some(secs) = std::env::var("ARKE_MENU_HOST_IDLE")
+        if let Some(secs) = std::env::var("ROYEXPLORER_MENU_HOST_IDLE")
             .ok()
             .and_then(|v| v.parse().ok())
         {
@@ -918,7 +918,7 @@ mod idle {
 
 /// A spare host, one waiting to take over, until it is asked anything: it warms up at low
 /// priority (EcoQoS, low memory priority), then gives its memory back to Windows and stays under
-/// [`CAP`] until it takes over. Unlike Arke itself (`resident.rs`), a spare may never be used, and
+/// [`CAP`] until it takes over. Unlike RoyExplorer itself (`resident.rs`), a spare may never be used, and
 /// its next read pays only a few ms for it.
 mod spare {
     use std::time::Duration;
@@ -998,7 +998,7 @@ mod spare {
     }
 }
 
-// ───────────────────────── Arke side ─────────────────────────
+// ───────────────────────── RoyExplorer side ─────────────────────────
 
 /// Requests awaiting a reply. `None` once the host has exited, so later requests fail
 /// instead of waiting forever.
@@ -1136,19 +1136,19 @@ const SLOW_READ: Duration = Duration::from_secs(1);
 /// When the host last failed to start (antivirus or group policy blocking child
 /// processes). Retries are suppressed for a while and [`ShellError::HostBlocked`] is reported.
 ///
-/// There is deliberately no fallback to reading in Arke's own process: that loads
-/// third-party shell extensions into Arke and has crashed it in practice.
+/// There is deliberately no fallback to reading in RoyExplorer's own process: that loads
+/// third-party shell extensions into RoyExplorer and has crashed it in practice.
 static SPAWN_FAILED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 const SPAWN_RETRY_AFTER: Duration = Duration::from_secs(30);
-/// High 32 bits of the session for menus read inside Arke's process.
+/// High 32 bits of the session for menus read inside RoyExplorer's process.
 const IN_PROCESS: u64 = 0;
 
-/// Whether menus are read in the host process. Only `ARKE_NO_SHELL_HOST` turns this off,
-/// for development and debugging; extensions then load into Arke and "More options" is
+/// Whether menus are read in the host process. Only `ROYEXPLORER_NO_SHELL_HOST` turns this off,
+/// for development and debugging; extensions then load into RoyExplorer and "More options" is
 /// read only when opened.
 pub(crate) fn isolated() -> bool {
     static FORCED_OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    !*FORCED_OFF.get_or_init(|| std::env::var_os("ARKE_NO_SHELL_HOST").is_some())
+    !*FORCED_OFF.get_or_init(|| std::env::var_os("ROYEXPLORER_NO_SHELL_HOST").is_some())
 }
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -1157,10 +1157,10 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// [`ShellError::HostBlocked`].
 #[derive(Debug, thiserror::Error)]
 enum SpawnError {
-    /// `ARKE_TEST_HOST_BLOCKED` is set (simulates a machine that blocks child processes).
-    #[error("{}", t!("menu.host_start_failed", error = "ARKE_TEST_HOST_BLOCKED"))]
+    /// `ROYEXPLORER_TEST_HOST_BLOCKED` is set (simulates a machine that blocks child processes).
+    #[error("{}", t!("menu.host_start_failed", error = "ROYEXPLORER_TEST_HOST_BLOCKED"))]
     TestBlocked,
-    /// Arke's own exe path is unknown.
+    /// RoyExplorer's own exe path is unknown.
     #[error("{0}")]
     Exe(#[source] std::io::Error),
     /// The child process could not be started.
@@ -1196,7 +1196,7 @@ fn host_command(spare: bool) -> std::io::Result<Command> {
                 "--test-threads",
                 "1",
             ])
-            .env("ARKE_SHELL_HOST_CHILD", "1");
+            .env("ROYEXPLORER_SHELL_HOST_CHILD", "1");
     } else {
         command.arg(HOST_ARG).args(spare.then_some(SPARE_ARG));
     }
@@ -1209,8 +1209,8 @@ fn host_command(spare: bool) -> std::io::Result<Command> {
 
 /// Starts a host. A `spare` warms up with the kinds of items in `learned`.
 fn spawn_host(spare: bool, learned: Learned) -> Result<Host, SpawnError> {
-    // ARKE_TEST_HOST_BLOCKED simulates a machine that blocks child processes.
-    if std::env::var_os("ARKE_TEST_HOST_BLOCKED").is_some() {
+    // ROYEXPLORER_TEST_HOST_BLOCKED simulates a machine that blocks child processes.
+    if std::env::var_os("ROYEXPLORER_TEST_HOST_BLOCKED").is_some() {
         return Err(SpawnError::TestBlocked);
     }
     let mut command = host_command(spare).map_err(SpawnError::Exe)?;
@@ -1334,11 +1334,11 @@ fn remember(recent: &mut Vec<(PathBuf, bool)>, path: &Path, background: bool) {
     recent.truncate(RECENT_KINDS);
 }
 
-/// Menus a host reads before it is replaced; `ARKE_MENU_HOST_RECYCLE` overrides it in debug
+/// Menus a host reads before it is replaced; `ROYEXPLORER_MENU_HOST_RECYCLE` overrides it in debug
 /// builds, for testing by hand.
 fn recycle_after() -> u32 {
     #[cfg(debug_assertions)]
-    if let Some(n) = std::env::var("ARKE_MENU_HOST_RECYCLE")
+    if let Some(n) = std::env::var("ROYEXPLORER_MENU_HOST_RECYCLE")
         .ok()
         .and_then(|v| v.parse().ok())
     {
@@ -1769,7 +1769,7 @@ pub(crate) fn menu_handlers(
 }
 
 /// One extension's menu, read in the host on a thread of its own, and how long that took.
-/// `group` is Arke's menu asking. A hung extension isn't killed here: the whole menu read beside
+/// `group` is RoyExplorer's menu asking. A hung extension isn't killed here: the whole menu read beside
 /// it hangs on it too, and that one restarts the host. Call from a background thread.
 pub(crate) fn query_handler(
     paths: &[PathBuf],
@@ -1829,7 +1829,7 @@ fn read_part(
     }
 }
 
-/// The drag-and-drop handlers of `folder`, whose items go in Arke's drop menu. Call from a
+/// The drag-and-drop handlers of `folder`, whose items go in RoyExplorer's drop menu. Call from a
 /// background thread.
 pub(crate) fn drop_menu_handlers(folder: &std::path::Path) -> Result<Vec<MenuHandler>, ShellError> {
     if !isolated() {
@@ -1959,7 +1959,7 @@ fn invoke_once(
     let mut host = current
         .or_else(|| RETIRED.lock().take_if(|h| h.generation == generation))
         .ok_or(NotRun::NeverBegan(ShellError::MenuExpired))?;
-    // Arke owns the foreground; let the host bring any dialog the command opens to the front.
+    // RoyExplorer owns the foreground; let the host bring any dialog the command opens to the front.
     crate::platform::sys::allow_foreground(host.child.id());
     let wait = submit(&host, |id| HostRequest::Invoke {
         id,
@@ -2100,7 +2100,7 @@ pub(crate) fn eject_with_verb(root: &std::path::Path) -> Option<Result<(), Strin
 }
 
 /// The apps Windows offers for `path`'s type, for a file's "Open with" submenu (#821), read in
-/// the host beside whatever it is reading: Arke creates none of the shell's handler objects for
+/// the host beside whatever it is reading: RoyExplorer creates none of the shell's handler objects for
 /// them. A host that doesn't answer within [`QUERY_TIMEOUT`] is given up on for this. Call from a
 /// background thread.
 pub(crate) fn open_with_apps(path: &Path) -> Result<Vec<AssocApp>, ShellError> {
@@ -2261,7 +2261,7 @@ mod tests {
             Ok(Reply::Menu { menu, timing }) => {
                 assert!(count(&menu.entries) > 3, "{menu:?}");
                 assert!(timing.read_ms >= timing.add_ms, "{timing:?}");
-                // Built-in items carry canonical verbs, which Arke uses to drop duplicates.
+                // Built-in items carry canonical verbs, which RoyExplorer uses to drop duplicates.
                 assert!(
                     menu.entries.iter().any(|e| matches!(
                         e,
@@ -2282,7 +2282,7 @@ mod tests {
         let item = dir.path().join("held.stall");
         std::fs::write(&item, b"").unwrap();
         // SAFETY: nextest runs each test in its own process, and no other thread is running yet.
-        unsafe { std::env::set_var("ARKE_TEST_MENU_STALL", "stall:7") };
+        unsafe { std::env::set_var("ROYEXPLORER_TEST_MENU_STALL", "stall:7") };
         let input = serde_json::to_string(&HostRequest::Query {
             id: 1,
             paths: vec![item],
@@ -2451,7 +2451,7 @@ mod tests {
         host.join().unwrap();
     }
 
-    /// A host that only read menus doesn't linger once Arke closes it, so quitting Arke (or the
+    /// A host that only read menus doesn't linger once RoyExplorer closes it, so quitting RoyExplorer (or the
     /// installer replacing the exe) isn't held up by it.
     #[test]
     fn a_host_without_commands_exits_when_closed() {
@@ -2482,7 +2482,7 @@ mod tests {
                 enabled: true,
                 checked: false,
                 default: true,
-                icon: Some(arke_core::thumbs::Thumbnail {
+                icon: Some(royexplorer_core::thumbs::Thumbnail {
                     width: 1,
                     height: 2,
                     rgba: vec![0, 15, 16, 255, 1, 2, 3, 4],

@@ -154,12 +154,12 @@ fn png_claiming(w: u32, h: u32) -> Vec<u8> {
     out
 }
 
-/// An image whose header claims more pixels than Arke decodes (#824), whose file is over its size
+/// An image whose header claims more pixels than RoyExplorer decodes (#824), whose file is over its size
 /// limit, or that its decoder doesn't know (#751) gets Windows' thumbnail; one Windows has none
 /// for either is asked about once.
 #[gpui::test]
-fn images_arke_cant_decode_ask_windows(cx: &mut TestAppContext) {
-    let big = arke_core::filetype::MAX_THUMBNAIL_SOURCE + 1;
+fn images_royexplorer_cant_decode_ask_windows(cx: &mut TestAppContext) {
+    let big = royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE + 1;
     let key = MediaKey::sized(Path::new(r"C:\pics824"), &file("scan.png", big), Some(192))
         .expect("a key for an oversized image");
     assert_eq!(key.kind, MediaKind::Video);
@@ -177,7 +177,7 @@ fn images_arke_cant_decode_ask_windows(cx: &mut TestAppContext) {
     for name in ["broken.png", "print.tif"] {
         fs.set_content(
             format!(r"C:\pics824\{name}"),
-            b"nothing Arke knows".to_vec(),
+            b"nothing RoyExplorer knows".to_vec(),
         );
     }
     let shell = Arc::new(FakeShell::default());
@@ -666,7 +666,7 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// Design files show the thumbnail they carry (#365), read by Arke itself: Photoshop's from its
+/// Design files show the thumbnail they carry (#365), read by RoyExplorer itself: Photoshop's from its
 /// image resources, Illustrator's from its XMP. One without a thumbnail falls back to its type's
 /// icon from then on. Windows is never asked for their thumbnails.
 #[gpui::test]
@@ -863,7 +863,7 @@ fn customized_folders_show_their_own_icon(cx: &mut TestAppContext) {
     }
     // Read off the UI thread, as everything that reads the disk.
     let ini = std::thread::spawn(move || {
-        arke_core::Fs::read(&*fs, Path::new(r"C:\art274\Covers\desktop.ini"), 1024).unwrap()
+        royexplorer_core::Fs::read(&*fs, Path::new(r"C:\art274\Covers\desktop.ini"), 1024).unwrap()
     })
     .join()
     .unwrap();
@@ -1028,7 +1028,7 @@ fn folders_show_the_pictures_they_hold(cx: &mut TestAppContext) {
     // Which pictures: the first two by name, and a hidden `Folder.png` before them.
     let px = view.update(cx, |v, _| v.thumbnail_px());
     let cached = |path: &str| {
-        let key = arke_core::thumb_cache::ThumbKey {
+        let key = royexplorer_core::thumb_cache::ThumbKey {
             path: PathBuf::from(path),
             modified: None,
             size: 100,

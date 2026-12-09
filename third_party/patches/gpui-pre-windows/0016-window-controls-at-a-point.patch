@@ -43,7 +43,7 @@ index 040c4e9ccfd5f3330d702fb000259d81866ab1aa..69729c230f6515bb2a777b6cf7c32378
 +            }
 +        }
 +
-+        // Arke (#658): the frame around the client area (the resize borders left, right and
++        // RoyExplorer (#658): the frame around the client area (the resize borders left, right and
 +        // below, and the system's title bar when it draws one) is the system's to answer. The
 +        // window controls are areas of the client, and the app answers for the point where it
 +        // last saw the pointer, not this one: asked out here, a title bar the pointer just left
@@ -55,7 +55,7 @@ index 040c4e9ccfd5f3330d702fb000259d81866ab1aa..69729c230f6515bb2a777b6cf7c32378
 +            return None;
 +        }
 +
-         // Arke: not asked during a modal drag, when the app can't answer (see `begin_modal_drag`).
+         // RoyExplorer: not asked during a modal drag, when the app can't answer (see `begin_modal_drag`).
          let callback = if in_modal_drag() {
              None
          } else {
@@ -122,7 +122,7 @@ index 040c4e9ccfd5f3330d702fb000259d81866ab1aa..69729c230f6515bb2a777b6cf7c32378
 -
 -        drag_area
 +        let mut callback = callback?;
-+        // Arke: asked for this point, which the system asks about, as File Explorer answers; the
++        // RoyExplorer: asked for this point, which the system asks about, as File Explorer answers; the
 +        // point where the app last saw the pointer is a move behind (the pointer jumped onto the
 +        // maximize button: no snap layouts, #658).
 +        let scale_factor = self.state.scale_factor.get();
@@ -153,7 +153,7 @@ index 040c4e9ccfd5f3330d702fb000259d81866ab1aa..69729c230f6515bb2a777b6cf7c32378
          wparam: WPARAM,
          lparam: LPARAM,
      ) -> Option<isize> {
-+        // Arke (#658, zed-industries/zed#67410): a left press on a resize border starts the
++        // RoyExplorer (#658, zed-industries/zed#67410): a left press on a resize border starts the
 +        // system's resize loop in `DefWindowProc`, which also takes the release. It doesn't reach
 +        // the app: a listener that kept it (stopped its propagation) would leave the window
 +        // unable to resize, and the others would be left holding a press with no release.
@@ -186,7 +186,7 @@ index 040c4e9ccfd5f3330d702fb000259d81866ab1aa..69729c230f6515bb2a777b6cf7c32378
      resize_frame_thickness + padding_thickness
  }
  
-+/// Arke: whether hit-test code `hit` is one of the resize borders, where the system shows the
++/// RoyExplorer: whether hit-test code `hit` is one of the resize borders, where the system shows the
 +/// resize cursor and a left press starts its resize loop.
 +pub(crate) const fn is_resize_border(hit: u32) -> bool {
 +    matches!(
@@ -202,7 +202,7 @@ index 040c4e9ccfd5f3330d702fb000259d81866ab1aa..69729c230f6515bb2a777b6cf7c32378
 +    )
 +}
 +
-+/// Arke (#658): whether `at`, in client coordinates, is in the client area `client` (from
++/// RoyExplorer (#658): whether `at`, in client coordinates, is in the client area `client` (from
 +/// `GetClientRect`; right and bottom exclusive). Outside it is the window's frame, which the
 +/// system hit-tests (see `handle_hit_test_msg`).
 +pub(crate) const fn in_client_area(at: POINT, client: &RECT) -> bool {

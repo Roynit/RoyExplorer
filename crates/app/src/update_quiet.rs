@@ -9,9 +9,9 @@
 //! - Nothing pops up while it downloads; Settings > About shows one card that changes in place
 //!   (found, downloading, ready), never "available" with buttons. Once ready, the sidebar badge
 //!   says "Restart to update".
-//! - It goes in when Arke quits (tray Exit, or the last window closed without background mode),
+//! - It goes in when RoyExplorer quits (tray Exit, or the last window closed without background mode),
 //!   when Windows shuts down (the single exe only: an installer could be cut off halfway, so it
-//!   waits for the next start), and when Arke runs in the background with no window open: at once
+//!   waits for the next start), and when RoyExplorer runs in the background with no window open: at once
 //!   when the download finishes, [`AFTER_LAST_WINDOW`] after the last window closes, else once
 //!   nothing has been open or running for [`IDLE_MINUTES`] (also how an update waiting from before a restart goes in,
 //!   after a background start at sign-in). Never while a window is open or file operations run,
@@ -45,7 +45,7 @@ const RETRY_WAITS: [Duration; 3] = [
 pub(crate) const IDLE_MINUTES: u32 = 1;
 const MINUTE: Duration = Duration::from_mins(1);
 /// Wait after the last window closes before a downloaded update goes in, so a window opened
-/// again right away (closed by mistake, or a folder opened from elsewhere) doesn't find Arke
+/// again right away (closed by mistake, or a folder opened from elsewhere) doesn't find RoyExplorer
 /// restarting.
 pub(crate) const AFTER_LAST_WINDOW: Duration = Duration::from_mins(1);
 
@@ -64,7 +64,7 @@ pub(crate) enum Report {
 /// What starts once the update is in place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Launch {
-    /// Nothing: Arke is quitting, and its next start is the new version.
+    /// Nothing: RoyExplorer is quitting, and its next start is the new version.
     Nothing,
     /// The new version in the background, no window.
     Background,
@@ -76,7 +76,7 @@ pub(crate) enum Launch {
 pub(crate) enum Applied {
     /// The update is in place, or the installer runs on its own: quit now.
     Quit,
-    /// The installer runs and closes Arke itself; its exit code arrives here.
+    /// The installer runs and closes RoyExplorer itself; its exit code arrives here.
     Installer(update::SetupExit),
 }
 
@@ -94,7 +94,7 @@ pub(crate) trait Host: Send + Sync {
     /// Downloads `release` off the UI thread at low priority, continuing a partial download, and
     /// reports on `tx`; stops once `stop` is set.
     fn download(&self, release: Release, stop: Arc<AtomicBool>, tx: flume::Sender<Report>);
-    /// Whether the installer can run without Windows asking for approval (Arke is installed for
+    /// Whether the installer can run without Windows asking for approval (RoyExplorer is installed for
     /// this user, in a folder it can write to).
     fn installs_silently(&self) -> bool;
     /// Whether Windows is shutting down or signing out.
@@ -461,7 +461,7 @@ pub(crate) fn channel_changed(channel: Channel, cx: &mut App) -> bool {
     true
 }
 
-/// At startup: `file` was downloaded before Arke last quit and hasn't gone in yet (Windows shut
+/// At startup: `file` was downloaded before RoyExplorer last quit and hasn't gone in yet (Windows shut
 /// down, or the installer needed a start of its own). It waits for the next restart again, unless
 /// automatic updates were turned off or the channel no longer offers it.
 pub(crate) fn restore(file: PathBuf, cx: &mut App) {
@@ -504,14 +504,14 @@ pub(crate) fn restore(file: PathBuf, cx: &mut App) {
 
 // ───────────────────────── Applying ─────────────────────────
 
-/// Why Arke quits, for [`on_quit`].
+/// Why RoyExplorer quits, for [`on_quit`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum QuitReason {
     /// Tray Exit, or the last window closed without background mode: the update goes in.
     User = 1,
-    /// An update restarts Arke.
+    /// An update restarts RoyExplorer.
     Update = 2,
-    /// Asked by another process (the installer's `--quit`, the uninstaller) or by Remove Arke.
+    /// Asked by another process (the installer's `--quit`, the uninstaller) or by Remove RoyExplorer.
     Other = 3,
 }
 
@@ -532,18 +532,18 @@ pub(crate) fn quit_now(reason: QuitReason, cx: &mut App) {
     cx.quit();
 }
 
-/// Whether Arke was told to quit (tests: there `cx.quit` does nothing).
+/// Whether RoyExplorer was told to quit (tests: there `cx.quit` does nothing).
 #[cfg(test)]
 pub(crate) fn quit_noted() -> bool {
     QUIT_REASON.load(Ordering::Relaxed) != 0
 }
 
-/// Notes why Arke is about to quit.
+/// Notes why RoyExplorer is about to quit.
 pub(crate) fn note_quit(reason: QuitReason) {
     QUIT_REASON.store(reason as u8, Ordering::Relaxed);
 }
 
-/// The download to put in place when Arke quits.
+/// The download to put in place when RoyExplorer quits.
 fn to_apply(cx: &App) -> Option<PathBuf> {
     let ready = cx.try_global::<Quiet>().and_then(|q| q.ready.clone());
     match UpdateState::get(cx) {
@@ -557,7 +557,7 @@ fn to_apply(cx: &App) -> Option<PathBuf> {
     }
 }
 
-/// Arke is quitting (on every quit, also when Windows shuts down): put a downloaded update in
+/// RoyExplorer is quitting (on every quit, also when Windows shuts down): put a downloaded update in
 /// place so the next start is the new version.
 pub(crate) fn on_quit(cx: &mut App) {
     let host = host(cx);
@@ -583,7 +583,7 @@ pub(crate) fn on_quit(cx: &mut App) {
         return;
     }
     match host.apply(&file, Launch::Nothing) {
-        Ok(_) => log::info!("update: {} goes in as Arke quits", file.display()),
+        Ok(_) => log::info!("update: {} goes in as RoyExplorer quits", file.display()),
         Err(err) => log::warn!("update: couldn't put {} in place: {err}", file.display()),
     }
 }
@@ -669,13 +669,13 @@ fn background_failed(cx: &App) -> bool {
         .is_some_and(|q| q.background_failed)
 }
 
-/// Whether Arke is in the background with nothing open or running: no window, no file operation.
+/// Whether RoyExplorer is in the background with nothing open or running: no window, no file operation.
 fn quiet_background(cx: &App) -> bool {
     RESIDENT.load(Ordering::Relaxed) && cx.windows().is_empty() && !ops_running(cx)
 }
 
-/// An update downloaded in the background goes in now when Arke runs in the background with no
-/// window open and no file operation running, and Arke starts again in the background: the next
+/// An update downloaded in the background goes in now when RoyExplorer runs in the background with no
+/// window open and no file operation running, and RoyExplorer starts again in the background: the next
 /// window is the new version. Called when a download finishes and [`AFTER_LAST_WINDOW`] after the
 /// last window closes.
 /// Returns whether it went in; otherwise "Restart to update" stays as the fallback.
@@ -716,8 +716,8 @@ pub(crate) fn last_window_closed(cx: &mut App) {
     .detach();
 }
 
-/// Counts minutes with no window open while Arke runs in the background with an update ready;
-/// after [`IDLE_MINUTES`] (and no file operations) the update goes in and Arke starts again in
+/// Counts minutes with no window open while RoyExplorer runs in the background with an update ready;
+/// after [`IDLE_MINUTES`] (and no file operations) the update goes in and RoyExplorer starts again in
 /// the background. The fallback of [`apply_when_idle`] for a copy that was still running.
 fn watch_idle(cx: &mut App) {
     let q = state(cx);
@@ -825,7 +825,7 @@ impl Host for RealHost {
                 return false;
             };
             // Program Files (an all-users install) can't be written without approval.
-            let probe = dir.join(format!(".arke-update-{}", std::process::id()));
+            let probe = dir.join(format!(".royexplorer-update-{}", std::process::id()));
             let writable = std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -889,7 +889,7 @@ impl Host for RealHost {
     }
 }
 
-/// This thread at background priority: CPU, disk and memory, so a download never slows Arke or
+/// This thread at background priority: CPU, disk and memory, so a download never slows RoyExplorer or
 /// anything else down.
 fn background_priority() {
     if let Err(err) = crate::platform::sys::set_thread_background_priority() {

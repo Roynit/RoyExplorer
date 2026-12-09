@@ -8,20 +8,20 @@ it that way. [CONTRIBUTING.md](../CONTRIBUTING.md) has the ground rules for the 
 
 | Crate | What it holds | Depends on |
 | --- | --- | --- |
-| `arke-formats` | File formats Arke reads: Office Open XML, Markdown, EXIF, text encodings, highlighting, design files' thumbnails | nothing of Arke |
-| `arke-notes` | The changeset format and the changelogs (app and xtask) | nothing of Arke |
-| `arke-core` | The directory model, sorting, filtering, the index, archives, `wide()` | formats |
-| `arke-remote` | SFTP, WebDAV and phones behind the `Fs` trait | core |
-| `arke-ui` | The design system and GPUI widgets: theme, icons, motion, text input, popups | core |
-| `arke-platform` | What the app asks of the operating system, behind neutral types | core, remote |
-| `arke-indexd` | The optional search service (NTFS MFT and USN journal) | core |
-| `arke-app` | The app: windows, tabs, panes, settings, and the glue to the platform layer | all of the above |
+| `royexplorer-formats` | File formats RoyExplorer reads: Office Open XML, Markdown, EXIF, text encodings, highlighting, design files' thumbnails | nothing of RoyExplorer |
+| `royexplorer-notes` | The changeset format and the changelogs (app and xtask) | nothing of RoyExplorer |
+| `royexplorer-core` | The directory model, sorting, filtering, the index, archives, `wide()` | formats |
+| `royexplorer-remote` | SFTP, WebDAV and phones behind the `Fs` trait | core |
+| `royexplorer-ui` | The design system and GPUI widgets: theme, icons, motion, text input, popups | core |
+| `royexplorer-platform` | What the app asks of the operating system, behind neutral types | core, remote |
+| `royexplorer-indexd` | The optional search service (NTFS MFT and USN journal) | core |
+| `royexplorer-app` | The app: windows, tabs, panes, settings, and the glue to the platform layer | all of the above |
 
-`arke-app` is a library (`arke_app`); `arke.exe` is a `main.rs` that calls `arke_app::run`, so
+`royexplorer-app` is a library (`royexplorer_app`); `royexplorer.exe` is a `main.rs` that calls `royexplorer_app::run`, so
 tests and benchmarks use the same code.
 
-Dependencies only point down the table. Nothing depends on `arke-app`, and only `arke-app` and
-`arke-ui` depend on GPUI. Cargo enforces both: a crate can't name what it doesn't depend on.
+Dependencies only point down the table. Nothing depends on `royexplorer-app`, and only `royexplorer-app` and
+`royexplorer-ui` depend on GPUI. Cargo enforces both: a crate can't name what it doesn't depend on.
 
 GPUI and its Windows platform are patched copies of the crates.io packages in `third_party/`;
 the changes are kept as patch files there, and `cargo xtask gpui-patches check` compares the
@@ -29,8 +29,8 @@ copies with them ([third_party/README.md](../third_party/README.md)).
 
 ## The platform layer
 
-Everything that calls the operating system lives in `arke-platform`, one module per system
-(`arke_platform::windows`; Linux and macOS get theirs beside it). Its root modules (`types`,
+Everything that calls the operating system lives in `royexplorer-platform`, one module per system
+(`royexplorer_platform::windows`; Linux and macOS get theirs beside it). Its root modules (`types`,
 `error`, `paths`, `http`, `takeover`, `tray`, `menu_handler`) hold the neutral types every
 system shares.
 
@@ -48,11 +48,11 @@ passes it in. The text users see for a platform error is the app's: `PlatformErr
 `ShellError`, whose messages are in the app's locales.
 
 Code that only exists on Windows by nature (the uninstaller, the legacy tools, the menu and
-thumbnail host processes that keep shell extensions and decoders out of Arke) is declared under
-`#[cfg(windows)]` and may call `arke_platform::windows` directly. Everything else goes through the
+thumbnail host processes that keep shell extensions and decoders out of RoyExplorer) is declared under
+`#[cfg(windows)]` and may call `royexplorer_platform::windows` directly. Everything else goes through the
 facades, so a port adds modules instead of editing shared code.
 
-On systems Arke isn't ported to, the facades take stand-ins by the same names from
+On systems RoyExplorer isn't ported to, the facades take stand-ins by the same names from
 `crates/app/src/platform/unported.rs`: they find nothing, do nothing, or fail as unsupported, so
 the app builds there and shared code can't come to depend on Windows unnoticed. A port replaces
 them with a module of its own.
@@ -61,13 +61,13 @@ them with a module of its own.
 
 Use these instead of writing another copy:
 
-- `arke_core::wide(s)`: a NUL-terminated UTF-16 string for the Windows API.
-- `arke_platform::spawn_thread(name, f)`: a named background thread whose spawn failure is logged.
-- `arke_platform::paths`: Arke's folders under `%APPDATA%` and `%LOCALAPPDATA%`.
+- `royexplorer_core::wide(s)`: a NUL-terminated UTF-16 string for the Windows API.
+- `royexplorer_platform::spawn_thread(name, f)`: a named background thread whose spawn failure is logged.
+- `royexplorer_platform::paths`: RoyExplorer's folders under `%APPDATA%` and `%LOCALAPPDATA%`.
 
 ## Components
 
-`arke_ui::components` holds the controls every page draws the same way: `Button` (outlined,
+`royexplorer_ui::components` holds the controls every page draws the same way: `Button` (outlined,
 accent, quiet, subtle, danger; row and dialog sizes), `IconButton` (20, 24, 26 and 32 px),
 `Toggle` (a toolbar button that stays pressed), `Switch`, `Checkbox`, `Link`, `Card` (a settings
 or Properties card), `MenuRow`, `Dropdown` with its `DropdownOption`s (the list a select opens),
@@ -107,8 +107,8 @@ it can't be used; the others take `wash` under the pointer and `wash_strong` whi
   the theme; controls come from the components (a function named like a control draws one, or
   is on the list of those that stay local, with its reason); no source names one particular
   third-party program.
-- **CI:** the portable crates (`arke-core`, `arke-formats`, `arke-notes`, `arke-remote`,
-  `arke-platform`, and `arke-ui` with GPUI's Linux platform) and the app are also checked on
+- **CI:** the portable crates (`royexplorer-core`, `royexplorer-formats`, `royexplorer-notes`, `royexplorer-remote`,
+  `royexplorer-platform`, and `royexplorer-ui` with GPUI's Linux platform) and the app are also checked on
   Linux, so Windows-only code can't slip into shared code unnoticed. The app builds there on the
   platform layer's stand-ins (`platform/unported.rs`), which answer "unsupported"; its build
-  script stops on other systems unless `ARKE_UNPORTED=1` is set.
+  script stops on other systems unless `ROYEXPLORER_UNPORTED=1` is set.

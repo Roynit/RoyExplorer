@@ -1,4 +1,4 @@
-//! The file operations the app runs: copies and moves Arke has settled, with its own fast paths
+//! The file operations the app runs: copies and moves RoyExplorer has settled, with its own fast paths
 //! for what they can take and the copy engine for the rest, recycling and permanent deletes,
 //! and operations run as administrator; and how their parts' results and undo steps merge.
 
@@ -37,7 +37,7 @@ pub fn perform_undoable(
 }
 
 /// Runs a file operation with progress reported to `progress` instead of Windows'
-/// progress window. A copy or move Arke hasn't settled goes under the items' own names, and one
+/// progress window. A copy or move RoyExplorer hasn't settled goes under the items' own names, and one
 /// whose name is taken is refused ([`SettledOp::unchecked`]); Windows shows no conflict dialog.
 pub fn perform_tracked(
     op: &FileOp,
@@ -47,7 +47,7 @@ pub fn perform_tracked(
     if matches!(op, FileOp::Copy { .. } | FileOp::Move { .. }) {
         return perform_settled(&SettledOp::unchecked(op.clone()), owner, progress);
     }
-    // Permanent deletes are done by Arke (no Windows error UI, links removed without touching
+    // Permanent deletes are done by RoyExplorer (no Windows error UI, links removed without touching
     // their targets; see windows/purge.rs). Nothing to undo.
     if let FileOp::Delete {
         paths,
@@ -58,7 +58,7 @@ pub fn perform_tracked(
     }
     // Fast Recycle Bin: what it can take goes there directly, the rest through
     // the engine below (windows/fast_recycle.rs). Items too big for their drive's bin stay where they
-    // are and are reported, so Arke asks about deleting them permanently instead of Windows.
+    // are and are reported, so RoyExplorer asks about deleting them permanently instead of Windows.
     let mut fast = Vec::new();
     let mut too_big = Vec::new();
     let rest;
@@ -126,8 +126,8 @@ pub fn perform_tracked(
     (with_too_big(result, too_big), with_fast(undo, fast))
 }
 
-/// Runs a copy or move whose name conflicts Arke has settled with the user ([`SettledOp`]), with
-/// Arke's progress: every item lands where it says, the engine asks nothing, and a target taken by
+/// Runs a copy or move whose name conflicts RoyExplorer has settled with the user ([`SettledOp`]), with
+/// RoyExplorer's progress: every item lands where it says, the engine asks nothing, and a target taken by
 /// anything the user didn't choose to replace is refused ([`guard`](super::guard)). Same-volume
 /// renames and fast copies take what they can of the items going under their own names, as before.
 /// A move removes the folders it emptied by moving their items one by one into folders of the same
@@ -151,7 +151,7 @@ pub fn perform_settled(
     }
 }
 
-/// What undoes an operation that Arke did in part itself (`fast`) and in part through the
+/// What undoes an operation that RoyExplorer did in part itself (`fast`) and in part through the
 /// engine. Nothing when the engine's part went unrecorded: an undo of only some of the items
 /// would look like it undid the whole operation.
 fn with_fast(engine: EngineUndo, fast: Vec<PutBack>) -> Option<Undo> {
@@ -187,7 +187,7 @@ fn goes_on(first: &Result<OpOutcome, PlatformError>) -> bool {
     )
 }
 
-/// Runs the items of a settled copy or move through the engine, with Arke's progress (and as
+/// Runs the items of a settled copy or move through the engine, with RoyExplorer's progress (and as
 /// administrator when `elevate`). The files to replace need the engine to write over them without
 /// asking (`FOF_NOCONFIRMATION`), everything else to get a new name rather than a question if its
 /// name is taken after all (see [`settled_flags`](super::engine::settled_flags)): when both kinds
@@ -229,12 +229,12 @@ pub(super) fn engine_settled(
 /// may take.
 fn free_in(placed: &Placed, dest: &Path) -> bool {
     placed.landing == Landing::Free
-        && arke_core::path::key(&placed.folder) == arke_core::path::key(dest)
+        && royexplorer_core::path::key(&placed.folder) == royexplorer_core::path::key(dest)
 }
 
-/// A settled copy with fast copy on, or with items from WSL (windows/fast_copy.rs): Arke copies
+/// A settled copy with fast copy on, or with items from WSL (windows/fast_copy.rs): RoyExplorer copies
 /// what it can take of the items going under their own names into the destination, then the
-/// engine copies the rest, so whatever it renames sees Arke's copies. Failures and undo are
+/// engine copies the rest, so whatever it renames sees RoyExplorer's copies. Failures and undo are
 /// merged.
 fn copy_tracked(
     op: &SettledOp,
@@ -259,8 +259,8 @@ fn copy_tracked(
 /// Runs a part of a settled copy through the engine.
 type Engine<'a> = dyn FnMut(&SettledOp) -> (Result<OpOutcome, PlatformError>, EngineUndo) + 'a;
 
-/// The rest of [`copy_tracked`] once Arke copied what it could (`fast`, of the items `free`): the
-/// `engine` copies what Arke left and the `others`, then tries what Arke was refused
+/// The rest of [`copy_tracked`] once RoyExplorer copied what it could (`fast`, of the items `free`): the
+/// `engine` copies what RoyExplorer left and the `others`, then tries what RoyExplorer was refused
 /// ([`retry_denied`]).
 fn finish_copy(
     op: &SettledOp,
@@ -310,7 +310,7 @@ fn finish_copy(
 /// How many refused items the engine tries before the others ([`retry_denied`]).
 const TRY_FIRST: usize = 16;
 
-/// Has the `engine`, without administrator permission, copy what Windows refused Arke
+/// Has the `engine`, without administrator permission, copy what Windows refused RoyExplorer
 /// ([`fast_copy::Denied`], #993), and only that: each refused item into the folder it was going to,
 /// where nothing has its name. Permission is asked for only after this fails too. When it gets none
 /// of the first few through, permission really is missing, and the others are reported as they
@@ -353,7 +353,7 @@ fn retry_denied(
             EngineUndo::Unrecorded => created = None,
         }
         let tried = match tried {
-            // It couldn't start: what Arke was told is what to report.
+            // It couldn't start: what RoyExplorer was told is what to report.
             Err(error) if !matches!(error, PlatformError::Items { .. }) => {
                 log::info!("fast copy: Windows could not try the refused items: {error}");
                 Err(PlatformError::Items { failed: refused() })
@@ -407,12 +407,12 @@ fn move_tracked(
         let rest: std::collections::HashSet<String> = renamed
             .rest
             .iter()
-            .map(|p| arke_core::path::key(p))
+            .map(|p| royexplorer_core::path::key(p))
             .collect();
         left.extend(
             group
                 .into_iter()
-                .filter(|item| rest.contains(&arke_core::path::key(&item.source)))
+                .filter(|item| rest.contains(&royexplorer_core::path::key(&item.source)))
                 .cloned(),
         );
     }
@@ -431,7 +431,7 @@ fn move_tracked(
 fn remove_emptied(folders: &[PathBuf]) {
     let mut removed = Vec::new();
     for folder in folders {
-        match std::fs::remove_dir(arke_core::path::verbatim(folder)) {
+        match std::fs::remove_dir(royexplorer_core::path::verbatim(folder)) {
             Ok(()) => removed.push(shell_notify::Change::Removed {
                 path: folder.clone(),
                 is_dir: true,
@@ -449,7 +449,7 @@ fn with_too_big(
     result: Result<OpOutcome, PlatformError>,
     too_big: Vec<PathBuf>,
 ) -> Result<OpOutcome, PlatformError> {
-    use arke_core::failure::FailReason;
+    use royexplorer_core::failure::FailReason;
     let big = too_big
         .into_iter()
         .map(|path| ItemFailure::new(path, FailReason::TooBigForBin, String::new()))
@@ -480,7 +480,7 @@ pub(super) fn with_failures(
 /// that permission (UAC) once, before anything runs, and the copy engine then runs in an elevated
 /// server (`engine::Elevated`); a "no" comes back as a cancel. The engine shows no window of its
 /// own (`FOF_NO_UI`): progress goes to `progress`, and setting `progress.cancel` stops it before
-/// the next item, as for any operation Arke tracks. Arke has settled every name conflict
+/// the next item, as for any operation RoyExplorer tracks. RoyExplorer has settled every name conflict
 /// ([`SettledOp`]); a name taken after that stops the operation instead of being replaced
 /// ([`guard`](super::guard)). Items too big for the Recycle Bin stay where they are and are
 /// reported, as in [`perform_tracked`]. Nothing is recorded to undo: putting the items back would
@@ -569,7 +569,7 @@ fn put_back(from: &Path, now: &Path) -> Option<PutBack> {
 mod tests {
     use std::fs;
 
-    use arke_core::failure::FailReason;
+    use royexplorer_core::failure::FailReason;
     use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES};
 
     use super::*;
@@ -590,7 +590,7 @@ mod tests {
     impl Place {
         fn new() -> Self {
             let dir = tempfile::Builder::new()
-                .prefix("arke-test-refused-")
+                .prefix("royexplorer-test-refused-")
                 .tempdir()
                 .unwrap();
             fs::create_dir(dir.path().join("src")).unwrap();
@@ -634,10 +634,10 @@ mod tests {
         engine_settled(part, None, &Arc::new(OpProgress::default()), false)
     }
 
-    /// #993: what Arke alone is refused goes through Windows, only that, and the copy ends as if
+    /// #993: what RoyExplorer alone is refused goes through Windows, only that, and the copy ends as if
     /// nothing had happened: complete, dated, and undone by its top-level copies in order.
     #[test]
-    fn what_arke_is_refused_windows_copies() {
+    fn what_royexplorer_is_refused_windows_copies() {
         let at = Place::new();
         let inner = format!(r"tree\sub\{REFUSED}.txt");
         let folder = format!(r"tree\{REFUSED}-folder\deep\b.txt");
@@ -758,7 +758,7 @@ mod tests {
         assert_eq!(undo, Some(Undo::Remove(vec![at.dst("a.txt")])));
     }
 
-    /// When the engine didn't take the progress sink, an operation it shared with Arke's own
+    /// When the engine didn't take the progress sink, an operation it shared with RoyExplorer's own
     /// fast path is not offered for undo, not even the fast part; recorded parts still merge.
     #[test]
     fn unrecorded_engine_part_makes_the_operation_not_undoable() {

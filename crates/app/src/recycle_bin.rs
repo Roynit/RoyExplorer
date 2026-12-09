@@ -1,8 +1,8 @@
-//! Recycle Bin (Arke's own page, opened from the sidebar in place of the pane).
+//! Recycle Bin (RoyExplorer's own page, opened from the sidebar in place of the pane).
 //!
 //! Lists the recycle bins of all drives: name, original location, deletion date, size. Restore or
 //! permanently delete the selection, restore all, or empty. Permanent delete always asks first
-//! (Arke's own dialog) and then runs as Arke's own operation, with no Windows dialogs: progress and
+//! (RoyExplorer's own dialog) and then runs as RoyExplorer's own operation, with no Windows dialogs: progress and
 //! Cancel in a toast, listed in the operation center, items that fail named in an error toast while
 //! the rest go. Name conflicts on restore are left to Windows. Listing, restore and delete run in
 //! the background.
@@ -40,10 +40,10 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use arke_core::filetype::{FileKind, kind_for_extension};
-use arke_core::filter::FieldMatch;
-use arke_core::format::{format_count, format_size};
-use arke_core::{Entry, EntryKind};
+use royexplorer_core::filetype::{FileKind, kind_for_extension};
+use royexplorer_core::filter::FieldMatch;
+use royexplorer_core::format::{format_count, format_size};
+use royexplorer_core::{Entry, EntryKind};
 
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -354,7 +354,7 @@ impl gpui::Global for Running {}
 
 /// The items cut on the page (#739), for as long as the clipboard is the one they were cut to
 /// (`seq`). The clipboard holds only their names, as text, so another program has nothing to
-/// paste wrongly (the `$R` files it could take have other names); a folder of Arke that pastes
+/// paste wrongly (the `$R` files it could take have other names); a folder of RoyExplorer that pastes
 /// while the clipboard is still this one moves them out of the bin into it
 /// (`Explorer::paste_files`).
 #[derive(Clone)]
@@ -1312,7 +1312,7 @@ impl RecycleBin {
     }
 
     /// Ctrl+X, or Cut in the menu: the selection waits to be pasted into a folder, which restores
-    /// it there (#739). The clipboard gets the names as text, so only Arke's folders paste them.
+    /// it there (#739). The clipboard gets the names as text, so only RoyExplorer's folders paste them.
     fn cut_chosen(&mut self, cx: &mut Context<Self>) {
         self.menu = None;
         let items = self.chosen();
@@ -1430,7 +1430,7 @@ impl RecycleBin {
 
     /// Enter: the question asked, or else the item's menu (Restore, its original location,
     /// Delete permanently), so Enter on a deleted item does something a screen reader user can
-    /// follow (#795). File Explorer shows the item's properties; Arke has no such page for a
+    /// follow (#795). File Explorer shows the item's properties; RoyExplorer has no such page for a
     /// deleted item, and its menu holds everything that can be done with one.
     fn confirm(&mut self, cx: &mut Context<Self>) {
         if let Some(ask) = self.ask.take() {
@@ -1449,7 +1449,7 @@ impl RecycleBin {
     }
 
     /// Restore or permanently delete in the background, then reload and report the count in the
-    /// command bar. A permanent delete is Arke's own (no Windows dialogs): it is listed in the
+    /// command bar. A permanent delete is RoyExplorer's own (no Windows dialogs): it is listed in the
     /// operation center and shows a progress toast with Cancel; failures stay in an error toast.
     ///
     /// A restore with a folder (`to`) moves the items there instead of back where they were
@@ -1579,7 +1579,7 @@ fn purge_tally(origins: &[PathBuf], failed: &[ItemFailure]) -> (usize, usize) {
         .filter(|origin| {
             failed
                 .iter()
-                .any(|f| arke_core::path::is_within(&f.path, origin))
+                .any(|f| royexplorer_core::path::is_within(&f.path, origin))
         })
         .count();
     (origins.len() - held, held)
@@ -2156,7 +2156,8 @@ impl RecycleBin {
             .show_thumbnails;
         let icon = f32::from(theme::icon());
         let icon_px = crate::media::icon_source_px(icon, self.scale);
-        let thumb_px = thumbnails.then(|| arke_core::thumbs::source_size(icon, self.scale.max(1.)));
+        let thumb_px =
+            thumbnails.then(|| royexplorer_core::thumbs::source_size(icon, self.scale.max(1.)));
         let keys: Vec<Option<MediaKey>> = range
             .clone()
             .map(|row| {
@@ -2572,7 +2573,7 @@ mod tests {
         let failure = |path: &str| {
             ItemFailure::new(
                 PathBuf::from(path),
-                arke_core::failure::FailReason::StillBusy,
+                royexplorer_core::failure::FailReason::StillBusy,
                 String::new(),
             )
         };

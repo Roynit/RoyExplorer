@@ -166,7 +166,7 @@ fn space_opens_quick_look_with_text_preview(cx: &mut TestAppContext) {
             v.preview.read(cx).shown().map(|p| &p.body),
             Some(PreviewBody::Markdown(doc, _)) if matches!(
                 doc.blocks.first(),
-                Some(arke_core::markdown::Block::Heading { level: 1, text }) if text.text == "Title"
+                Some(royexplorer_core::markdown::Block::Heading { level: 1, text }) if text.text == "Title"
             )
         )
     });

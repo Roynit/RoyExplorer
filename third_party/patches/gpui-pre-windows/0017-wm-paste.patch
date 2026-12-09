@@ -6,7 +6,7 @@ index 69729c230f6515bb2a777b6cf7c32378acc8e03d..0bf395f1e1ceac46f60da6aac0aab572
              WM_SYSKEYUP => self.handle_syskeyup_msg(wparam, lparam),
              WM_KEYUP => self.handle_keyup_msg(wparam, lparam),
              WM_CHAR => self.handle_char_msg(wparam),
-+            // Arke: clipboard managers that paste by sending `WM_PASTE` (see `handle_paste_msg`).
++            // RoyExplorer: clipboard managers that paste by sending `WM_PASTE` (see `handle_paste_msg`).
 +            WM_PASTE => self.handle_paste_msg(),
              WM_IME_STARTCOMPOSITION => self.handle_ime_position(handle),
              WM_IME_COMPOSITION => self.handle_ime_composition(handle, lparam),
@@ -15,7 +15,7 @@ index 69729c230f6515bb2a777b6cf7c32378acc8e03d..0bf395f1e1ceac46f60da6aac0aab572
          Some(0)
      }
  
-+    /// Arke: `WM_PASTE` (what a clipboard manager sends to paste an item it just put on the
++    /// RoyExplorer: `WM_PASTE` (what a clipboard manager sends to paste an item it just put on the
 +    /// clipboard, instead of typing Ctrl+V) is delivered as a Ctrl+V key press, so the focused
 +    /// element pastes as it does for the keyboard: text in a text box, files in the file list.
 +    /// Without this, `DefWindowProc` drops it, since the window has no edit control.
@@ -32,7 +32,7 @@ index 69729c230f6515bb2a777b6cf7c32378acc8e03d..0bf395f1e1ceac46f60da6aac0aab572
 +
      fn handle_mouse_activate_msg(&self, lparam: LPARAM) -> isize {
          if self.popup {
-             // Arke: clicking a menu leaves focus in the window it belongs to.
+             // RoyExplorer: clicking a menu leaves focus in the window it belongs to.
 @@ -1919,6 +1936,16 @@ where
      }
  }
@@ -59,7 +59,7 @@ index 69729c230f6515bb2a777b6cf7c32378acc8e03d..0bf395f1e1ceac46f60da6aac0aab572
      use windows::Win32::Foundation::{POINT, RECT};
      use windows::Win32::UI::WindowsAndMessaging::*;
  
-+    /// `WM_PASTE` is the key press Ctrl+V: that is what Arke's paste bindings match.
++    /// `WM_PASTE` is the key press Ctrl+V: that is what RoyExplorer's paste bindings match.
 +    #[test]
 +    fn wm_paste_is_ctrl_v() {
 +        let keystroke = paste_keystroke();

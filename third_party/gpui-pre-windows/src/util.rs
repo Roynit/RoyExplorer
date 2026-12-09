@@ -193,7 +193,7 @@ pub(crate) fn configure_dwm_dark_mode(
             WindowAppearance::Light | WindowAppearance::VibrantLight => false.into(),
         }
     };
-    // Arke: the attribute differs by build, and a build that has none answers with an invalid
+    // RoyExplorer: the attribute differs by build, and a build that has none answers with an invalid
     // parameter error, which was logged for every window that opened (#909).
     let Some(attribute) = dark_mode_attribute(windows_build_number()) else {
         return;
@@ -209,12 +209,12 @@ pub(crate) fn configure_dwm_dark_mode(
     }
 }
 
-/// Arke: the first build whose `DWMWA_USE_IMMERSIVE_DARK_MODE` is attribute 20 (Windows 10 20H1).
+/// RoyExplorer: the first build whose `DWMWA_USE_IMMERSIVE_DARK_MODE` is attribute 20 (Windows 10 20H1).
 const DARK_MODE_ATTRIBUTE_20_BUILD: u32 = 18985;
-/// Arke: the first build with a dark frame at all (Windows 10 1809), where it is attribute 19.
+/// RoyExplorer: the first build with a dark frame at all (Windows 10 1809), where it is attribute 19.
 const DARK_MODE_ATTRIBUTE_19_BUILD: u32 = 17763;
 
-/// Arke: the attribute that asks DWM for a dark window frame on `build`, or `None` for a build
+/// RoyExplorer: the attribute that asks DWM for a dark window frame on `build`, or `None` for a build
 /// that cannot (Windows 10 before 1809), where asking only fails.
 fn dark_mode_attribute(build: u32) -> Option<DWMWINDOWATTRIBUTE> {
     if build >= DARK_MODE_ATTRIBUTE_20_BUILD {
@@ -227,7 +227,7 @@ fn dark_mode_attribute(build: u32) -> Option<DWMWINDOWATTRIBUTE> {
     }
 }
 
-/// Arke: the Windows build number, read once. 0 when it can't be read.
+/// RoyExplorer: the Windows build number, read once. 0 when it can't be read.
 fn windows_build_number() -> u32 {
     static BUILD: OnceLock<u32> = OnceLock::new();
     *BUILD.get_or_init(|| {

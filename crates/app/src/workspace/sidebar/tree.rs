@@ -8,11 +8,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use arke_core::filetype::FileKind;
 use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, Context, MouseButton, MouseDownEvent, Pixels,
     SharedString, div, prelude::*, relative, svg,
 };
+use royexplorer_core::filetype::FileKind;
 use rust_i18n::t;
 
 use super::sections::{section_id, section_rule};
@@ -188,7 +188,8 @@ impl Tree {
             let at = list
                 .iter()
                 .position(|d| {
-                    arke_core::sort::natural_cmp(&key(d), &name) == std::cmp::Ordering::Greater
+                    royexplorer_core::sort::natural_cmp(&key(d), &name)
+                        == std::cmp::Ordering::Greater
                 })
                 .unwrap_or(list.len());
             let mut next: Vec<PathBuf> = list.to_vec();
@@ -467,8 +468,8 @@ impl Sidebar {
                     d.tooltip(move |_, cx| {
                         let text = t!(
                             "home.space",
-                            free = arke_core::format::format_size(free),
-                            total = arke_core::format::format_size(total)
+                            free = royexplorer_core::format::format_size(free),
+                            total = royexplorer_core::format::format_size(total)
                         );
                         cx.new(|_| Tooltip(text.into_owned().into())).into()
                     })
@@ -755,7 +756,7 @@ impl Sidebar {
         let space = space.filter(|&(_, total)| total > 0).map(|(free, total)| {
             let used = 1. - free as f32 / total as f32;
             DriveSpace {
-                free: arke_core::format::format_size(free),
+                free: royexplorer_core::format::format_size(free),
                 used: used.clamp(0., 1.),
                 bytes: (free, total),
             }
@@ -797,7 +798,7 @@ fn parse_tree_key(key: &str) -> Option<(bool, usize, PathBuf)> {
     Some((favorite, depth.parse().ok()?, PathBuf::from(path)))
 }
 
-fn has_subfolder(fs: &dyn arke_core::Fs, dir: &Path) -> bool {
+fn has_subfolder(fs: &dyn royexplorer_core::Fs, dir: &Path) -> bool {
     fs.read_dir(dir).is_ok_and(|iter| {
         iter.filter_map(Result::ok)
             .any(|e| e.is_dir_like() && !e.is_hidden())
@@ -818,16 +819,16 @@ fn child_name(path: &Path) -> String {
 /// checked when `local`: network paths can be slow). A server (`\\nas`) has no folder to list:
 /// `probe` says what it shares (#938). Runs on a background thread.
 fn list_subfolders(
-    fs: &dyn arke_core::Fs,
-    probe: Option<&dyn arke_core::net::NetProbe>,
+    fs: &dyn royexplorer_core::Fs,
+    probe: Option<&dyn royexplorer_core::net::NetProbe>,
     dir: &Path,
     local: bool,
 ) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let entries: Vec<arke_core::Entry> =
-        if let Some((probe, server)) = probe.zip(arke_core::net::share_server(dir)) {
+    let entries: Vec<royexplorer_core::Entry> =
+        if let Some((probe, server)) = probe.zip(royexplorer_core::net::share_server(dir)) {
             probe
                 .shares(server)
-                .map_or_default(|shares| arke_core::net::share_entries(&shares))
+                .map_or_default(|shares| royexplorer_core::net::share_entries(&shares))
         } else {
             fs.read_dir(dir)
                 .map_or_default(|iter| iter.filter_map(Result::ok).collect())
@@ -835,12 +836,12 @@ fn list_subfolders(
     let mut dirs: Vec<PathBuf> = entries
         .into_iter()
         .filter(|e| e.is_dir_like() && !e.is_hidden())
-        .map(|e| arke_core::remote::canonical(dir.join(&*e.name)))
+        .map(|e| royexplorer_core::remote::canonical(dir.join(&*e.name)))
         .take(TREE_MAX_CHILDREN)
         .collect();
     // Same case-insensitive natural order as the file list.
     dirs.sort_by(|a, b| {
-        arke_core::sort::natural_cmp(
+        royexplorer_core::sort::natural_cmp(
             &display_name(a).to_lowercase(),
             &display_name(b).to_lowercase(),
         )
@@ -902,7 +903,7 @@ fn follow_chain(places: &[Place], here: &Path, mapped: bool) -> Vec<PathBuf> {
 
 /// Sidebar label of a saved remote location: the folder and its server, or just the server.
 fn remote_label(url: &Path) -> String {
-    let Some(url) = arke_core::remote::RemoteUrl::from_path(url) else {
+    let Some(url) = royexplorer_core::remote::RemoteUrl::from_path(url) else {
         return url.display().to_string();
     };
     match url.name() {
@@ -941,7 +942,7 @@ pub(in crate::workspace) fn place_default_name(
         .then(|| remote_label(path))
 }
 
-/// Button next to the Network header: opens Arke's "Add network location" dialog.
+/// Button next to the Network header: opens RoyExplorer's "Add network location" dialog.
 fn map_drive_button(cx: &mut Context<Sidebar>) -> impl IntoElement + use<> {
     IconButton::new(
         "map-network-drive",
@@ -1064,7 +1065,7 @@ impl Workspace {
             .collect();
         let new: Vec<PathBuf> = new
             .iter()
-            .map(|n| arke_core::remote::canonical(dir.join(&**n)))
+            .map(|n| royexplorer_core::remote::canonical(dir.join(&**n)))
             .collect();
         self.tree_folders_changed(&gone, &new, cx);
     }
@@ -1335,14 +1336,14 @@ mod tests {
     /// and the printer ones.
     #[test]
     fn a_server_opens_to_its_shares() {
-        use arke_core::net::{NetProbe, Share};
+        use royexplorer_core::net::{NetProbe, Share};
         struct Nas;
         impl NetProbe for Nas {
             fn unc(&self, _: &Path) -> Option<PathBuf> {
                 None
             }
-            fn reach(&self, _: &str) -> arke_core::net::Reach {
-                arke_core::net::Reach::Up
+            fn reach(&self, _: &str) -> royexplorer_core::net::Reach {
+                royexplorer_core::net::Reach::Up
             }
             fn shares(&self, server: &str) -> std::io::Result<Vec<Share>> {
                 assert_eq!(server, "nas");
@@ -1358,7 +1359,7 @@ mod tests {
                 ])
             }
         }
-        let fs = arke_core::fake::FakeFs::new();
+        let fs = royexplorer_core::fake::FakeFs::new();
         let list = |dir: &str| list_subfolders(fs.as_ref(), Some(&Nas), Path::new(dir), false).0;
         assert_eq!(
             list(r"\\nas"),

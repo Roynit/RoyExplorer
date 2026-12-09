@@ -1,4 +1,4 @@
-//! Network location dialogs, drawn by Arke in place of the Windows credential prompt and Map
+//! Network location dialogs, drawn by RoyExplorer in place of the Windows credential prompt and Map
 //! Network Drive wizard.
 //!
 //! Kinds:
@@ -10,7 +10,7 @@
 //!
 //! The password lives only in this dialog's input and the one call that submits it: never logged,
 //! never in settings, not copyable. With "Remember" checked it goes to Windows Credential Manager
-//! (same as the Windows prompt); Arke stores nothing. Connecting runs in the background and errors
+//! (same as the Windows prompt); RoyExplorer stores nothing. Connecting runs in the background and errors
 //! are shown in the dialog for another try. SMB connections last for this sign-in only (no
 //! "reconnect at sign-in"); the dialog can hand off to the Windows dialog for that.
 //!
@@ -21,12 +21,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use arke_core::remote::{RemoteUrl, Scheme};
-use arke_remote::{HostKey, RemoteError, Remotes};
 use gpui::{
     App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyBinding,
     SharedString, Subscription, Window, actions, div, prelude::*, svg,
 };
+use royexplorer_core::remote::{RemoteUrl, Scheme};
+use royexplorer_remote::{HostKey, RemoteError, Remotes};
 use rust_i18n::t;
 
 use crate::a11y::A11yExt as _;
@@ -455,7 +455,9 @@ impl NetDialog {
         let trust = self
             .pending_key
             .take()
-            .filter(|p| p.key.host == arke_remote::known_hosts::host_pattern(&url.host, url.port))
+            .filter(|p| {
+                p.key.host == royexplorer_remote::known_hosts::host_pattern(&url.host, url.port)
+            })
             .map(|p| p.key);
         // The user said "Allow for this location" for exactly this server (editing the address
         // in the meantime asks again).

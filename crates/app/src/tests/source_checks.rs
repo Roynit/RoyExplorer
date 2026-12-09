@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Design system check: outside `theme.rs` (arke-ui), no literal colors or ad hoc radii, shadows,
+/// Design system check: outside `theme.rs` (royexplorer-ui), no literal colors or ad hoc radii, shadows,
 /// font sizes or Tailwind-style spacing shortcuts, in the app or the widgets. Everything goes
 /// through `theme` tokens. Test code (`tests.rs`, `tests/`) is exempt.
 #[test]
@@ -156,7 +156,7 @@ fn ui_text_comes_from_locales() {
                 counted_key_next = code.trim_end().ends_with("tn!(");
             }
         }
-        // arke-ui and arke-platform have no strings of their own: the app hands them the few
+        // royexplorer-ui and royexplorer-platform have no strings of their own: the app hands them the few
         // they show, and words the platform's errors itself.
         if dir.join("locales").is_dir() {
             read_locale_keys(&dir.join("locales"), &mut defined);
@@ -198,11 +198,11 @@ fn ui_text_comes_from_locales() {
 }
 
 /// Layer checks over every crate's source (`crates/*/src`, `tools/*/src`):
-/// 1. The app reaches the operating system through `arke-platform` or its own `platform/` glue:
+/// 1. The app reaches the operating system through `royexplorer-platform` or its own `platform/` glue:
 ///    elsewhere it names neither the `windows` crate nor `platform::windows`, so a port to another
 ///    system has one place to look. Modules that only exist on Windows are listed as exceptions.
 /// 2. Modules are `foo.rs` beside `foo/`: no `#[path]` (`mod_module_files` rules out `mod.rs`).
-/// 3. NUL-terminated UTF-16 for the Windows API comes from `arke_core::wide`, not another copy.
+/// 3. NUL-terminated UTF-16 for the Windows API comes from `royexplorer_core::wide`, not another copy.
 /// 4. Nothing starts PowerShell but "Open in Terminal": it is slow to start, and some antivirus
 ///    blocks it, which failed tests that used it to hold a file open.
 #[test]
@@ -239,7 +239,7 @@ fn code_stays_in_its_layer() {
                 problems.push(format!("{name}:{} {why}: {}", no + 1, line.trim()));
             };
             if shared_app && names_windows_crate(code) {
-                problem("the windows crate outside platform/: call arke-platform");
+                problem("the windows crate outside platform/: call royexplorer-platform");
             }
             if shared_app && code.contains("platform::windows::") {
                 problem("platform::windows outside platform/: add a neutral facade");
@@ -264,7 +264,7 @@ fn code_stays_in_its_layer() {
             if name != "core/wide.rs"
                 && (copy || (code.contains("fn wide(") && code.contains("Vec<u16>")))
             {
-                problem("a copy of wide(): use arke_core::wide");
+                problem("a copy of wide(): use royexplorer_core::wide");
             }
             utf16_before = utf16;
         }
@@ -427,7 +427,7 @@ const WORDS: &[&str] = &[
 /// What a function that draws returns.
 const ELEMENTS: &[&str] = &["Div", "AnyElement", "IntoElement", "Stateful", "Svg"];
 
-/// Controls come from `arke_ui::components` (`docs/design.md`): a function in the app named like
+/// Controls come from `royexplorer_ui::components` (`docs/design.md`): a function in the app named like
 /// a control (`...button`, `...toggle`, `...switch`, `...checkbox`, `...card`, `...chip`,
 /// `...menu_row`, `...dialog_button`, `...keycap`, `...segment`) that returns an element draws
 /// one of the components, or is listed in `STAYS_LOCAL` with the reason it stays local. A new
@@ -481,7 +481,7 @@ fn controls_come_from_the_components() {
             let body = lines[opens + 1..closes].join("\n");
             if !COMPONENTS.iter().any(|c| body.contains(c)) {
                 problems.push(format!(
-                    "app/{name}:{} {function}: draw it with arke_ui::components, or list it in \
+                    "app/{name}:{} {function}: draw it with royexplorer_ui::components, or list it in \
                      STAYS_LOCAL with the reason it stays local",
                     no + 1
                 ));
@@ -517,7 +517,7 @@ fn control_fn_name<'a>(code: &'a str, words: &[&str]) -> Option<&'a str> {
     (declares && words.iter().any(|w| name.contains(w))).then_some(name)
 }
 
-/// Arke's code isn't written for one third party: no source, tests included, names a particular
+/// RoyExplorer's code isn't written for one third party: no source, tests included, names a particular
 /// sync client or office suite, let alone checks for one by name (a sync provider's name, a
 /// ProgID). What a fix does for one program it does for every program that behaves the same way
 /// (#319). The names are spelled in pieces so that this file doesn't name them either.
@@ -836,7 +836,7 @@ const SHARED_STATE: &[(&str, &str)] = &[
     ("platform/windows.rs LOGGED", "log-once guard; never drawn"),
     (
         "platform/windows.rs UNELEVATED",
-        "whether Arke runs elevated, read once",
+        "whether RoyExplorer runs elevated, read once",
     ),
     (
         "platform/windows/folder_com.rs LAST_CALL_MS",
@@ -864,7 +864,7 @@ const SHARED_STATE: &[(&str, &str)] = &[
     ),
     (
         "platform/windows/remote_clip.rs ON_CLIPBOARD",
-        "Arke's data object on the clipboard; never drawn",
+        "RoyExplorer's data object on the clipboard; never drawn",
     ),
     (
         "platform/windows/remote_clip.rs PLACED",
@@ -1030,7 +1030,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "thumb_host.rs STATE",
         "thumbnail helper process handle; never drawn",
     ),
-    ("update.rs FOUND", "how Arke was installed, read once"),
+    (
+        "update.rs FOUND",
+        "how RoyExplorer was installed, read once",
+    ),
     (
         "update.rs JUST_UPDATED",
         "this process is the new version; read at startup",
@@ -1697,7 +1700,7 @@ const TEST_HOOKS: &[(&str, &str)] = &[
         "app/workspace/whats_new_page.rs whats_new_for_test",
         REACHES,
     ),
-    // Stands in for security software that refuses Arke's own copy of a file.
+    // Stands in for security software that refuses RoyExplorer's own copy of a file.
     ("platform/windows/fast_copy.rs refuse_for_test", SETS_UP),
     ("ui/motion.rs force_for_test", SETS_UP),
     ("ui/motion.rs set_playing_for_test", MOTION),

@@ -18,11 +18,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
-use arke_core::failure::FailReason;
-use arke_core::remote::RemoteUrl;
-use arke_core::{Entry, EntryKind};
-use arke_remote::{RemoteError, Remotes, TransferSink};
 use parking_lot::Mutex;
+use royexplorer_core::failure::FailReason;
+use royexplorer_core::remote::RemoteUrl;
+use royexplorer_core::{Entry, EntryKind};
+use royexplorer_remote::{RemoteError, Remotes, TransferSink};
 use rust_i18n::t;
 
 use crate::shell::WindowRef;
@@ -71,9 +71,9 @@ pub(crate) fn free_name(name: &str, is_dir: bool, taken: &HashSet<String>) -> St
     let exists = |n: &str| taken.contains(n);
     match name.rsplit_once('.') {
         Some((stem, ext)) if !is_dir && !stem.is_empty() => {
-            arke_core::path::unique_file_name(stem, ext, exists)
+            royexplorer_core::path::unique_file_name(stem, ext, exists)
         }
-        _ => arke_core::path::unique_name(name, exists),
+        _ => royexplorer_core::path::unique_name(name, exists),
     }
 }
 
@@ -173,7 +173,7 @@ fn download_tree(
 fn own_place(entry: &Entry, dir: &Path, taken: &mut HashSet<String>) -> PathBuf {
     loop {
         let name = free_name(
-            &arke_remote::hub::local_name(&entry.name),
+            &royexplorer_remote::hub::local_name(&entry.name),
             entry.is_dir_like(),
             taken,
         );
@@ -236,7 +236,7 @@ fn beside(url: &RemoteUrl, what: &str) -> Result<RemoteUrl, RemoteError> {
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
     let folder = url.parent().ok_or(RemoteError::NotFound)?;
-    Ok(folder.join(&format!("arke-{what}-{stamp}-{n}.tmp")))
+    Ok(folder.join(&format!("royexplorer-{what}-{stamp}-{n}.tmp")))
 }
 
 /// Puts `new`, already on the server, in the place of what is at `url`. That is renamed out of
@@ -251,7 +251,7 @@ fn swap_in(remotes: &Remotes, new: &RemoteUrl, url: &RemoteUrl) -> Result<(), Re
         return Err(e);
     }
     // Not stopped by a cancel: half of the old folder would stay under its odd name.
-    remotes.delete(&old, &arke_remote::hub::NoProgress)
+    remotes.delete(&old, &royexplorer_remote::hub::NoProgress)
 }
 
 /// Writes to `url` with `put`; with something there to replace (`replace`), to a name beside it
@@ -269,7 +269,7 @@ fn put_remote(
     let result = put(&part).and_then(|whole| swap_in(remotes, &part, url).map(|()| whole));
     if result.is_err() {
         // Nothing there any more when it took its place.
-        let _ = remotes.delete(&part, &arke_remote::hub::NoProgress);
+        let _ = remotes.delete(&part, &royexplorer_remote::hub::NoProgress);
     }
     result
 }
@@ -399,7 +399,7 @@ pub(crate) fn list_virtual(remotes: &Remotes, sources: &[PathBuf]) -> Result<Lis
         let url = remote(source).ok_or(RemoteError::NotFound)?;
         let entry = remotes.stat(&url)?;
         let name = free_name(
-            &arke_remote::hub::local_name(&entry.name),
+            &royexplorer_remote::hub::local_name(&entry.name),
             entry.is_dir_like(),
             &taken,
         );
@@ -451,7 +451,7 @@ fn list_tree(
             });
             for child in remotes.list(url)? {
                 let name = free_name(
-                    &arke_remote::hub::local_name(&child.name),
+                    &royexplorer_remote::hub::local_name(&child.name),
                     child.is_dir_like(),
                     &taken,
                 );
@@ -601,7 +601,7 @@ const CACHE_MAX_AGE: Duration = Duration::from_hours(24);
 /// Deletes what earlier runs left in the download cache `dir` (#529): staging folders older
 /// than [`CACHE_MAX_AGE`] (copies made for the clipboard or a drag out), and downloaded copies
 /// (opened files, previews) not used for as long and not open in a program now. Only touches
-/// the folders Arke makes there. Background thread.
+/// the folders RoyExplorer makes there. Background thread.
 pub(crate) fn prune_cache(dir: &Path, now: SystemTime) {
     let Ok(read) = std::fs::read_dir(dir) else {
         return;
@@ -697,31 +697,31 @@ fn in_use(path: &Path) -> bool {
 /// HTTP that always fails (WinHTTP unavailable, tests).
 struct NoHttp;
 
-impl arke_remote::dav::Transport for NoHttp {
+impl royexplorer_remote::dav::Transport for NoHttp {
     fn send(
         &self,
-        _: arke_remote::dav::Request<'_>,
+        _: royexplorer_remote::dav::Request<'_>,
         _: &mut dyn std::io::Write,
-        _: arke_remote::dav::Progress<'_>,
+        _: royexplorer_remote::dav::Progress<'_>,
     ) -> Result<u16, RemoteError> {
         Err(RemoteError::Server("HTTP is unavailable".into()))
     }
 }
 
-/// The app's remote hub: host keys in `%APPDATA%\Arke\known_hosts`, downloads
-/// under `%TEMP%\Arke\remote`, passwords in Credential Manager. Applies the saved locations' key
+/// The app's remote hub: host keys in `%APPDATA%\RoyExplorer\known_hosts`, downloads
+/// under `%TEMP%\RoyExplorer\remote`, passwords in Credential Manager. Applies the saved locations' key
 /// files. Touches no network.
 pub(crate) fn start(
     store: &gpui::Entity<crate::settings::SettingsStore>,
     cx: &gpui::App,
 ) -> Arc<Remotes> {
     let known_hosts = crate::paths::known_hosts_file();
-    let transport: Arc<dyn arke_remote::dav::Transport> =
+    let transport: Arc<dyn royexplorer_remote::dav::Transport> =
         match crate::platform::sys::webdav_transport() {
             Some(http) => http,
             None => Arc::new(NoHttp),
         };
-    let remotes = Remotes::new(arke_remote::RemotesConfig {
+    let remotes = Remotes::new(royexplorer_remote::RemotesConfig {
         known_hosts,
         cache_dir: crate::paths::remote_cache_dir(),
         secrets: Arc::new(crate::platform::sys::SystemSecrets),
@@ -757,9 +757,9 @@ pub(crate) fn start(
 /// Where [`changed_elsewhere`] sends folders, for the UI ([`start`]).
 static CHANGED: std::sync::OnceLock<flume::Sender<PathBuf>> = std::sync::OnceLock::new();
 
-/// A remote folder changed outside Arke's own operations: a program moved cut items out of it
+/// A remote folder changed outside RoyExplorer's own operations: a program moved cut items out of it
 /// (#529). Servers send no change notifications, so the panes showing it relist, as after an
-/// operation of Arke's. Any thread.
+/// operation of RoyExplorer's. Any thread.
 pub(crate) fn changed_elsewhere(folder: PathBuf) {
     if let Some(changed) = CHANGED.get() {
         let _ = changed.send(folder);
@@ -788,25 +788,26 @@ pub(crate) fn revoke_insecure_http(remotes: &Remotes, path: &Path, cx: &mut gpui
 /// A hub for tests: keys in memory, nothing remembered, no HTTP.
 #[cfg(test)]
 pub(crate) fn test_remotes() -> Arc<Remotes> {
-    Remotes::new(arke_remote::RemotesConfig {
+    Remotes::new(royexplorer_remote::RemotesConfig {
         known_hosts: None,
-        cache_dir: std::env::temp_dir().join(format!("arke-test-remote-{}", std::process::id())),
-        secrets: Arc::new(arke_remote::creds::NoSecrets),
+        cache_dir: std::env::temp_dir()
+            .join(format!("royexplorer-test-remote-{}", std::process::id())),
+        secrets: Arc::new(royexplorer_remote::creds::NoSecrets),
         transport: Arc::new(NoHttp),
-        portable: Arc::new(arke_remote::mtp::NoDevices),
+        portable: Arc::new(royexplorer_remote::mtp::NoDevices),
     })
 }
 
 /// A hub for tests with these phones, its download cache in `cache_dir`.
 #[cfg(test)]
 pub(crate) fn test_remotes_with(
-    portable: Arc<dyn arke_remote::mtp::Portable>,
+    portable: Arc<dyn royexplorer_remote::mtp::Portable>,
     cache_dir: PathBuf,
 ) -> Arc<Remotes> {
-    Remotes::new(arke_remote::RemotesConfig {
+    Remotes::new(royexplorer_remote::RemotesConfig {
         known_hosts: None,
         cache_dir,
-        secrets: Arc::new(arke_remote::creds::NoSecrets),
+        secrets: Arc::new(royexplorer_remote::creds::NoSecrets),
         transport: Arc::new(NoHttp),
         portable,
     })
@@ -820,7 +821,7 @@ pub(crate) struct RemoteShell {
     clip: Mutex<Option<ClipRecord>>,
 }
 
-/// Remote items Arke put on the clipboard: pasted inside Arke, the originals are copied or moved
+/// Remote items RoyExplorer put on the clipboard: pasted inside RoyExplorer, the originals are copied or moved
 /// straight from the server (with progress), whatever other programs are given.
 #[derive(Clone)]
 struct ClipRecord {
@@ -1012,7 +1013,7 @@ impl RemoteShell {
                 .transpose()?;
             let to_server = remote(&item.folder);
             let own = match &entry {
-                Some(e) if to_server.is_none() => arke_remote::hub::local_name(&e.name),
+                Some(e) if to_server.is_none() => royexplorer_remote::hub::local_name(&e.name),
                 Some(e) => e.name.to_string(),
                 None => item
                     .source
@@ -1026,7 +1027,7 @@ impl RemoteShell {
                 Landing::Renamed(name) => name.clone(),
                 Landing::Duplicate => {
                     let taken = names
-                        .entry(arke_core::path::key(&item.folder))
+                        .entry(royexplorer_core::path::key(&item.folder))
                         .or_insert_with(|| self.names_in(&item.folder));
                     let name = free_name(&own, is_dir, taken);
                     taken.insert(name.to_lowercase());
@@ -1161,7 +1162,11 @@ impl Shell for RemoteShell {
     fn disk_spaces(&self, roots: &[PathBuf]) -> Vec<(PathBuf, (u64, u64))> {
         self.inner.disk_spaces(roots)
     }
-    fn open(&self, path: &Path, sort: Option<arke_core::SortSpec>) -> Result<(), ShellError> {
+    fn open(
+        &self,
+        path: &Path,
+        sort: Option<royexplorer_core::SortSpec>,
+    ) -> Result<(), ShellError> {
         match remote(path) {
             // A downloaded copy has no folder to step through.
             Some(url) => {
@@ -1171,9 +1176,9 @@ impl Shell for RemoteShell {
             None => self.inner.open(path, sort),
         }
     }
-    fn opens_with_arke(&self, path: &Path) -> bool {
+    fn opens_with_royexplorer(&self, path: &Path) -> bool {
         // By its type: a downloaded copy of it would open the same way.
-        self.inner.opens_with_arke(path)
+        self.inner.opens_with_royexplorer(path)
     }
     fn expand_env(&self, input: &str) -> String {
         self.inner.expand_env(input)
@@ -1269,7 +1274,7 @@ impl Shell for RemoteShell {
     }
     fn drag_image(
         &self,
-        base: Option<arke_core::thumbs::Thumbnail>,
+        base: Option<royexplorer_core::thumbs::Thumbnail>,
         request: &DragImageRequest,
     ) -> Option<DragImage> {
         if remote(&request.path).is_some() {
@@ -1340,7 +1345,7 @@ impl Shell for RemoteShell {
             return self.inner.set_clipboard_files(files);
         }
         // Other programs get virtual files, read from the server as they paste, or else local
-        // copies; inside Arke, a paste transfers the originals.
+        // copies; inside RoyExplorer, a paste transfers the originals.
         let seq = match self.set_virtual(files)? {
             Some(seq) => seq,
             None => self.set_staged(files)?,
@@ -1399,20 +1404,20 @@ impl Shell for RemoteShell {
     fn has_recycle_bin(&self, path: &Path) -> bool {
         remote(path).is_none() && self.inner.has_recycle_bin(path)
     }
-    fn file_icon(&self, path: &Path, size: u32) -> Option<arke_core::thumbs::Thumbnail> {
+    fn file_icon(&self, path: &Path, size: u32) -> Option<royexplorer_core::thumbs::Thumbnail> {
         if remote(path).is_some() {
             return None;
         }
         self.inner.file_icon(path, size)
     }
-    fn type_icon(&self, ext: &str, px: u32) -> Option<arke_core::thumbs::Thumbnail> {
+    fn type_icon(&self, ext: &str, px: u32) -> Option<royexplorer_core::thumbs::Thumbnail> {
         self.inner.type_icon(ext, px)
     }
     fn video_thumbnail(
         &self,
         path: &Path,
         max_side: u32,
-    ) -> Result<Option<arke_core::thumbs::Thumbnail>, ShellError> {
+    ) -> Result<Option<royexplorer_core::thumbs::Thumbnail>, ShellError> {
         if remote(path).is_some() {
             return Ok(None);
         }
@@ -1424,7 +1429,7 @@ impl Shell for RemoteShell {
     fn media_details(
         &self,
         path: &Path,
-    ) -> Result<Option<arke_core::media_info::MediaDetails>, ShellError> {
+    ) -> Result<Option<royexplorer_core::media_info::MediaDetails>, ShellError> {
         if remote(path).is_some() {
             return Ok(None);
         }
@@ -1441,7 +1446,7 @@ impl Shell for RemoteShell {
         path: &Path,
         index: i32,
         px: u32,
-    ) -> Option<arke_core::thumbs::Thumbnail> {
+    ) -> Option<royexplorer_core::thumbs::Thumbnail> {
         if remote(path).is_some() {
             return None;
         }
@@ -1723,7 +1728,7 @@ impl Shell for RemoteShell {
     fn solid_state(&self, path: &Path) -> bool {
         remote(path).is_none() && self.inner.solid_state(path)
     }
-    fn net_probe(&self) -> Option<Arc<dyn arke_core::net::NetProbe>> {
+    fn net_probe(&self) -> Option<Arc<dyn royexplorer_core::net::NetProbe>> {
         self.inner.net_probe()
     }
     fn net_connect(&self, request: &NetConnect) -> Result<(), ShellError> {
@@ -1771,7 +1776,7 @@ impl Shell for RemoteShell {
         &self,
         path: &Path,
         max_side: u32,
-    ) -> Result<Option<arke_core::thumbs::Thumbnail>, ShellError> {
+    ) -> Result<Option<royexplorer_core::thumbs::Thumbnail>, ShellError> {
         if remote(path).is_some() {
             return Ok(None);
         }
@@ -1812,7 +1817,7 @@ impl Shell for RemoteShell {
 /// The phones connected now, as last read ([`refresh_phones`]). Reading them takes WPD a moment
 /// (the first time, while it starts), so the sidebar never waits for it: it takes this list and
 /// is reloaded once a new one is in.
-static PHONES: parking_lot::Mutex<Vec<arke_remote::mtp::Device>> =
+static PHONES: parking_lot::Mutex<Vec<royexplorer_remote::mtp::Device>> =
     parking_lot::Mutex::new(Vec::new());
 
 /// The phones in [`PHONES`] as places under This PC (#292).
@@ -1862,7 +1867,7 @@ pub(crate) fn refresh_phones(remotes: Arc<Remotes>, cx: &mut gpui::App) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use arke_remote::testing_mtp::{FakeDevices, Node};
+    use royexplorer_remote::testing_mtp::{FakeDevices, Node};
 
     const DAY: Duration = Duration::from_hours(24);
 
@@ -1884,11 +1889,11 @@ pub(crate) mod tests {
             )]),
         );
         let cache = tempfile::Builder::new()
-            .prefix("arke-stage-test-")
+            .prefix("royexplorer-stage-test-")
             .tempdir()
             .unwrap();
         let remotes = test_remotes_with(
-            Arc::clone(&devices) as Arc<dyn arke_remote::mtp::Portable>,
+            Arc::clone(&devices) as Arc<dyn royexplorer_remote::mtp::Portable>,
             cache.path().to_path_buf(),
         );
         (devices, remotes, cache)
@@ -1900,9 +1905,12 @@ pub(crate) mod tests {
 
     /// The test SFTP server on `root`, signed in to: its address and the hub.
     pub(crate) fn server(root: &Path, cache: &Path) -> (RemoteUrl, Arc<Remotes>) {
-        use arke_remote::testing::{PASSWORD, USER, serve_sftp};
+        use royexplorer_remote::testing::{PASSWORD, USER, serve_sftp};
         let port = serve_sftp(root.to_path_buf(), 5);
-        let remotes = test_remotes_with(Arc::new(arke_remote::mtp::NoDevices), cache.to_path_buf());
+        let remotes = test_remotes_with(
+            Arc::new(royexplorer_remote::mtp::NoDevices),
+            cache.to_path_buf(),
+        );
         let url =
             RemoteUrl::from_path(Path::new(&format!("sftp://{USER}@127.0.0.1:{port}/"))).unwrap();
         match remotes.list(&url) {
@@ -1942,7 +1950,7 @@ pub(crate) mod tests {
         );
         let tmp = tempfile::tempdir().unwrap();
         let remotes = test_remotes_with(
-            devices as Arc<dyn arke_remote::mtp::Portable>,
+            devices as Arc<dyn royexplorer_remote::mtp::Portable>,
             tmp.path().join("cache"),
         );
         let url = RemoteUrl::from_path(Path::new("mtp://phone/Dir")).unwrap();
@@ -1972,7 +1980,13 @@ pub(crate) mod tests {
         let write = |to: &RemoteUrl, text: &str| {
             let mut bytes = text.as_bytes();
             let len = bytes.len() as u64;
-            remotes.upload_file(Path::new(""), to, &mut bytes, len, &arke_remote::NoProgress)
+            remotes.upload_file(
+                Path::new(""),
+                to,
+                &mut bytes,
+                len,
+                &royexplorer_remote::NoProgress,
+            )
         };
         let failed = put_remote(&remotes, &a, true, |to| {
             write(to, "half")?;
@@ -1998,12 +2012,16 @@ pub(crate) mod tests {
         std::fs::create_dir(&here).unwrap();
         let dest = here.join("a.txt");
         std::fs::write(&dest, "mine").unwrap();
-        let gone = remotes.download_file(&url.join("gone.txt"), &dest, &arke_remote::NoProgress);
+        let gone = remotes.download_file(
+            &url.join("gone.txt"),
+            &dest,
+            &royexplorer_remote::NoProgress,
+        );
         assert!(gone.is_err());
         assert_eq!(std::fs::read(&dest).unwrap(), b"mine");
         assert_eq!(names(&here), ["a.txt"]);
         remotes
-            .download_file(&a, &dest, &arke_remote::NoProgress)
+            .download_file(&a, &dest, &royexplorer_remote::NoProgress)
             .unwrap();
         assert_eq!(std::fs::read(&dest).unwrap(), b"other");
         assert_eq!(names(&here), ["a.txt"]);
@@ -2101,11 +2119,11 @@ pub(crate) mod tests {
     }
 
     /// At start, old staging folders and old downloads go; recent ones, a download open in a
-    /// program and folders Arke doesn't make stay (#529).
+    /// program and folders RoyExplorer doesn't make stay (#529).
     #[test]
     fn old_copies_are_pruned_and_recent_or_open_ones_kept() {
         let dir = tempfile::Builder::new()
-            .prefix("arke-prune-test-")
+            .prefix("royexplorer-prune-test-")
             .tempdir()
             .unwrap();
         let root = dir.path();
@@ -2145,7 +2163,10 @@ pub(crate) mod tests {
         assert!(!old.exists(), "an old download goes");
         assert!(open.exists(), "a download open in a program stays");
         assert!(fresh.exists());
-        assert!(foreign.exists(), "folders Arke doesn't make are left alone");
+        assert!(
+            foreign.exists(),
+            "folders RoyExplorer doesn't make are left alone"
+        );
 
         drop(held);
         prune_cache(root, now + 2 * DAY);
@@ -2170,7 +2191,7 @@ pub(crate) mod tests {
     /// A connected phone shows under This PC, opening its `mtp://` location (#292).
     #[test]
     fn phones_are_places_under_this_pc() {
-        *PHONES.lock() = vec![arke_remote::mtp::Device {
+        *PHONES.lock() = vec![royexplorer_remote::mtp::Device {
             key: "pixel-7-3fa2c1".into(),
             name: "Pixel 7".into(),
         }];
@@ -2179,7 +2200,7 @@ pub(crate) mod tests {
         assert_eq!(places[0].label, "Pixel 7");
         assert_eq!(places[0].path, PathBuf::from("mtp://pixel-7-3fa2c1"));
         assert_eq!(places[0].kind, crate::shell::PlaceKind::Phone);
-        assert!(arke_core::remote::is_remote(&places[0].path));
+        assert!(royexplorer_core::remote::is_remote(&places[0].path));
         PHONES.lock().clear();
         assert!(phone_places().is_empty());
     }

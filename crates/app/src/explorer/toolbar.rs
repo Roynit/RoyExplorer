@@ -392,7 +392,7 @@ impl FlyoutKeys {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Choice {
     /// Sort: a column.
-    SortBy(arke_core::SortColumn),
+    SortBy(royexplorer_core::SortColumn),
     /// Sort: ascending (`true`) or descending.
     SortOrder(bool),
     /// View options: a layout.

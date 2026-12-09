@@ -1,4 +1,4 @@
-Arke: a window opened to be shown is shown once its accessibility adapter exists, so a screen reader looking as it appears finds the adapter (NVDA otherwise ignored its focus); the adapter is told the window focus it missed while borrowed.
+RoyExplorer: a window opened to be shown is shown once its accessibility adapter exists, so a screen reader looking as it appears finds the adapter (NVDA otherwise ignored its focus); the adapter is told the window focus it missed while borrowed.
 
 diff --git a/src/events.rs b/src/events.rs
 index 9d220a9913a20c0dcd7c88176430d2a321b13318..f9f1723282bb6607e9074fe56f50bef7477283d2 100644
@@ -8,7 +8,7 @@ index 9d220a9913a20c0dcd7c88176430d2a321b13318..f9f1723282bb6607e9074fe56f50bef7
          self.state.active.set(activated);
          self.update_top_border();
  
-+        // Arke: noted as told only when it was; a borrowed adapter is told on the next tree
++        // RoyExplorer: noted as told only when it was; a borrowed adapter is told on the next tree
 +        // update instead (`a11y_tree_update`).
          let events = self
              .state
@@ -29,10 +29,10 @@ index 54ce7a066b40f98d235b8790ebe1bc4091864979..9075251422410756d1b5e73207af5a58
 --- a/src/window.rs
 +++ b/src/window.rs
 @@ -107,6 +107,9 @@ pub struct WindowsWindowState {
-     /// Arke: the window's placement when it went fullscreen, put back when it leaves.
+     /// RoyExplorer: the window's placement when it went fullscreen, put back when it leaves.
      fullscreen_placement: Cell<Option<WINDOWPLACEMENT>>,
      initial_placement: Cell<Option<WindowOpenStatus>>,
-+    /// Arke: how a window opened to be shown is shown, once its accessibility adapter exists
++    /// RoyExplorer: how a window opened to be shown is shown, once its accessibility adapter exists
 +    /// (`show_pending`).
 +    pending_show: Cell<Option<WINDOWPLACEMENT>>,
      hwnd: HWND,
@@ -50,7 +50,7 @@ index 54ce7a066b40f98d235b8790ebe1bc4091864979..9075251422410756d1b5e73207af5a58
  }
  
  impl WindowsWindow {
-+    /// Arke: shows the window as it was opened to be shown, if it waits for that (see
++    /// RoyExplorer: shows the window as it was opened to be shown, if it waits for that (see
 +    /// `pending_show`); once.
 +    fn show_pending(&self) {
 +        if let Some(placement) = self.state.pending_show.take() {
@@ -66,7 +66,7 @@ index 54ce7a066b40f98d235b8790ebe1bc4091864979..9075251422410756d1b5e73207af5a58
                  placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
              }
 -            unsafe { SetWindowPlacement(hwnd, &placement)? };
-+            // Arke: shown once the accessibility adapter exists (`show_pending`, from
++            // RoyExplorer: shown once the accessibility adapter exists (`show_pending`, from
 +            // `a11y_init` or `show_deferred`). Shown before it, a screen reader that asked as the
 +            // window appeared got the bare window, decided it wasn't a UI Automation window and
 +            // ignored its focus from then on: NVDA read nothing as the keyboard moved, now and
@@ -89,7 +89,7 @@ index 54ce7a066b40f98d235b8790ebe1bc4091864979..9075251422410756d1b5e73207af5a58
      }
  
      fn a11y_tree_update(&self, tree_update: accesskit::TreeUpdate) {
-+        // Arke: the adapter is told the window's focus by `WM_ACTIVATE`, which skips telling it
++        // RoyExplorer: the adapter is told the window's focus by `WM_ACTIVATE`, which skips telling it
 +        // while the adapter is borrowed (a screen reader asking for the tree as the window comes
 +        // up). It then believed the window never had focus and raised no focus events: NVDA,
 +        // running before the window opened, read nothing as the keyboard moved through the list
@@ -116,7 +116,7 @@ index 54ce7a066b40f98d235b8790ebe1bc4091864979..9075251422410756d1b5e73207af5a58
  pub(crate) struct A11yState {
      pub(crate) adapter: accesskit_windows::Adapter,
      pub(crate) activation_handler: A11yActivationHandler,
-+    /// Arke: whether the adapter was last told the window is focused (see `a11y_tree_update`).
++    /// RoyExplorer: whether the adapter was last told the window is focused (see `a11y_tree_update`).
 +    pub(crate) told_focused: bool,
  }
  

@@ -4,8 +4,8 @@ use super::*;
 use crate::explorer::drop_policy::{Role, Target};
 use crate::explorer::{PreviewBody, ShelfDrag};
 use crate::shelf::ShelfStore;
-use arke_core::entry::CloudSync;
-use arke_core::filetype::FileKind;
+use royexplorer_core::entry::CloudSync;
+use royexplorer_core::filetype::FileKind;
 use std::sync::Arc;
 
 /// Page and page count of the PDF on screen.
@@ -532,7 +532,7 @@ fn missing_shelf_items_are_marked_and_skipped(cx: &mut TestAppContext) {
     assert_eq!(shelf_paths(cx).len(), 2);
     fs.remove(Path::new(r"C:\one"), "b.txt");
     view.update(cx, |v, cx| {
-        let fs: Arc<dyn arke_core::Fs> = Arc::clone(&v.services.fs);
+        let fs: Arc<dyn royexplorer_core::Fs> = Arc::clone(&v.services.fs);
         ShelfStore::global(cx).update(cx, |s, cx| s.recheck(fs, cx));
     });
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -685,7 +685,7 @@ fn slide(v: &Explorer, cx: &App) -> Option<(usize, usize)> {
 /// sheets, documents show their blocks, and protected or old binary files don't pretend.
 #[gpui::test]
 fn quick_look_previews_office_files(cx: &mut TestAppContext) {
-    use arke_core::office::fixtures;
+    use royexplorer_core::office::fixtures;
     let fs = FakeFs::new();
     let deck = fixtures::pptx(&[("One", &["a"]), ("Two", &[]), ("Three", &["b"])], None);
     let book = fixtures::xlsx(
@@ -755,7 +755,7 @@ fn quick_look_previews_office_files(cx: &mut TestAppContext) {
             v.preview.read(cx).shown().map(|p| &p.body),
             Some(PreviewBody::Document(doc)) if matches!(
                 doc.blocks.first(),
-                Some(arke_core::office::Block::Heading { level: 1, .. })
+                Some(royexplorer_core::office::Block::Heading { level: 1, .. })
             )
         )
     });
@@ -857,7 +857,7 @@ fn the_pane_scrolls_through_every_pdf_page(cx: &mut TestAppContext) {
 /// others as their text.
 #[gpui::test]
 fn the_pane_lists_every_slide(cx: &mut TestAppContext) {
-    use arke_core::office::fixtures;
+    use royexplorer_core::office::fixtures;
     let thumb = png_bytes(32, 18);
     let decks = [
         (
@@ -932,7 +932,7 @@ fn wide_sheet(rows: u32, cols: u32) -> String {
     for r in 1..=rows {
         let _ = write!(data, r#"<row r="{r}">"#);
         for c in 0..cols {
-            let name = arke_core::office::column_name(c);
+            let name = royexplorer_core::office::column_name(c);
             let _ = write!(data, r#"<c r="{name}{r}"><v>{}</v></c>"#, r * 1000 + c);
         }
         data.push_str("</row>");
@@ -968,7 +968,7 @@ fn plain_wheel(cx: &mut VisualTestContext, at: gpui::Point<gpui::Pixels>, dy: f3
 fn a_wide_spreadsheet_scrolls_sideways_in_the_pane(cx: &mut TestAppContext) {
     use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, point, px};
     let fs = FakeFs::new();
-    let book = arke_core::office::fixtures::xlsx(&[("Data", &wide_sheet(80, 30))], &[], "");
+    let book = royexplorer_core::office::fixtures::xlsx(&[("Data", &wide_sheet(80, 30))], &[], "");
     fs.insert_dir(r"C:\w", vec![file("wide.xlsx", book.len() as u64)]);
     fs.set_content(Path::new(r"C:\w\wide.xlsx"), book);
     let (view, cx) = setup(cx, fs, Arc::new(FakeShell::default()), r"C:\w");

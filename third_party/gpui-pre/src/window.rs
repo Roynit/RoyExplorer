@@ -1875,7 +1875,7 @@ impl Window {
                 .detach();
         }
 
-        // Arke: a platform that waits for the accessibility adapter before showing the window
+        // RoyExplorer: a platform that waits for the accessibility adapter before showing the window
         // (Windows) shows it now, so a screen reader that asks as the window appears finds the
         // adapter, not a bare window it then ignores; the state read below is the shown window's.
         platform_window.show_deferred();
@@ -2330,7 +2330,7 @@ impl Window {
             Box::new(move |position| {
                 handle
                     .update(&mut cx, |_, window, _cx| {
-                        // Arke (#658): what is at the point asked about, in the frame on screen.
+                        // RoyExplorer (#658): what is at the point asked about, in the frame on screen.
                         let hit = window.rendered_frame.hit_test(position);
                         for (area, hitbox) in &window.rendered_frame.window_control_hitboxes {
                             if hit.ids.contains(&hitbox.id) {
@@ -3112,7 +3112,7 @@ impl Window {
         self.invalidator.wake_platform();
     }
 
-    /// Arke: presents the last drawn scene again on the next frame, without rendering any view.
+    /// RoyExplorer: presents the last drawn scene again on the next frame, without rendering any view.
     /// For content the renderer reads when it presents (a [`crate::SharedTexture`]'s current
     /// frame): a video's new frame costs a present, not a render of the window's views.
     pub fn request_present(&self) {
@@ -4128,7 +4128,7 @@ impl Window {
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
             self.a11y.begin_frame();
-            // Arke: the root node covers the window's client area, so a client asking where the
+            // RoyExplorer: the root node covers the window's client area, so a client asking where the
             // window is (NVDA looks for the status bar at its bottom-left corner) gets it rather
             // than an empty rectangle.
             let scale = self.scale_factor();
@@ -5716,7 +5716,7 @@ impl Window {
         });
     }
 
-    /// Arke: paint a frame of a texture ring another process shares (see
+    /// RoyExplorer: paint a frame of a texture ring another process shares (see
     /// [`crate::SharedTexture`]) into the scene for the next frame at the current z-index.
     ///
     /// This method should only be called as part of the paint phase of element drawing.

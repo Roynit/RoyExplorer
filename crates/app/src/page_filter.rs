@@ -14,11 +14,11 @@
 
 use std::sync::Arc;
 
-use arke_core::filter::{FieldMatch, filter_fields};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Entity, EventEmitter, Focusable as _, KeyBinding,
     SharedString, Subscription, Task, WeakEntity, Window, actions, div, prelude::*, svg,
 };
+use royexplorer_core::filter::{FieldMatch, filter_fields};
 use rust_i18n::t;
 
 use crate::assets::Icon;

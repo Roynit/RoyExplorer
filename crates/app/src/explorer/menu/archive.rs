@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use arke_core::archive::{
-    self, ExtractOptions, ExtractProgress, ExtractSummary, archive_kind, folder_name_for,
-};
 use gpui::Context;
 use parking_lot::Mutex;
+use royexplorer_core::archive::{
+    self, ExtractOptions, ExtractProgress, ExtractSummary, archive_kind, folder_name_for,
+};
 use rust_i18n::t;
 
 use crate::explorer::{AppEvent, Explorer, ExplorerEvent, spawn_thread};
@@ -32,7 +32,7 @@ pub(crate) struct ExtractJob {
     claim: Option<(PathBuf, String)>,
 }
 
-/// The file's name says it is an archive Arke extracts.
+/// The file's name says it is an archive RoyExplorer extracts.
 pub(super) fn is_archive(path: &Path) -> bool {
     path.file_name()
         .is_some_and(|name| archive_kind(&name.to_string_lossy()).is_some())
@@ -63,7 +63,7 @@ fn next_archive_line() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// The progress callback an archive job's thread passes to `arke_core::archive`.
+/// The progress callback an archive job's thread passes to `royexplorer_core::archive`.
 type ArchiveProgress<'a> = dyn Fn(ExtractProgress) + Sync + 'a;
 
 /// How many threads to extract `archive` into `folder` with: several only when both are on
@@ -85,7 +85,7 @@ fn report(ops: &crate::shell::OpProgress, p: ExtractProgress) {
     ops.work_total.store(p.total, Ordering::Relaxed);
 }
 
-/// The archive is fine but compressed in a way Arke has no reader for.
+/// The archive is fine but compressed in a way RoyExplorer has no reader for.
 const fn can_not_read(e: &archive::ArchiveError) -> bool {
     matches!(
         e,
@@ -153,7 +153,7 @@ impl Explorer {
         } else {
             let taken = self.taken_names(&parent);
             let folder =
-                arke_core::path::unique_name(&folder_name_for(&name), |n| taken.contains(n));
+                royexplorer_core::path::unique_name(&folder_name_for(&name), |n| taken.contains(n));
             (parent.join(&folder), Some(folder))
         };
         let (job, ops) =
@@ -193,7 +193,7 @@ impl Explorer {
                 {
                     log::warn!("extract: could not flatten {}: {e}", dest.display());
                 }
-                // Stopped before writing anything (a password to ask for, a method Arke can't
+                // Stopped before writing anything (a password to ask for, a method RoyExplorer can't
                 // read): the new folder goes. Only while it is empty, so nothing extracted is lost.
                 if folder.is_some() && result.is_err() {
                     let _ = std::fs::remove_dir(&dest);
@@ -218,7 +218,7 @@ impl Explorer {
         let stem = zip_stem_for_targets(Some(&model.path), targets);
         let parent = model.path.clone();
         let taken = self.taken_names(&parent);
-        let name = arke_core::path::unique_file_name(&stem, "zip", |n| taken.contains(n));
+        let name = royexplorer_core::path::unique_file_name(&stem, "zip", |n| taken.contains(n));
         let dest = parent.join(&name);
         let sources: Vec<PathBuf> = targets.iter().map(|(p, _)| p.clone()).collect();
         let first_name = first.file_name().map_or_else(
@@ -469,7 +469,7 @@ impl Explorer {
                 let error = windows10_format(&e, crate::platform::sys::supports_mica())
                     .unwrap_or_else(|| e.to_string());
                 self.error = Some(t!("extract.failed", name = name, error = error).into_owned());
-                // Compressed in a way Arke can't read: the app Windows has for it may (#341).
+                // Compressed in a way RoyExplorer can't read: the app Windows has for it may (#341).
                 if can_not_read(&e) {
                     self.error_action = archive.map(crate::explorer::ErrorAction::OpenDefault);
                 }

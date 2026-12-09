@@ -1,8 +1,8 @@
 //! GPUI tests for the Properties window (`properties.rs`): what it shows for one item, several
 //! items, folders and drives, and that every change applies at once and reports failures.
 
-use arke_core::format::format_size;
 use gpui::Modifiers;
+use royexplorer_core::format::format_size;
 
 use super::screen::Screen;
 use super::*;
@@ -17,7 +17,7 @@ pub(super) fn at(secs: u64) -> SystemTime {
 
 pub(super) fn services(fs: &Arc<FakeFs>, shell: &Arc<FakeShell>) -> Services {
     Services {
-        fs: Arc::clone(fs) as Arc<dyn arke_core::fs::Fs>,
+        fs: Arc::clone(fs) as Arc<dyn royexplorer_core::fs::Fs>,
         shell: Arc::clone(shell) as Arc<dyn Shell>,
         remotes: crate::remote_shell::test_remotes(),
     }
@@ -30,7 +30,7 @@ pub(super) fn props<'a>(
     shell: &Arc<FakeShell>,
     targets: &[(&str, bool)],
 ) -> (Entity<Properties>, &'a mut VisualTestContext) {
-    arke_core::fs::mark_ui_thread();
+    royexplorer_core::fs::mark_ui_thread();
     rust_i18n::set_locale("en");
     cx.executor().allow_parking();
     cx.update(|cx| {
@@ -918,7 +918,7 @@ fn plain_click_still_opens_in_single_click_mode(cx: &mut TestAppContext) {
     wait_shell_in(cx, "a.txt opened", || !shell.opened.lock().is_empty());
 }
 
-/// The folder background menu has Arke's own Properties, for the folder shown (as Alt+Enter with
+/// The folder background menu has RoyExplorer's own Properties, for the folder shown (as Alt+Enter with
 /// nothing selected); Windows' one under "Show more options" opened Explorer's dialog.
 #[gpui::test]
 fn the_background_menu_opens_the_folders_window(cx: &mut TestAppContext) {

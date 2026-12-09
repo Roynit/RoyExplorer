@@ -1,5 +1,5 @@
 //! The photo wall's knowledge of its pictures' shapes and days (#289), read from their headers on
-//! a background thread ([`arke_core::photo_meta`], cached with the thumbnails' rules).
+//! a background thread ([`royexplorer_core::photo_meta`], cached with the thumbnails' rules).
 //!
 //! The reader goes through the folder's pictures nearest to what is on screen first (it follows the
 //! scroll), sends what it found in batches, and stops when the folder or the view changes. A
@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use arke_core::Entry;
-use arke_core::photo_meta::PhotoMeta;
+use royexplorer_core::Entry;
+use royexplorer_core::photo_meta::PhotoMeta;
 
 use super::super::{AppEvent, spawn_thread};
 
@@ -106,7 +106,7 @@ impl Headers {
         list: &Arc<Vec<Entry>>,
         first: usize,
         allowed: bool,
-        (fs, tx): (&Arc<dyn arke_core::Fs>, &flume::Sender<AppEvent>),
+        (fs, tx): (&Arc<dyn royexplorer_core::Fs>, &flume::Sender<AppEvent>),
     ) {
         if self.dir.as_deref() != Some(dir) {
             self.reset(Some(dir.to_path_buf()));
@@ -126,7 +126,9 @@ impl Headers {
         let missing: Vec<(usize, Arc<str>, Option<SystemTime>, u64)> = list
             .iter()
             .enumerate()
-            .filter(|(_, e)| arke_core::filetype::can_read_photo_header(e) && self.get(e).is_none())
+            .filter(|(_, e)| {
+                royexplorer_core::filetype::can_read_photo_header(e) && self.get(e).is_none()
+            })
             .map(|(ix, e)| (ix, Arc::clone(&e.name), e.modified, e.size))
             .collect();
         if missing.is_empty() {
@@ -184,7 +186,7 @@ impl Headers {
 fn read_all(
     items: &[(usize, Arc<str>, Option<SystemTime>, u64)],
     dir: &std::path::Path,
-    fs: &dyn arke_core::Fs,
+    fs: &dyn royexplorer_core::Fs,
     (cancel, focus): (&AtomicBool, &AtomicUsize),
     mut send: impl FnMut(Vec<Found>) -> bool,
 ) {
@@ -213,7 +215,8 @@ fn read_all(
         left -= 1;
         cursor = k + 1;
         let (_, name, modified, size) = &items[k];
-        let meta = arke_core::photo_meta::load(cache, fs, &dir.join(&**name), *modified, *size);
+        let meta =
+            royexplorer_core::photo_meta::load(cache, fs, &dir.join(&**name), *modified, *size);
         batch.push((Arc::clone(name), *modified, *size, meta));
         if batch.len() >= BATCH_MAX || last_batch.elapsed() >= BATCH_EVERY {
             if !send(std::mem::take(&mut batch)) {

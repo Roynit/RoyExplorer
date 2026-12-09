@@ -290,170 +290,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "arke-app"
-version = "0.12.2"
-dependencies = [
- "accesskit",
- "arke-core",
- "arke-indexd",
- "arke-notes",
- "arke-platform",
- "arke-remote",
- "arke-ui",
- "embed-resource",
- "env_logger",
- "flate2",
- "flume",
- "foldhash",
- "gpui-pre",
- "gpui-pre-platform",
- "gpui-pre-windows",
- "image",
- "log",
- "minisign",
- "minisign-verify",
- "parking_lot",
- "percent-encoding",
- "proptest",
- "raw-window-handle",
- "rust-i18n",
- "rust-i18n-support",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
- "thiserror 2.0.21",
- "unicode-segmentation",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "zip",
-]
-
-[[package]]
-name = "arke-core"
-version = "0.12.2"
-dependencies = [
- "aho-corasick",
- "arke-formats",
- "crc32fast",
- "flate2",
- "flume",
- "hashbrown 0.16.1",
- "image",
- "jiff",
- "jpeg-decoder",
- "log",
- "lopdf",
- "memchr",
- "memmap2",
- "notify",
- "nucleo",
- "parking_lot",
- "percent-encoding",
- "rayon-core",
- "rust-i18n",
- "ruzstd",
- "serde",
- "serde_json",
- "sevenz-rust2",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "windows 0.62.2",
- "zip",
-]
-
-[[package]]
-name = "arke-formats"
-version = "0.12.2"
-dependencies = [
- "jiff",
- "log",
- "pulldown-cmark",
- "quick-xml 0.42.0",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "arke-indexd"
-version = "0.12.2"
-dependencies = [
- "arke-core",
- "env_logger",
- "flume",
- "log",
- "parking_lot",
- "tempfile",
- "thiserror 2.0.21",
- "windows 0.62.2",
-]
-
-[[package]]
-name = "arke-notes"
-version = "0.12.2"
-
-[[package]]
-name = "arke-platform"
-version = "0.12.2"
-dependencies = [
- "arke-core",
- "arke-remote",
- "flume",
- "image",
- "log",
- "parking_lot",
- "quick-xml 0.42.0",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "zip",
-]
-
-[[package]]
-name = "arke-remote"
-version = "0.12.2"
-dependencies = [
- "arke-core",
- "base64",
- "flume",
- "jiff",
- "log",
- "num-bigint 0.5.1",
- "parking_lot",
- "percent-encoding",
- "ring",
- "roxmltree 0.21.2",
- "russh",
- "russh-sftp",
- "rust-i18n",
- "sha2 0.11.1",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "windows 0.62.2",
- "windows-core 0.62.2",
-]
-
-[[package]]
-name = "arke-ui"
-version = "0.12.2"
-dependencies = [
- "arke-core",
- "gpui-pre",
- "gpui-pre-windows",
- "log",
- "parking_lot",
- "raw-window-handle",
- "serde",
- "unicode-segmentation",
- "windows 0.62.2",
-]
-
-[[package]]
 name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5980,6 +5816,170 @@ dependencies = [
 ]
 
 [[package]]
+name = "royexplorer-app"
+version = "0.12.2"
+dependencies = [
+ "accesskit",
+ "embed-resource",
+ "env_logger",
+ "flate2",
+ "flume",
+ "foldhash",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "gpui-pre-windows",
+ "image",
+ "log",
+ "minisign",
+ "minisign-verify",
+ "parking_lot",
+ "percent-encoding",
+ "proptest",
+ "raw-window-handle",
+ "royexplorer-core",
+ "royexplorer-indexd",
+ "royexplorer-notes",
+ "royexplorer-platform",
+ "royexplorer-remote",
+ "royexplorer-ui",
+ "rust-i18n",
+ "rust-i18n-support",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "unicode-segmentation",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "zip",
+]
+
+[[package]]
+name = "royexplorer-core"
+version = "0.12.2"
+dependencies = [
+ "aho-corasick",
+ "crc32fast",
+ "flate2",
+ "flume",
+ "hashbrown 0.16.1",
+ "image",
+ "jiff",
+ "jpeg-decoder",
+ "log",
+ "lopdf",
+ "memchr",
+ "memmap2",
+ "notify",
+ "nucleo",
+ "parking_lot",
+ "percent-encoding",
+ "rayon-core",
+ "royexplorer-formats",
+ "rust-i18n",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sevenz-rust2",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "windows 0.62.2",
+ "zip",
+]
+
+[[package]]
+name = "royexplorer-formats"
+version = "0.12.2"
+dependencies = [
+ "jiff",
+ "log",
+ "pulldown-cmark",
+ "quick-xml 0.42.0",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "royexplorer-indexd"
+version = "0.12.2"
+dependencies = [
+ "env_logger",
+ "flume",
+ "log",
+ "parking_lot",
+ "royexplorer-core",
+ "tempfile",
+ "thiserror 2.0.21",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "royexplorer-notes"
+version = "0.12.2"
+
+[[package]]
+name = "royexplorer-platform"
+version = "0.12.2"
+dependencies = [
+ "flume",
+ "image",
+ "log",
+ "parking_lot",
+ "quick-xml 0.42.0",
+ "royexplorer-core",
+ "royexplorer-remote",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "zip",
+]
+
+[[package]]
+name = "royexplorer-remote"
+version = "0.12.2"
+dependencies = [
+ "base64",
+ "flume",
+ "jiff",
+ "log",
+ "num-bigint 0.5.1",
+ "parking_lot",
+ "percent-encoding",
+ "ring",
+ "roxmltree 0.21.2",
+ "royexplorer-core",
+ "russh",
+ "russh-sftp",
+ "rust-i18n",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
+name = "royexplorer-ui"
+version = "0.12.2"
+dependencies = [
+ "gpui-pre",
+ "gpui-pre-windows",
+ "log",
+ "parking_lot",
+ "raw-window-handle",
+ "royexplorer-core",
+ "serde",
+ "unicode-segmentation",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "rpassword"
 version = "7.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8564,9 +8564,9 @@ name = "xtask"
 version = "0.12.2"
 dependencies = [
  "anyhow",
- "arke-notes",
  "base64",
  "minisign",
+ "royexplorer-notes",
  "serde_json",
  "sha2 0.11.1",
  "tempfile",

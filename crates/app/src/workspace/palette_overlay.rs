@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use arke_core::NavKind;
 use gpui::{App, Context, Entity, Window, prelude::*};
+use royexplorer_core::NavKind;
 
 use super::{NewTab, OpenCommandPalette, OpenPalette, Workspace, home, sidebar};
 use crate::palette::{Candidate, Command, LocationPalette, PaletteEvent, Source, Target};

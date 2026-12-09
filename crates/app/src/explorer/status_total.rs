@@ -14,9 +14,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use arke_core::EntryKind;
-use arke_core::format::format_size;
 use gpui::Context;
+use royexplorer_core::EntryKind;
+use royexplorer_core::format::format_size;
 use rust_i18n::t;
 
 use super::sizes::{Total, TotalWalk};

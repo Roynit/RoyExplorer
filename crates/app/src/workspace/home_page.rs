@@ -143,12 +143,12 @@ impl Workspace {
     /// folder is already loading; select what it was asked to select, or show Home / the Recycle Bin.
     pub(crate) fn show_taken_over(
         &mut self,
-        target: arke_core::takeover::Target,
+        target: royexplorer_core::takeover::Target,
         select: Vec<std::sync::Arc<str>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use arke_core::takeover::Target;
+        use royexplorer_core::takeover::Target;
         match target {
             Target::Folder(_) => {
                 self.active_view()
@@ -267,7 +267,9 @@ impl Workspace {
         }
         self.show_home(new_tab, window, cx);
         let view = self.active_view().clone();
-        if view.update(cx, |e, _| e.enter_page(arke_core::NavPage::Home, start)) {
+        if view.update(cx, |e, _| {
+            e.enter_page(royexplorer_core::NavPage::Home, start)
+        }) {
             self.note_navigation(view.entity_id(), cx);
         }
     }
@@ -384,7 +386,9 @@ impl Workspace {
         match event {
             HomeEvent::OpenFolder(path) => {
                 let path = path.clone();
-                view.update(cx, |e, cx| e.navigate(path, arke_core::NavKind::New, cx));
+                view.update(cx, |e, cx| {
+                    e.navigate(path, royexplorer_core::NavKind::New, cx)
+                });
             }
             HomeEvent::OpenRecycle => self.open_recycle(false, window, cx),
             HomeEvent::OpenInNewTab { .. }
@@ -400,7 +404,7 @@ impl Workspace {
                 };
                 let (parent, name) = (parent.to_path_buf(), name.to_string_lossy().into());
                 view.update(cx, |e, cx| {
-                    e.navigate_selecting(parent, arke_core::NavKind::New, Some(name), cx);
+                    e.navigate_selecting(parent, royexplorer_core::NavKind::New, Some(name), cx);
                 });
             }
         }
@@ -419,7 +423,9 @@ impl Workspace {
             self.run_home_event(&HomeEvent::OpenFolder(path.to_path_buf()), window, cx);
         } else {
             let path = path.to_path_buf();
-            source.update(cx, |e, cx| e.navigate(path, arke_core::NavKind::New, cx));
+            source.update(cx, |e, cx| {
+                e.navigate(path, royexplorer_core::NavKind::New, cx)
+            });
         }
     }
 

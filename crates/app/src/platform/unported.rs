@@ -1,4 +1,4 @@
-//! Systems Arke isn't ported to yet: stand-ins with the names and signatures the facades give on
+//! Systems RoyExplorer isn't ported to yet: stand-ins with the names and signatures the facades give on
 //! Windows, so the app builds there and the shared code stays honest. Nothing here works; a port
 //! replaces this module with one of its own beside `windows.rs`.
 //!
@@ -81,8 +81,8 @@ impl PartialEq for SharedTexture {
 
 impl Eq for SharedTexture {}
 
-/// "Open folders in Arke": no file manager to stand in for here, so nothing is registered,
-/// watched or hooked, and nothing calls Arke to open a folder.
+/// "Open folders in RoyExplorer": no file manager to stand in for here, so nothing is registered,
+/// watched or hooked, and nothing calls RoyExplorer to open a folder.
 pub(crate) mod takeover {
     use std::path::PathBuf;
 
@@ -116,10 +116,10 @@ pub(crate) mod takeover {
         false
     }
 
-    /// Passes the system's calls on to the resident Arke: none come here, so it returns at once.
+    /// Passes the system's calls on to the resident RoyExplorer: none come here, so it returns at once.
     pub(crate) fn forward_until_idle() {}
 
-    /// Whether `arg` is how the system starts Arke to answer its calls: never here.
+    /// Whether `arg` is how the system starts RoyExplorer to answer its calls: never here.
     pub(crate) fn is_server_start_arg(_arg: &str) -> bool {
         false
     }
@@ -154,7 +154,7 @@ pub(crate) mod takeover {
     /// What Settings shows about programs run as administrator.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
     pub(crate) struct AdminProgramsStatus {
-        /// Programs running as administrator miss this Arke, and "Fix" would change that.
+        /// Programs running as administrator miss this RoyExplorer, and "Fix" would change that.
         pub(crate) missing: bool,
         /// A job runs (an approval prompt may be up).
         pub(crate) busy: bool,
@@ -189,7 +189,7 @@ pub(crate) mod takeover {
     ) {
     }
 
-    /// `arke --restore-explorer`: nothing was registered here, so nothing is left to undo.
+    /// `royexplorer --restore-explorer`: nothing was registered here, so nothing is left to undo.
     pub(crate) fn restore_cli() -> bool {
         true
     }
@@ -214,7 +214,7 @@ pub(crate) mod tray {
         false
     }
 
-    /// The menu's "Open folders in Arke" check mark: no menu here.
+    /// The menu's "Open folders in RoyExplorer" check mark: no menu here.
     pub(crate) fn set_takeover(_on: bool) {}
 
     /// The menu's update entry: no menu here.
@@ -224,7 +224,7 @@ pub(crate) mod tray {
     pub(crate) fn remove() {}
 }
 
-/// HTTPS GETs: Arke has no HTTP stack of its own, and the system's isn't wired up here, so every
+/// HTTPS GETs: RoyExplorer has no HTTP stack of its own, and the system's isn't wired up here, so every
 /// request fails.
 pub(crate) mod http {
     use crate::platform::http::HttpError;

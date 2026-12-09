@@ -21,11 +21,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use arke_core::{Entry, Gen, SearchColumn};
 use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, MouseButton, MouseDownEvent, Pixels,
     SharedString, Window, div, prelude::*, px, svg,
 };
+use royexplorer_core::{Entry, Gen, SearchColumn};
 
 use super::view::cells::{date_cell, size_cell};
 use super::{AppEvent, Explorer, ViewMode, layout, spawn_thread};
@@ -614,7 +614,7 @@ impl Explorer {
                 let text = super::view::cells::size_text(entry, self.folder_size(&entry.name)).0;
                 text_w(&text, theme::fs_14())
             }
-            Col::Type => text_w(&arke_core::format::type_label(entry), theme::fs_12()),
+            Col::Type => text_w(&royexplorer_core::format::type_label(entry), theme::fs_12()),
             Col::Extension => text_w(&shown_extension(entry), theme::fs_12()),
             Col::Attributes => text_w(entry.attribute_letters(), theme::fs_12()),
             Col::LinkTarget => match self.details.link_targets.targets.get(&entry.name) {
@@ -653,9 +653,10 @@ impl Explorer {
                     &super::view::cells::hit_location(base.as_deref(), hit),
                     theme::fs_12(),
                 ),
-                Col::Size if !entry.is_dir_like() => {
-                    text_w(&arke_core::format::format_size(entry.size), theme::fs_14())
-                }
+                Col::Size if !entry.is_dir_like() => text_w(
+                    &royexplorer_core::format::format_size(entry.size),
+                    theme::fs_14(),
+                ),
                 _ => px(0.),
             });
         }
@@ -695,7 +696,7 @@ impl Explorer {
                     date_cell(text, crate::prefs::width(col)).into_any_element()
                 }
                 Col::Size => size_cell(entry, self.folder_size(&entry.name)).into_any_element(),
-                Col::Type => text_cell(col, arke_core::format::type_label(entry)),
+                Col::Type => text_cell(col, royexplorer_core::format::type_label(entry)),
                 Col::Extension => text_cell(col, shown_extension(entry)),
                 Col::Attributes => text_cell(col, entry.attribute_letters()),
                 Col::LinkTarget => self.link_target_cell(entry),
@@ -1010,7 +1011,7 @@ impl Explorer {
 /// Explorer's shortcut arrow for symlinks and junctions: a small framed arrow over the icon's
 /// bottom-left corner, `icon` being the icon's size, as big as the arrow on a `.lnk` beside it.
 pub(crate) fn with_link_badge(visual: AnyElement, icon: Pixels) -> AnyElement {
-    let overlay = arke_core::thumbs::link_overlay_side(f32::from(icon));
+    let overlay = royexplorer_core::thumbs::link_overlay_side(f32::from(icon));
     // Two fifths, as Windows' arrow has of its overlay, and the blank edge of these drawings.
     let size = px(overlay * 0.41 * 16. / 14.).max(crate::theme::scaled_px(9.));
     let layer = |path: Icon, color: gpui::Rgba| {

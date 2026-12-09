@@ -321,7 +321,7 @@ fn gz_files_show_what_they_hold(cx: &mut TestAppContext) {
     );
     assert_eq!(
         row(cx, t!("preview.gzip_size").to_string()),
-        Some(arke_core::format::format_size(text.len() as u64))
+        Some(royexplorer_core::format::format_size(text.len() as u64))
     );
 
     // Not text: the icon, with the name taken from the file, as the header has none.
@@ -338,7 +338,7 @@ fn gz_files_show_what_they_hold(cx: &mut TestAppContext) {
     );
     assert_eq!(
         row(cx, t!("preview.gzip_size").to_string()),
-        Some(arke_core::format::format_size(binary.len() as u64))
+        Some(royexplorer_core::format::format_size(binary.len() as u64))
     );
 
     // Not gzip at all: nothing to show beyond the usual details.

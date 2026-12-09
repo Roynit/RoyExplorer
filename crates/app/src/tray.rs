@@ -1,4 +1,4 @@
-//! The resident Arke's notification area icon and its menu.
+//! The resident RoyExplorer's notification area icon and its menu.
 
 use std::time::Instant;
 
@@ -8,15 +8,15 @@ use crate::app_windows::{bring_to_front, last_window, open_explorer};
 use crate::explorer::Services;
 use crate::{platform, settings, update, update_quiet, workspace};
 
-/// Resident mode: a notification area icon so Arke is reachable with all windows closed (left click
-/// opens a window, the menu can quit). `ARKE_NO_TRAY` skips it (temporary processes for automated
+/// Resident mode: a notification area icon so RoyExplorer is reachable with all windows closed (left click
+/// opens a window, the menu can quit). `ROYEXPLORER_NO_TRAY` skips it (temporary processes for automated
 /// tests and screenshots).
 pub(crate) fn install_tray(
     cx: &mut App,
     services: &Services,
     store: &gpui::Entity<settings::SettingsStore>,
 ) {
-    if std::env::var_os("ARKE_NO_TRAY").is_some() {
+    if std::env::var_os("ROYEXPLORER_NO_TRAY").is_some() {
         return;
     }
     let Some(commands) = platform::tray::install() else {
@@ -59,8 +59,8 @@ pub(crate) fn install_tray(
                     settings::SettingsStore::global(cx).update(cx, |store, cx| {
                         store.update(
                             |st| {
-                                st.open_folders_in_arke = !st.open_folders_in_arke;
-                                if st.open_folders_in_arke {
+                                st.open_folders_in_royexplorer = !st.open_folders_in_royexplorer;
+                                if st.open_folders_in_royexplorer {
                                     st.keep_running = true;
                                 }
                             },
@@ -69,7 +69,7 @@ pub(crate) fn install_tray(
                     });
                 }
                 platform::tray::TrayCommand::Quit => {
-                    // The icon goes as Arke quits (below), which may wait for a copy.
+                    // The icon goes as RoyExplorer quits (below), which may wait for a copy.
                     update_quiet::quit(update_quiet::QuitReason::User, cx);
                 }
                 platform::tray::TrayCommand::Update => {
@@ -97,7 +97,7 @@ pub(crate) fn install_tray(
         }
     })
     .detach();
-    // Quitting from elsewhere (arke --quit, last window closed) also removes the icon, so no ghost
+    // Quitting from elsewhere (royexplorer --quit, last window closed) also removes the icon, so no ghost
     // icon lingers until hovered.
     cx.on_app_quit(|_| async { platform::tray::remove() })
         .detach();

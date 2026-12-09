@@ -1,6 +1,6 @@
 [package]
-name = "arke-indexd"
-description = "Optional Arke background service: reads the NTFS MFT and USN journal for whole-computer search"
+name = "royexplorer-indexd"
+description = "Optional RoyExplorer background service: reads the NTFS MFT and USN journal for whole-computer search"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,11 @@ publish.workspace = true
 path = "src/lib.rs"
 
 [[bin]]
-name = "arke-indexd"
+name = "royexplorer-indexd"
 path = "src/main.rs"
 
 [dependencies]
-arke-core.workspace = true
+royexplorer-core.workspace = true
 flume.workspace = true
 log.workspace = true
 parking_lot.workspace = true

@@ -146,7 +146,7 @@ mod tests {
     impl Sandbox {
         fn new(tag: &str) -> Self {
             let guard = tempfile::Builder::new()
-                .prefix(&format!("arke-link-{tag}-"))
+                .prefix(&format!("royexplorer-link-{tag}-"))
                 .tempdir()
                 .unwrap();
             Self(guard.path().to_path_buf(), guard)

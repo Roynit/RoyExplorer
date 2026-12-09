@@ -264,13 +264,17 @@ impl PreviewPane {
                 let raw = path
                     .extension()
                     .and_then(|ext| ext.to_str())
-                    .is_some_and(|ext| arke_core::raw::is_raw_extension(&ext.to_ascii_lowercase()));
+                    .is_some_and(|ext| {
+                        royexplorer_core::raw::is_raw_extension(&ext.to_ascii_lowercase())
+                    });
                 let photo = if raw {
-                    arke_core::thumbs::raw_photo(fs.as_ref(), &path, ZOOM_SIDE)
+                    royexplorer_core::thumbs::raw_photo(fs.as_ref(), &path, ZOOM_SIDE)
                 } else {
-                    fs.read(&path, arke_core::filetype::MAX_THUMBNAIL_SOURCE)
+                    fs.read(&path, royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE)
                         .ok()
-                        .and_then(|bytes| arke_core::thumbs::decode_photo(&bytes, ZOOM_SIDE).ok())
+                        .and_then(|bytes| {
+                            royexplorer_core::thumbs::decode_photo(&bytes, ZOOM_SIDE).ok()
+                        })
                 };
                 let image = photo.and_then(|photo| crate::media::to_render_image(photo.image));
                 let _ = tx.send(AppEvent::ZoomImage { generation, image });

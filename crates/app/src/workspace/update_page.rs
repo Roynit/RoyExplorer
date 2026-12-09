@@ -513,7 +513,7 @@ fn status_line(
     text: String,
     action: Option<AnyElement>,
 ) -> AnyElement {
-    // A status a screen reader reads when it changes ("Checking", then "Arke is up to date"), and
+    // A status a screen reader reads when it changes ("Checking", then "RoyExplorer is up to date"), and
     // a Tab stop, so it can be read again (#322). Only one shows at a time.
     div()
         .id("update-status")

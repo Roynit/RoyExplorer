@@ -1,11 +1,11 @@
 //! Office Open XML previews (`.docx`, `.xlsx`, `.pptx`) for the preview pane and Quick Look.
 //!
-//! Parsing is Arke's own (`arke_core::office`, zip + XML) and runs on the preview thread; Office,
-//! COM and shell preview handlers are never involved, so no third-party code runs in Arke's
+//! Parsing is RoyExplorer's own (`royexplorer_core::office`, zip + XML) and runs on the preview thread; Office,
+//! COM and shell preview handlers are never involved, so no third-party code runs in RoyExplorer's
 //! process. Documents show their text with basic structure, workbooks one sheet as a grid (Quick
 //! Look has sheet tabs; other sheets load on demand), presentations their slides as text cards:
 //! scrolled through in the pane (the embedded thumbnail standing in for the first), turned with
-//! the PDF page keys in Quick Look. Arke has no slide renderer; the thumbnail is the only picture.
+//! the PDF page keys in Quick Look. RoyExplorer has no slide renderer; the thumbnail is the only picture.
 //!
 //! The old binary formats (`.doc`, `.xls`, `.ppt`) are deliberately not parsed: OLE binary
 //! formats are large to support for little gain, so they keep the kind icon like other files.
@@ -13,15 +13,15 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use arke_core::office::{
-    self, Block, Document, OfficeError, OfficeKind, Presentation, Slide, Span, Workbook,
-    column_name,
-};
-use arke_core::{Entry, Fs};
 use gpui::{
     AnyElement, Bounds, ClickEvent, Context, FontStyle, FontWeight, HighlightStyle, ObjectFit,
     Pixels, Point, RenderImage, SharedString, div, img, point, prelude::*, px,
 };
+use royexplorer_core::office::{
+    self, Block, Document, OfficeError, OfficeKind, Presentation, Slide, Span, Workbook,
+    column_name,
+};
+use royexplorer_core::{Entry, Fs};
 use rust_i18n::t;
 
 use super::super::{AppEvent, kind_icon, spawn_thread};
@@ -138,7 +138,7 @@ pub(super) fn load_office(
             let thumb = deck
                 .thumbnail
                 .take()
-                .and_then(|bytes| arke_core::thumbs::decode_photo(&bytes, IMAGE_SIDE).ok())
+                .and_then(|bytes| royexplorer_core::thumbs::decode_photo(&bytes, IMAGE_SIDE).ok())
                 .and_then(|photo| crate::media::to_render_image(photo.image));
             PreviewData::Slides { deck, thumb }
         }),
@@ -167,11 +167,11 @@ pub(super) fn details(body: &PreviewBody) -> Option<(String, String)> {
     match body {
         PreviewBody::Workbook(view) => Some((
             t!("preview.sheets").into_owned(),
-            arke_core::format::format_count(view.book.names.len()),
+            royexplorer_core::format::format_count(view.book.names.len()),
         )),
         PreviewBody::Slides(view) => Some((
             t!("preview.slides").into_owned(),
-            arke_core::format::format_count(view.deck.count),
+            royexplorer_core::format::format_count(view.deck.count),
         )),
         _ => None,
     }
@@ -344,8 +344,8 @@ impl PreviewPane {
                 d.child(Self::page_pill(
                     t!(
                         "preview.slide_of",
-                        page = arke_core::format::format_count(page + 1),
-                        pages = arke_core::format::format_count(pages)
+                        page = royexplorer_core::format::format_count(page + 1),
+                        pages = royexplorer_core::format::format_count(pages)
                     )
                     .into_owned(),
                     (page > 0, page + 1 < pages),
@@ -460,7 +460,7 @@ fn document_view(doc: &Document, large: bool, zoom: f32, select: &TextSelect) ->
                     .text_size(small)
                     .text_color(theme::text_subtle())
                     .child(kind_icon(
-                        arke_core::filetype::FileKind::Image,
+                        royexplorer_core::filetype::FileKind::Image,
                         crate::theme::scaled_px(14.),
                     ))
                     .child(t!("preview.office_image").into_owned()),
@@ -734,8 +734,8 @@ fn sheet_grid_at(
                 .child(crate::scrollbar::hscrollbar(scroll.clone(), hbar))
         });
     let (rows_shown, cols_shown) = (
-        arke_core::format::format_count(office::SHEET_ROWS as usize),
-        arke_core::format::format_count(office::SHEET_COLS as usize),
+        royexplorer_core::format::format_count(office::SHEET_ROWS as usize),
+        royexplorer_core::format::format_count(office::SHEET_COLS as usize),
     );
     let note = match (sheet.more_rows, sheet.more_cols) {
         (true, true) => Some(t!(
@@ -951,7 +951,7 @@ pub(super) fn slides_list(
                     .child(
                         t!(
                             "preview.slide_n",
-                            n = arke_core::format::format_count(ix + 1)
+                            n = royexplorer_core::format::format_count(ix + 1)
                         )
                         .into_owned(),
                     ),

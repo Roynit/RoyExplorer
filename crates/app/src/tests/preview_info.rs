@@ -94,8 +94,8 @@ fn narrow_preview_pane_shows_every_detail_in_full(cx: &mut TestAppContext) {
             t!("col.location"),
         ]
     );
-    assert_eq!(rows[0].1, arke_core::format::type_label(&entry));
-    assert_eq!(rows[1].1, arke_core::format::format_size(1536));
+    assert_eq!(rows[0].1, royexplorer_core::format::type_label(&entry));
+    assert_eq!(rows[1].1, royexplorer_core::format::format_size(1536));
     assert_eq!(rows[2].1, "2026-01-01 00:00");
     assert_eq!(rows[4].1, r"C:\p");
 
@@ -471,15 +471,15 @@ fn a_previewed_folder_lists_its_total_size(cx: &mut TestAppContext) {
     wait_info(cx, &size, &t!("props.calculating"));
     // Another item is selected: its own size shows, and the walk for the folder is dropped.
     cx.simulate_keystrokes("down");
-    wait_info(cx, &size, &arke_core::format::format_size(7));
+    wait_info(cx, &size, &royexplorer_core::format::format_size(7));
     fs.release(Path::new(r"C:\p\docs\sub"));
     cx.run_until_parked();
     assert_eq!(
         info_value(cx, &size).as_deref(),
-        Some(arke_core::format::format_size(7).as_str()),
+        Some(royexplorer_core::format::format_size(7).as_str()),
         "the folder's late result doesn't land on the file"
     );
     // Back on the folder: the total is there (the walk kept the folders it found).
     cx.simulate_keystrokes("up");
-    wait_info(cx, &size, &arke_core::format::format_size(1005));
+    wait_info(cx, &size, &royexplorer_core::format::format_size(1005));
 }

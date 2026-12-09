@@ -237,7 +237,7 @@ pub(crate) enum ConfirmAction {
 pub(crate) struct AdminDialog {
     op: FileOp,
     /// The item's kind, for its icon.
-    kind: arke_core::filetype::FileKind,
+    kind: royexplorer_core::filetype::FileKind,
     wait: AdminWait,
 }
 
@@ -352,7 +352,7 @@ impl Explorer {
             ),
             many => t!(
                 "recycle.confirm_purge_many",
-                count = arke_core::format::format_count(many.len())
+                count = royexplorer_core::format::format_count(many.len())
             ),
         }
         .into_owned();
@@ -391,7 +391,7 @@ impl Explorer {
                 |n| n.to_string_lossy().into_owned(),
             )
         };
-        let count = arke_core::format::format_count(purge.len());
+        let count = royexplorer_core::format::format_count(purge.len());
         let mut body = match (why, purge.as_slice()) {
             (NoBinWhy::NoBin, [one]) => t!("confirm.no_bin_one", name = name(one)),
             (NoBinWhy::NoBin, _) => t!("confirm.no_bin_many", count = count),
@@ -462,7 +462,7 @@ impl Explorer {
             [one] => t!("confirm.lossy_one", name = one.as_str()),
             many => t!(
                 "confirm.lossy_many",
-                count = arke_core::format::format_count(many.len()),
+                count = royexplorer_core::format::format_count(many.len()),
                 names = some_names(many)
             ),
         }
@@ -575,8 +575,8 @@ impl Explorer {
 
     /// The kind of the item the dialog asks about, for its icon: as listed here, or else by its
     /// name.
-    fn admin_item_kind(&self, op: &FileOp) -> arke_core::filetype::FileKind {
-        use arke_core::filetype::{FileKind, file_kind, kind_for_extension};
+    fn admin_item_kind(&self, op: &FileOp) -> royexplorer_core::filetype::FileKind {
+        use royexplorer_core::filetype::{FileKind, file_kind, kind_for_extension};
         let (path, name) = match op {
             FileOp::NewFolder { .. } => return FileKind::Folder,
             FileOp::NewFile { parent, name } => (parent.join(name), name.clone()),

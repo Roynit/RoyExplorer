@@ -11,12 +11,12 @@ use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use arke_core::Selection;
-use arke_core::path::NameError;
 use gpui::{
     App, AppContext, Context, Entity, Focusable, Global, KeyBinding, ScrollStrategy, Subscription,
     Window, actions,
 };
+use royexplorer_core::Selection;
+use royexplorer_core::path::NameError;
 
 use super::dnd::Writable;
 use super::{AppEvent, Explorer, spawn_thread};
@@ -264,7 +264,7 @@ pub(crate) struct Renaming {
 /// that ends in a period or space is normal halfway through "report.txt", so those wait for
 /// Enter (see [`commit_problem`]).
 pub(crate) fn typing_problem(text: &str) -> Option<NameError> {
-    match arke_core::path::validate_file_name(text.trim()) {
+    match royexplorer_core::path::validate_file_name(text.trim()) {
         Err(problem @ (NameError::BadChars | NameError::TooLong)) => Some(problem),
         _ => None,
     }
@@ -277,7 +277,7 @@ pub(crate) fn commit_problem(text: &str) -> Option<NameError> {
     if name.is_empty() {
         return None;
     }
-    arke_core::path::validate_file_name(name).err()
+    royexplorer_core::path::validate_file_name(name).err()
 }
 
 /// What to do after an operation finishes.
@@ -330,7 +330,7 @@ pub(crate) struct OpFollowUp {
     /// ran, and the card or the dialog asks again.
     refused: bool,
     /// For a copy or move, the items that failed only because the destination can't keep some
-    /// of their properties, placed to run again without them ([`lossy_rerun`]): Arke asks about
+    /// of their properties, placed to run again without them ([`lossy_rerun`]): RoyExplorer asks about
     /// them instead of reporting them.
     lossy: Option<Box<SettledOp>>,
     /// A new file of a type from a folder's "New" (#735): what it is given once it is made,
@@ -383,7 +383,7 @@ pub(crate) struct PendingCreate {
 #[derive(Default)]
 pub(crate) struct Running {
     count: usize,
-    /// Progress of the running file operation (drawn by Arke) and which operation it is.
+    /// Progress of the running file operation (drawn by RoyExplorer) and which operation it is.
     pub(crate) progress: Option<(Arc<crate::shell::OpProgress>, &'static str)>,
 }
 
@@ -468,7 +468,7 @@ impl Announce {
 pub(crate) struct JobEnv {
     shell: Arc<dyn crate::shell::Shell>,
     /// Reads the destination of a copy or move for the names taken there.
-    fs: Arc<dyn arke_core::Fs>,
+    fs: Arc<dyn royexplorer_core::Fs>,
     /// Where a copy or move asks the user about those names (`AppEvent::ConflictAsk`).
     asks: flume::Sender<AppEvent>,
     owner: Option<WindowRef>,
@@ -484,7 +484,7 @@ pub(crate) struct JobEnv {
 /// something straight into a server (`\\server`). A server's shares are only listed: deleting a
 /// share root would delete everything in it. Copying a share somewhere else is fine.
 pub(crate) fn changes_share_list(op: &FileOp) -> bool {
-    use arke_core::net::{bare_server, is_share_root};
+    use royexplorer_core::net::{bare_server, is_share_root};
     let into_server = |dest: &Path| bare_server(dest).is_some();
     let any_share = |paths: &[PathBuf]| paths.iter().any(|p| is_share_root(p));
     match op {
@@ -513,7 +513,7 @@ type JobOutcome = (
 /// own, a Keep both name, or for a folder that merged, the folder's. A copy beside itself is
 /// named by the system: known once it is among `created`, what the copy reported making.
 fn landed(settled: &SettledOp, created: &[PathBuf]) -> Vec<Arc<str>> {
-    use arke_core::path::key as path_key;
+    use royexplorer_core::path::key as path_key;
     let (FileOp::Copy { sources, dest } | FileOp::Move { sources, dest }) = &settled.op else {
         return Vec::new();
     };
@@ -551,7 +551,7 @@ fn landed(settled: &SettledOp, created: &[PathBuf]) -> Vec<Arc<str>> {
 /// copies beside themselves, which the system named, the copies it reported making that are
 /// nobody else's ([`pair_copies`]).
 fn settled_copies(settled: &SettledOp, created: &[PathBuf]) -> Vec<(PathBuf, Option<PathBuf>)> {
-    use arke_core::path::key as path_key;
+    use royexplorer_core::path::key as path_key;
     let FileOp::Copy { dest, .. } = &settled.op else {
         return Vec::new();
     };
@@ -622,9 +622,11 @@ impl JobEnv {
             let refused = std::io::Error::other(t!("error.share_list").into_owned());
             return (Err(refused.into()), None, false, None, None);
         }
-        // Servers (SFTP, WebDAV) are Arke's own: the external copy program and verify-after-copy
+        // Servers (SFTP, WebDAV) are RoyExplorer's own: the external copy program and verify-after-copy
         // only see local and network-share paths.
-        let remote = op_paths(op).iter().any(|p| arke_core::remote::is_remote(p));
+        let remote = op_paths(op)
+            .iter()
+            .any(|p| royexplorer_core::remote::is_remote(p));
         if let Some(program) = &self.external_copy
             && !remote
             && program.takes(op)
@@ -632,7 +634,7 @@ impl JobEnv {
             match program.hand_off(&*self.shell, op) {
                 Ok(()) => return (Ok(OpOutcome::Done), None, true, None, None),
                 Err(err) => log::warn!(
-                    "the external copy program ({}) did not start, copying in Arke: {err}",
+                    "the external copy program ({}) did not start, copying in RoyExplorer: {err}",
                     program.program.display()
                 ),
             }
@@ -708,7 +710,7 @@ impl JobEnv {
                 Ok(turn) => turn,
                 Err(outcome) => return (Ok(outcome), None),
             };
-            let remote = paths.iter().any(|p| arke_core::remote::is_remote(p));
+            let remote = paths.iter().any(|p| royexplorer_core::remote::is_remote(p));
             let (result, undo) = self.shell.file_op_settled(settled, self.owner, progress);
             let result = self.verified(settled, remote, result, undo.as_ref(), progress);
             (result, undo)
@@ -758,7 +760,7 @@ impl JobEnv {
     }
 }
 
-/// Writes virtual files to a folder of Arke's own, then moves them into `dest`: what a drop and
+/// Writes virtual files to a folder of RoyExplorer's own, then moves them into `dest`: what a drop and
 /// a paste of virtual files (#206, #221) share. Background thread with COM.
 fn stage_and_move_virtual(
     drop: crate::platform::VirtualDrop,
@@ -864,7 +866,7 @@ fn job_crashed() -> ShellError {
 /// that failed (a folder when something inside it failed). `None` when retrying can't help: the
 /// name or the drive is the problem, not a program or a moment.
 pub(crate) fn retry_of(op: &FileOp, error: &ShellError) -> Option<FileOp> {
-    use arke_core::failure::FailReason;
+    use royexplorer_core::failure::FailReason;
     let ShellError::Items { failed } = error else {
         return None;
     };
@@ -886,7 +888,7 @@ pub(crate) fn retry_of(op: &FileOp, error: &ShellError) -> Option<FileOp> {
         })
         .map(|f| f.path.clone())
         .collect();
-    let paths = arke_core::failure::retry_targets(paths, &again);
+    let paths = royexplorer_core::failure::retry_targets(paths, &again);
     (!paths.is_empty()).then_some(FileOp::Delete {
         paths,
         recycle: *recycle,
@@ -895,14 +897,17 @@ pub(crate) fn retry_of(op: &FileOp, error: &ShellError) -> Option<FileOp> {
 
 /// An item a recycle kept back because it is too big for the Recycle Bin.
 fn too_big(failure: &crate::shell::ItemFailure) -> bool {
-    failure.reason == arke_core::failure::FailReason::TooBigForBin
+    failure.reason == royexplorer_core::failure::FailReason::TooBigForBin
 }
 
 /// Whether `failure` is one of the items `rerun` runs again, or inside one of them.
 fn reruns(rerun: &SettledOp, failure: &crate::shell::ItemFailure) -> bool {
-    failure.reason == arke_core::failure::FailReason::PropertiesLost
+    failure.reason == royexplorer_core::failure::FailReason::PropertiesLost
         && rerun.items.iter().any(|item| {
-            arke_core::path::is_within(&arke_core::path::unverbatim(&failure.path), &item.source)
+            royexplorer_core::path::is_within(
+                &royexplorer_core::path::unverbatim(&failure.path),
+                &item.source,
+            )
         })
 }
 
@@ -915,13 +920,13 @@ fn reruns(rerun: &SettledOp, failure: &crate::shell::ItemFailure) -> bool {
 /// source folders this leaves empty. `None` when no item failed that way or none can be placed
 /// (inside a copy beside itself, which the system named).
 ///
-/// [`FailReason::PropertiesLost`]: arke_core::failure::FailReason::PropertiesLost
+/// [`FailReason::PropertiesLost`]: royexplorer_core::failure::FailReason::PropertiesLost
 pub(crate) fn lossy_rerun(
     settled: &SettledOp,
     failed: &[crate::shell::ItemFailure],
 ) -> Option<SettledOp> {
-    use arke_core::failure::FailReason;
-    use arke_core::path::{is_within, key as path_key, unverbatim};
+    use royexplorer_core::failure::FailReason;
+    use royexplorer_core::path::{is_within, key as path_key, unverbatim};
     let (FileOp::Copy { dest, .. } | FileOp::Move { dest, .. }) = &settled.op else {
         return None;
     };
@@ -1032,9 +1037,9 @@ pub(crate) struct PropertiesAsk {
 }
 
 /// Folders whose changes never reach the watcher: SFTP/WebDAV servers and WSL's 9P share. After
-/// an operation of Arke's own the list is read again (local disks and SMB deliver events).
+/// an operation of RoyExplorer's own the list is read again (local disks and SMB deliver events).
 fn sends_no_changes(path: &Path) -> bool {
-    arke_core::remote::is_remote(path) || arke_core::net::is_wsl(path)
+    royexplorer_core::remote::is_remote(path) || royexplorer_core::net::is_wsl(path)
 }
 
 /// Top-level paths an operation removed from where they were: deleted or moved away, minus those
@@ -1050,7 +1055,7 @@ pub(crate) fn removed_paths(op: &FileOp, result: &Result<OpOutcome, ShellError>)
             .filter(|p| {
                 !failed
                     .iter()
-                    .any(|f| arke_core::path::is_within(&f.path, p))
+                    .any(|f| royexplorer_core::path::is_within(&f.path, p))
             })
             .cloned()
             .collect(),
@@ -1082,7 +1087,7 @@ pub(crate) fn pair_copies(
     dest: &Path,
     created: &[PathBuf],
 ) -> Vec<(PathBuf, Option<PathBuf>)> {
-    let folder = arke_core::path::key;
+    let folder = royexplorer_core::path::key;
     let dest = folder(dest);
     let top: Vec<&PathBuf> = created
         .iter()
@@ -1114,7 +1119,7 @@ fn verify_copies(
     pairs: Vec<(PathBuf, Option<PathBuf>)>,
     progress: &OpProgress,
 ) -> Result<(), ShellError> {
-    use arke_core::verify::Problem;
+    use royexplorer_core::verify::Problem;
     use std::sync::atomic::Ordering;
     progress.verifying.store(true, Ordering::Relaxed);
     progress.work_done.store(0, Ordering::Relaxed);
@@ -1133,7 +1138,7 @@ fn verify_copies(
             failed.push(t!("verify.reason_missing", name = name).into_owned());
             continue;
         };
-        let found = arke_core::verify::compare(&source, &copy, &progress.cancel, &mut |n| {
+        let found = royexplorer_core::verify::compare(&source, &copy, &progress.cancel, &mut |n| {
             progress.work_done.fetch_add(n, Ordering::Relaxed);
         });
         for mismatch in found {
@@ -1162,12 +1167,14 @@ fn verify_copies(
 }
 
 /// The external copy program setting, read for one job: `None` when it is off or can't be used
-/// (said in the log; Arke then copies by itself).
+/// (said in the log; RoyExplorer then copies by itself).
 fn external_copy(line: &str) -> Option<crate::external::Command> {
     match crate::external::Command::parse(line, crate::external::Use::Copy)? {
         Ok(program) => Some(program),
         Err(err) => {
-            log::warn!("the external copy program setting can't be used, copying in Arke: {err}");
+            log::warn!(
+                "the external copy program setting can't be used, copying in RoyExplorer: {err}"
+            );
             None
         }
     }
@@ -1350,7 +1357,7 @@ impl Explorer {
         let cut = cx
             .try_global::<crate::recycle_bin::BinCut>()
             .filter(|cut| cut.seq == self.services.shell.clipboard_seq())
-            .filter(|_| !arke_core::remote::is_remote(&dest))
+            .filter(|_| !royexplorer_core::remote::is_remote(&dest))
             .map(|cut| Arc::clone(&cut.items));
         if let Some(items) = cut {
             self.paste_recycled(items, dest, cx);
@@ -1360,7 +1367,7 @@ impl Explorer {
         // decide it; a server's folder is left out (it can't be filled in).
         if !self.services.shell.clipboard_has_files()
             && self.services.shell.clipboard_has_data()
-            && !arke_core::remote::is_remote(&dest)
+            && !royexplorer_core::remote::is_remote(&dest)
         {
             self.paste_data_as_file(&dest, cx);
             return;
@@ -1703,7 +1710,7 @@ impl Explorer {
     }
 
     /// Virtual files dropped into `dest` (see `platform/src/windows/virtual_drop.rs`): written to a folder of
-    /// Arke's own on a background thread, then moved into `dest` like any drop, so conflicts
+    /// RoyExplorer's own on a background thread, then moved into `dest` like any drop, so conflicts
     /// ask the same question. Listed in the progress center as a copy, and undone like one.
     pub(crate) fn drop_virtual_files(
         &mut self,
@@ -1792,7 +1799,7 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) {
         // Servers have no Recycle Bin: deleting there is permanent, so it always asks.
-        let recycle = recycle && !paths.iter().any(|p| arke_core::remote::is_remote(p));
+        let recycle = recycle && !paths.iter().any(|p| royexplorer_core::remote::is_remote(p));
         let follow = OpFollowUp {
             dest: self.current_path().map(PathBuf::from),
             deleted: reselect,
@@ -1928,23 +1935,23 @@ impl Explorer {
         let leaf = entry
             .shown
             .as_deref()
-            .unwrap_or_else(|| arke_core::tree::leaf(&name));
+            .unwrap_or_else(|| royexplorer_core::tree::leaf(&name));
         // With extensions hidden, the box holds only the stem, as in File Explorer, so the
         // extension can't be edited by mistake; it is put back on commit.
         let hide = !self.display.show_extensions && !entry.is_dir_like() && entry.shown.is_none();
         let (stem, hidden_ext) = if hide {
-            arke_core::path::split_hidden_extension(leaf)
+            royexplorer_core::path::split_hidden_extension(leaf)
         } else {
             (leaf, "")
         };
         let range = if fresh || entry.shown.is_some() || hide {
             0..stem.len()
         } else {
-            arke_core::path::rename_selection(leaf, entry.is_dir_like())
+            royexplorer_core::path::rename_selection(leaf, entry.is_dir_like())
         };
         let text = stem.to_string();
         let hidden_ext = hidden_ext.to_owned();
-        let max_len = arke_core::path::NAME_MAX.saturating_sub(hidden_ext.len());
+        let max_len = royexplorer_core::path::NAME_MAX.saturating_sub(hidden_ext.len());
         let input = cx.new(|cx| {
             let mut input = TextInput::new("", cx);
             // No name can be longer, so typing or pasting stops there, as in File Explorer's
@@ -2090,7 +2097,7 @@ impl Explorer {
         // Spaces typed at the end of the visible part would end up inside the name (#998); a name
         // that had some and wasn't edited keeps them.
         if !typed.trim().is_empty() {
-            let old = arke_core::tree::leaf(&renaming.name);
+            let old = royexplorer_core::tree::leaf(&renaming.name);
             if !renaming.hidden_ext.is_empty()
                 && old.strip_suffix(&*renaming.hidden_ext) != Some(typed.as_str())
             {
@@ -2113,7 +2120,7 @@ impl Explorer {
             cx.notify();
             return true;
         }
-        let old_leaf = arke_core::tree::leaf(&renaming.name);
+        let old_leaf = royexplorer_core::tree::leaf(&renaming.name);
         if new_name.is_empty() || new_name == old_leaf {
             focus_list(window, cx);
             cx.notify();
@@ -2139,7 +2146,7 @@ impl Explorer {
         }
         // The renamed row keeps its place in the tree.
         let new_name_arc =
-            arke_core::tree::join(arke_core::tree::parent(&renaming.name), &new_name);
+            royexplorer_core::tree::join(royexplorer_core::tree::parent(&renaming.name), &new_name);
         // Point the selection at the new name first so it gets selected when the watcher reports
         // it. Not when the rename ended because another item was clicked: the selection stays on
         // that one, as in File Explorer (#874).
@@ -2215,7 +2222,7 @@ impl Explorer {
             return;
         };
         match rename.open.filter(|_| done) {
-            Some(true) => self.navigate(rename.to, arke_core::NavKind::New, cx),
+            Some(true) => self.navigate(rename.to, royexplorer_core::NavKind::New, cx),
             Some(false) => self.open_file(rename.to, cx),
             None => {}
         }
@@ -2255,7 +2262,8 @@ impl Explorer {
                     .flatten()
                     .map_or_default(|e| format!(".{}", e.to_string_lossy()));
                 let new_name = format!("{stem} ({}){ext}", ix + 1);
-                (new_name != arke_core::tree::leaf(name)).then(|| (dir.join(&**name), new_name))
+                (new_name != royexplorer_core::tree::leaf(name))
+                    .then(|| (dir.join(&**name), new_name))
             })
             .collect();
         if items.is_empty() {
@@ -2266,7 +2274,7 @@ impl Explorer {
             .iter()
             .map(|(path, n)| {
                 let old = path.strip_prefix(dir).ok().and_then(Path::to_str);
-                arke_core::tree::join(old.and_then(arke_core::tree::parent), n)
+                royexplorer_core::tree::join(old.and_then(royexplorer_core::tree::parent), n)
             })
             .collect();
         self.selection.select_names(select.clone());
@@ -2302,17 +2310,19 @@ impl Explorer {
             .collect();
         let name = match kind {
             NewItem::Folder => {
-                arke_core::path::unique_name(&t!("ops.new_folder_name"), |n| existing.contains(n))
-            }
-            NewItem::TextFile | NewItem::File => {
-                arke_core::path::unique_file_name(&t!("ops.new_text_file_name"), "txt", |n| {
+                royexplorer_core::path::unique_name(&t!("ops.new_folder_name"), |n| {
                     existing.contains(n)
                 })
             }
+            NewItem::TextFile | NewItem::File => royexplorer_core::path::unique_file_name(
+                &t!("ops.new_text_file_name"),
+                "txt",
+                |n| existing.contains(n),
+            ),
         };
         let parent = listing.path.clone();
         // Nested tree rows are named by their path relative to the folder shown.
-        let name_arc = arke_core::tree::join(row.map(|r| &**r), &name);
+        let name_arc = royexplorer_core::tree::join(row.map(|r| &**r), &name);
         let follow = OpFollowUp {
             dest: Some(shown),
             select: vec![Arc::clone(&name_arc)],
@@ -2331,7 +2341,7 @@ impl Explorer {
     /// first, like Explorer's new items. Waits for the folder's listing so the name is free.
     pub(super) fn new_item_in(&mut self, kind: NewItem, dir: &Path, cx: &mut Context<Self>) {
         // A server's shares are only listed (see `changes_share_list`).
-        if arke_core::net::bare_server(dir).is_some() {
+        if royexplorer_core::net::bare_server(dir).is_some() {
             return;
         }
         let Some(shown) = self.current_path().map(Path::to_path_buf) else {
@@ -2357,12 +2367,12 @@ impl Explorer {
             return;
         } else if self.keeps_folder() {
             // A pinned tab keeps its folder: the item is made in a tab on `dir` instead.
-            let dir = arke_core::remote::canonical(dir.to_path_buf());
+            let dir = royexplorer_core::remote::canonical(dir.to_path_buf());
             cx.emit(super::ExplorerEvent::LockedNewItem { dir, kind });
             return;
         } else {
-            let dir = arke_core::remote::canonical(dir.to_path_buf());
-            self.navigate(dir.clone(), arke_core::NavKind::New, cx);
+            let dir = royexplorer_core::remote::canonical(dir.to_path_buf());
+            self.navigate(dir.clone(), royexplorer_core::NavKind::New, cx);
             self.awaited.create = Some(PendingCreate {
                 kind,
                 dir,
@@ -2443,8 +2453,9 @@ impl Explorer {
             .iter()
             .map(|e| e.name.to_lowercase())
             .collect();
-        let name =
-            arke_core::path::unique_name(&t!("ops.new_folder_name"), |n| existing.contains(n));
+        let name = royexplorer_core::path::unique_name(&t!("ops.new_folder_name"), |n| {
+            existing.contains(n)
+        });
         let parent = model.path.clone();
         let name_arc: Arc<str> = Arc::from(name.as_str());
         let follow = OpFollowUp {
@@ -2533,9 +2544,10 @@ impl Explorer {
             .iter()
             .map(|e| e.name.to_lowercase())
             .collect();
-        let name = arke_core::path::unique_file_name(stem, ext.trim_start_matches('.'), |n| {
-            existing.contains(n)
-        });
+        let name =
+            royexplorer_core::path::unique_file_name(stem, ext.trim_start_matches('.'), |n| {
+                existing.contains(n)
+            });
         let parent = listing.path.clone();
         let name_arc: Arc<str> = Arc::from(name.as_str());
         let follow = OpFollowUp {
@@ -2677,7 +2689,7 @@ impl Explorer {
 
     // ───────────────────────── Execution and results ─────────────────────────
 
-    /// Starts tracking an operation's progress (drawn by Arke instead of the Windows progress
+    /// Starts tracking an operation's progress (drawn by RoyExplorer instead of the Windows progress
     /// dialog).
     /// The background thread writes counts into the returned handle. `listed` adds it to the
     /// progress
@@ -2867,7 +2879,7 @@ impl Explorer {
     /// again, without those properties, into the same places. Recorded for Ctrl+Z like any
     /// operation.
     pub(super) fn run_without_properties(&mut self, ask: PropertiesAsk, cx: &mut Context<Self>) {
-        use arke_core::path::key as path_key;
+        use royexplorer_core::path::key as path_key;
         let PropertiesAsk { rerun, dest, .. } = ask;
         let env = self.job_env(false, cx);
         let tx = self.events_tx.clone();
@@ -2928,7 +2940,7 @@ impl Explorer {
             [one] => t!("ops.lossy_skipped_one", name = one.as_str()),
             many => t!(
                 "ops.lossy_skipped_many",
-                count = arke_core::format::format_count(many.len()),
+                count = royexplorer_core::format::format_count(many.len()),
                 names = super::confirm::some_names(many)
             ),
         };
@@ -3129,7 +3141,7 @@ impl Explorer {
         // What a failure offers to try again: nothing after running as administrator.
         let failed_op = follow.op.as_deref().filter(|_| !follow.elevated);
         match result {
-            // Too big for the Recycle Bin: kept, and Arke asks about deleting them permanently
+            // Too big for the Recycle Bin: kept, and RoyExplorer asks about deleting them permanently
             // (instead of the error toast); other failures still show theirs.
             Err(ShellError::Items { failed }) if recycled && failed.iter().any(too_big) => {
                 let (big, rest): (Vec<_>, Vec<_>) = failed.into_iter().partition(too_big);
@@ -3151,7 +3163,7 @@ impl Explorer {
                     self.show_op_failure(verb, &rest, failed_op, follow.job, cx);
                 }
             }
-            // Properties the destination can't keep: kept back, and Arke asks about going on
+            // Properties the destination can't keep: kept back, and RoyExplorer asks about going on
             // without them, as File Explorer does (instead of the error toast); other failures
             // still show theirs.
             Err(ShellError::Items { failed })
@@ -3314,7 +3326,10 @@ mod tests {
         );
     }
 
-    fn failure(path: &str, reason: arke_core::failure::FailReason) -> crate::shell::ItemFailure {
+    fn failure(
+        path: &str,
+        reason: royexplorer_core::failure::FailReason,
+    ) -> crate::shell::ItemFailure {
         crate::shell::ItemFailure::new(PathBuf::from(path), reason, "Some reason".into())
     }
 
@@ -3322,7 +3337,7 @@ mod tests {
     /// when retrying can help; search results drop everything else that went.
     #[test]
     fn retry_and_removed_items_after_a_partial_delete() {
-        use arke_core::failure::FailReason;
+        use royexplorer_core::failure::FailReason;
         let paths: Vec<PathBuf> = [r"C:\t\a.txt", r"C:\t\dir", r"C:\t\ok.txt", r"C:\t\x."]
             .into_iter()
             .map(PathBuf::from)
@@ -3365,7 +3380,7 @@ mod tests {
     #[test]
     fn failure_reports_name_the_items_and_say_what_to_do() {
         use crate::shell::{Holder, items_failed};
-        use arke_core::failure::FailReason;
+        use royexplorer_core::failure::FailReason;
         let mut held = failure(r"C:\t\report.docx", FailReason::InUse);
         held.holders = vec![
             Holder {
@@ -3430,7 +3445,7 @@ mod tests {
     #[test]
     fn failures_inside_a_folder_read_as_a_summary() {
         use crate::shell::{failures_summary, items_failed_in};
-        use arke_core::failure::FailReason;
+        use royexplorer_core::failure::FailReason;
         let hashed = |i: usize| {
             failure(
                 &format!(r"C:\u\.cache\models\{i:04}a1b2c3d4e5f60718.bin"),
@@ -3462,7 +3477,7 @@ mod tests {
     #[test]
     fn failure_summary_names_and_reason() {
         use crate::shell::{failures_summary, is_internal_name};
-        use arke_core::failure::FailReason;
+        use royexplorer_core::failure::FailReason;
         for internal in [
             "$RABC123.txt",
             "$I9X8Y7Z.docx",
@@ -3547,7 +3562,7 @@ mod tests {
     /// items whose place the system named (inside a copy beside itself), are not run again.
     #[test]
     fn items_that_lost_properties_run_again_where_they_were_going() {
-        use arke_core::failure::FailReason;
+        use royexplorer_core::failure::FailReason;
         let moved = SettledOp {
             items: vec![
                 placed(r"C:\s\Docs", r"E:\", Landing::Free),

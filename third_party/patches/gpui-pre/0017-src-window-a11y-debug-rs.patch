@@ -1,4 +1,4 @@
-Arke's changes to src/window/a11y/debug.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
+RoyExplorer's changes to src/window/a11y/debug.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/window/a11y/debug.rs b/src/window/a11y/debug.rs
 index ae98aa52837b11b7183601dcbf70d6503a14f598..34bfd7a70fc5b743ca4bf29a9a1ff990b3b996a3 100644

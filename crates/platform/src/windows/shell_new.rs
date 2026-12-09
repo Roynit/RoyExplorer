@@ -1,5 +1,5 @@
 //! "New" from the registry (#735): [`crate::shell_new::scan`] over `HKEY_CLASSES_ROOT`, and what
-//! a new file of a type is given once Arke has made it. The registry is only read. Background
+//! a new file of a type is given once RoyExplorer has made it. The registry is only read. Background
 //! thread.
 
 use std::io::Write as _;
@@ -88,7 +88,7 @@ pub fn types() -> NewTypes {
     crate::shell_new::scan(&Classes)
 }
 
-/// Gives the file Arke just made at `path` what its type starts with: the template's or the
+/// Gives the file RoyExplorer just made at `path` what its type starts with: the template's or the
 /// registry's bytes, or the type's command run on it. The file is only written if it is still
 /// there (renamed meanwhile, it is left alone). Background thread.
 pub fn fill(path: &Path, fill: &NewFill) -> std::io::Result<()> {
@@ -139,7 +139,7 @@ fn expand(text: &str) -> String {
     if !text.contains('%') {
         return text.to_owned();
     }
-    let src = arke_core::wide(text);
+    let src = royexplorer_core::wide(text);
     let mut buf = vec![0u16; 2048];
     // SAFETY: src is NUL-terminated; buf is writable for its length.
     let len = unsafe { ExpandEnvironmentStringsW(PCWSTR(src.as_ptr()), Some(&mut buf)) } as usize;

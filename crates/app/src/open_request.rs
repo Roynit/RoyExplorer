@@ -1,12 +1,14 @@
-//! What other programs ask Arke to show: folders taken over from File Explorer, a second
-//! `arke.exe`, "Show in folder", the global hotkey and `--search`.
+//! What other programs ask RoyExplorer to show: folders taken over from File Explorer, a second
+//! `royexplorer.exe`, "Show in folder", the global hotkey and `--search`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use arke_core::takeover::{REPEAT_LIMIT, REPEAT_WINDOW, Repeat, Repeats, Target, target_key};
 use gpui::App;
+use royexplorer_core::takeover::{
+    REPEAT_LIMIT, REPEAT_WINDOW, Repeat, Repeats, Target, target_key,
+};
 
 use crate::app_windows::{
     Asked, bring_to_front, home_folder, last_window, open_explorer_window, open_in_front,
@@ -31,15 +33,15 @@ fn instant_from_unix_ms(launched_unix_ms: u64) -> Instant {
     now.checked_sub(ago).unwrap_or(now)
 }
 
-/// What the resident Arke was asked to show from outside lately, by any way ("Open folders in
-/// Arke", the folder verb, a second `arke.exe`): to stop a loop with the shell (#913).
+/// What the resident RoyExplorer was asked to show from outside lately, by any way ("Open folders in
+/// RoyExplorer", the folder verb, a second `royexplorer.exe`): to stop a loop with the shell (#913).
 #[derive(Default)]
 struct RecentRequests(Repeats);
 
 impl gpui::Global for RecentRequests {}
 
 /// Whether to act on a request from outside for `target`. One that came more than a few times
-/// within a few seconds is left alone, and logged once: Arke and the shell would otherwise hand
+/// within a few seconds is left alone, and logged once: RoyExplorer and the shell would otherwise hand
 /// it to each other for ever, opening a window each time (the email's `.7z`, #913).
 fn act_on(cx: &mut App, target: &Target) -> bool {
     let key = target_key(target);
@@ -60,20 +62,20 @@ fn act_on(cx: &mut App, target: &Target) -> bool {
 pub(crate) fn stopped_text(target: &str) -> String {
     format!(
         "{target} came back more than {REPEAT_LIMIT} times within {} s: left alone from now on, \
-         as Arke and the shell would only hand it back and forth",
+         as RoyExplorer and the shell would only hand it back and forth",
         REPEAT_WINDOW.as_secs()
     )
 }
 
-/// The file in `%LOCALAPPDATA%\Arke` that counts what the folder verb hands to File Explorer: the
-/// `arke.exe` the verb starts each time lives too briefly to count it itself.
+/// The file in `%LOCALAPPDATA%\RoyExplorer` that counts what the folder verb hands to File Explorer: the
+/// `royexplorer.exe` the verb starts each time lives too briefly to count it itself.
 const HAND_BACKS_FILE: &str = "hand-backs.txt";
 
-/// Whether to hand `target`, which Arke doesn't show (a phone, Control Panel, ...), to File
+/// Whether to hand `target`, which RoyExplorer doesn't show (a phone, Control Panel, ...), to File
 /// Explorer (#913). Not when it came back more than a few times within a few seconds: File
 /// Explorer handing it straight back through the folder verb would go round for ever.
 /// `Stop { first: true }` is the refusal to log. Shared by the folder verb's short-lived processes
-/// and the resident Arke through a small file; without one, each counts alone. Reads and writes
+/// and the resident RoyExplorer through a small file; without one, each counts alone. Reads and writes
 /// that file: not for the UI thread.
 pub(crate) fn hand_back(target: &str) -> Repeat {
     let Some(dir) = crate::paths::local_dir() else {
@@ -88,7 +90,7 @@ pub(crate) fn hand_back(target: &str) -> Repeat {
     verdict
 }
 
-/// Answers one request of "Open folders in Arke" ([`open_taken_over`]). A network folder the early
+/// Answers one request of "Open folders in RoyExplorer" ([`open_taken_over`]). A network folder the early
 /// path took without looking ([`platform::takeover::OpenRequest::unchecked`]) is looked at off the
 /// UI thread first ([`open_unchecked`]) and answered once that is done; requests after it don't
 /// wait for it.
@@ -163,14 +165,14 @@ async fn open_unchecked(
     cx.update(|cx| open_taken_over(cx, services, request))
 }
 
-/// Opens a window showing what an Explorer window showed. Answers whether Arke has a window.
+/// Opens a window showing what an Explorer window showed. Answers whether RoyExplorer has a window.
 ///
 /// The early path (#285) ends File Explorer's launcher before it opens a window, and the tab it
 /// opens here is marked (`Workspace::mark_early`). If that launcher had handed the folder over
 /// already, the window comes anyway and arrives here from the watcher like any other: while the
 /// marked tab still shows that folder, it comes forward with the window's selection instead of a
 /// second tab or window. The same happens for any other window on it then; nothing is closed
-/// without Arke showing it.
+/// without RoyExplorer showing it.
 pub(crate) fn open_taken_over(
     cx: &mut App,
     services: &Services,
@@ -278,7 +280,7 @@ fn open_target_in(
     {
         return Some(host);
     }
-    // Win+E (File Explorer's Home) with no window open: Arke starting, as "New windows open to"
+    // Win+E (File Explorer's Home) with no window open: RoyExplorer starting, as "New windows open to"
     // says (the last session, say).
     let asked =
         (target != Target::Home || last_window(cx).is_some()).then_some(Asked { target, select });
@@ -292,7 +294,7 @@ fn open_target_in(
     shown.is_ok().then_some(window)
 }
 
-/// The window a folder from another program, Win+E or Arke started again open in as a tab: the
+/// The window a folder from another program, Win+E or RoyExplorer started again open in as a tab: the
 /// one used last, else the newest. `None` (open a window) when no window is open or single window
 /// mode is off.
 fn tab_host(cx: &mut App) -> Option<gpui::WindowHandle<Workspace>> {
@@ -324,9 +326,9 @@ fn show_in_tab(
     shown.is_ok()
 }
 
-/// Arke asked to open with no folder (Win+E, Arke started again): in single window mode a tab in
+/// RoyExplorer asked to open with no folder (Win+E, RoyExplorer started again): in single window mode a tab in
 /// the window used last, on what "New windows open to" says ([`fresh_tab`]); otherwise a window
-/// started like Arke itself.
+/// started like RoyExplorer itself.
 pub(crate) fn open_fresh(cx: &mut App, services: &Services, received: Instant) -> bool {
     if let Some(host) = tab_host(cx) {
         let target = {
@@ -351,7 +353,7 @@ fn fresh_tab(start: settings::StartLocation, last: Option<PathBuf>, home: PathBu
     }
 }
 
-/// A request from another `arke.exe` (or the shell through it) to open something.
+/// A request from another `royexplorer.exe` (or the shell through it) to open something.
 pub(crate) fn handle_open(
     cx: &mut App,
     services: &Services,
@@ -370,7 +372,7 @@ pub(crate) fn handle_open(
         open_in_front(cx, services, open.path, bench, started_at, received)
     } else if let Some(path) = open.path {
         // A folder handed over by the shell or another program (#11), or a file it was asked to
-        // open with Arke: that shows in its folder (`Explorer::arrived_at_file`).
+        // open with RoyExplorer: that shows in its folder (`Explorer::arrived_at_file`).
         let target = Target::Folder(path);
         !act_on(cx, &target) || open_target_timed(cx, services, target, &[], None, Some(received))
     } else {
@@ -378,7 +380,7 @@ pub(crate) fn handle_open(
     }
 }
 
-/// `arke.exe --search <text>` reaching the resident Arke: a window of its own that searches the
+/// `royexplorer.exe --search <text>` reaching the resident RoyExplorer: a window of its own that searches the
 /// whole computer, brought to the front.
 pub(crate) fn handle_search(
     cx: &mut App,
@@ -400,7 +402,7 @@ pub(crate) fn handle_search(
 }
 
 /// The global hotkey (#293): the window used last comes forward with the cursor in "Search this
-/// PC" (what is typed there stays); with no window (Arke in the background) a window of its own
+/// PC" (what is typed there stays); with no window (RoyExplorer in the background) a window of its own
 /// opens for it.
 pub(crate) fn bring_forward_to_search(cx: &mut App, services: &Services) {
     if let Some(host) = last_window(cx) {
@@ -425,17 +427,17 @@ pub(crate) fn search_computer(cx: &mut App, text: String) {
     }
 }
 
-/// "Show in folder" while Arke is the folder handler: a stand-in shell window for the folder that
-/// collects what the caller selects (`platform/src/windows/openinfolder.rs`) and forwards it to the running Arke.
+/// "Show in folder" while RoyExplorer is the folder handler: a stand-in shell window for the folder that
+/// collects what the caller selects (`platform/src/windows/openinfolder.rs`) and forwards it to the running RoyExplorer.
 pub(crate) fn shell_window(args: &Args) -> Option<platform::takeover::ShowInFolder> {
     let folder = args.path.as_ref().filter(|p| p.is_absolute())?;
-    // `--new-window` is Arke's own "Open in new window": no caller selects anything.
+    // `--new-window` is RoyExplorer's own "Open in new window": no caller selects anything.
     if args.background
         || args.quit
         || args.new_window
         || args.page.is_some()
         || args.bench.is_some()
-        || std::env::var_os("ARKE_NO_SHELL_WINDOW").is_some()
+        || std::env::var_os("ROYEXPLORER_NO_SHELL_WINDOW").is_some()
     {
         return None;
     }
@@ -462,7 +464,7 @@ pub(crate) fn select_items(
         .iter()
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
-    let names = arke_core::takeover::selected_names(folder, &full);
+    let names = royexplorer_core::takeover::selected_names(folder, &full);
     if names.is_empty() {
         return false;
     }
@@ -506,7 +508,7 @@ pub(crate) fn select_items(
 mod tests {
     use super::*;
 
-    /// Win+E or Arke started again with a window open: the tab goes where "New windows open to"
+    /// Win+E or RoyExplorer started again with a window open: the tab goes where "New windows open to"
     /// says, Home when that is the last tabs (they are open already).
     #[test]
     fn a_tab_with_no_folder_follows_the_startup_setting() {

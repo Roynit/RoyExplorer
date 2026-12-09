@@ -105,13 +105,13 @@ fn a_folder_shortcut_to_itself_is_listed(cx: &mut TestAppContext) {
         assert!(v.history.can_go_back());
         assert_eq!(
             v.history.back_target(),
-            Some(&arke_core::Location::Folder(r"C:\o".into())),
+            Some(&royexplorer_core::Location::Folder(r"C:\o".into())),
             "one step in the history"
         );
     });
 }
 
-/// Map network drive: Arke's dialog collects folder, letter and credentials and connects in the
+/// Map network drive: RoyExplorer's dialog collects folder, letter and credentials and connects in the
 /// background. Failures show in the dialog for editing; it closes only on success. The password
 /// never appears in debug output.
 #[gpui::test]
@@ -245,7 +245,7 @@ fn remote_shell_passes_local_calls_through_and_keeps_servers_out() {
 /// goes back to the server with the share selected.
 #[gpui::test]
 fn server_lists_its_shares_and_up_returns_to_it(cx: &mut TestAppContext) {
-    use arke_core::net::{STYPE_DISKTREE, Share};
+    use royexplorer_core::net::{STYPE_DISKTREE, Share};
     let fs = FakeFs::new();
     fs.insert_many(r"\\nas\team", 2);
     let shell = Arc::new(FakeShell::default());
@@ -291,7 +291,7 @@ fn server_lists_its_shares_and_up_returns_to_it(cx: &mut TestAppContext) {
 /// shares here; File Explorer is not asked.
 #[gpui::test]
 fn a_server_typed_in_the_address_bar_lists_its_shares(cx: &mut TestAppContext) {
-    use arke_core::net::{STYPE_DISKTREE, Share};
+    use royexplorer_core::net::{STYPE_DISKTREE, Share};
     let fs = FakeFs::new();
     fs.insert_many(r"C:\t", 1);
     let shell = Arc::new(FakeShell::default());

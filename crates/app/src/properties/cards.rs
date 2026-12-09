@@ -1,12 +1,12 @@
 //! The cards (General, Times, Attributes, where the space goes) and the rows and controls
 //! they are built from.
 
-use arke_core::dirsize::Category;
-use arke_core::filetype::FileKind;
-use arke_core::format::format_size;
 use gpui::{
     AnyElement, App, ClickEvent, Context, SharedString, Window, div, prelude::*, px, relative, svg,
 };
+use royexplorer_core::dirsize::Category;
+use royexplorer_core::filetype::FileKind;
+use royexplorer_core::format::format_size;
 use rust_i18n::t;
 
 use super::{Counting, Drive, EST_GAP, EST_HEADING, HashState, Properties, Tri};
@@ -208,7 +208,7 @@ fn link(
 }
 
 /// A check box row of the Attributes card: a Tab stop of the window, toggled by Space (and by
-/// Enter, as every check box in Arke), read as a check box with its state, mixed included (#795).
+/// Enter, as every check box in RoyExplorer), read as a check box with its state, mixed included (#795).
 fn check_row(
     id: &'static str,
     label: String,

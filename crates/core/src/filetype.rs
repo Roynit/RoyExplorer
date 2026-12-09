@@ -259,7 +259,7 @@ pub fn can_audio_thumbnail(entry: &Entry) -> bool {
         && kind_for_extension(entry.extension()) == FileKind::Audio
 }
 
-/// A design file that carries a picture of itself (#365), read by `arke_core::design` without
+/// A design file that carries a picture of itself (#365), read by `royexplorer_core::design` without
 /// asking Windows' thumbnail handlers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DesignFile {
@@ -309,7 +309,7 @@ pub fn can_pdf_thumbnail(entry: &Entry) -> bool {
 /// keeps its icon.
 pub const MAX_OVERSIZED_SOURCE: u64 = 1024 * 1024 * 1024;
 
-/// An image or PDF too big for Arke to make a thumbnail of itself gets Windows' thumbnail, as File
+/// An image or PDF too big for RoyExplorer to make a thumbnail of itself gets Windows' thumbnail, as File
 /// Explorer shows it, made in the thumbnail host like a video's. Not cloud placeholders: making
 /// one reads the file.
 pub fn can_oversized_thumbnail(entry: &Entry) -> bool {
@@ -352,7 +352,7 @@ pub fn can_raw_thumbnail(entry: &Entry) -> bool {
         && crate::raw::is_raw_extension(entry.extension())
 }
 
-/// Pictures whose size and day the photo wall reads from their header (#289): the formats Arke
+/// Pictures whose size and day the photo wall reads from their header (#289): the formats RoyExplorer
 /// decodes and camera raw files. Only a few small reads at the start, whatever the size; never a
 /// cloud placeholder.
 pub fn can_read_photo_header(entry: &Entry) -> bool {
@@ -411,7 +411,7 @@ mod tests {
     }
 
     /// Camera raw files are pictures, thumbnailed from the preview they carry (#333); the photo
-    /// wall reads the header of raw files and of the formats Arke decodes (#289).
+    /// wall reads the header of raw files and of the formats RoyExplorer decodes (#289).
     #[test]
     fn raw_files_are_pictures_with_their_own_preview() {
         for name in [
@@ -437,7 +437,7 @@ mod tests {
     }
 
     /// Office documents ask Windows for a thumbnail; not empty ones, cloud placeholders or PDFs
-    /// (which Arke renders itself).
+    /// (which RoyExplorer renders itself).
     #[test]
     fn office_documents_ask_windows() {
         assert!(can_office_thumbnail(&file("Report.DOCX", 1000)));
@@ -603,7 +603,7 @@ mod tests {
         assert!(!wants_system_icon(&dir));
     }
 
-    /// Images and PDFs over Arke's own size limits go to Windows instead, up to a ceiling.
+    /// Images and PDFs over RoyExplorer's own size limits go to Windows instead, up to a ceiling.
     #[test]
     fn oversized_images_and_pdfs_ask_windows() {
         let asks = |name: &str, size: u64| can_oversized_thumbnail(&file(name, size));

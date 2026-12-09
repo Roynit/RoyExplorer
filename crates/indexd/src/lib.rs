@@ -1,9 +1,9 @@
-//! Arke's optional background service `arke-indexd`, plus the parts Arke itself uses (protocol,
+//! RoyExplorer's optional background service `royexplorer-indexd`, plus the parts RoyExplorer itself uses (protocol,
 //! client).
 //!
 //! The service (journal reading, pipe server, install) also lives here, entered through
-//! [`cli::run`]: release builds run it as `arke.exe --indexd <command>`, and development can use
-//! the standalone `arke-indexd.exe`.
+//! [`cli::run`]: release builds run it as `royexplorer.exe --indexd <command>`, and development can use
+//! the standalone `royexplorer-indexd.exe`.
 
 #![cfg_attr(
     test,

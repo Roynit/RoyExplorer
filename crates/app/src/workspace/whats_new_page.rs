@@ -1,5 +1,5 @@
 //! What's new page, like Home and the Recycle Bin a page owned by one tab. It opens by itself
-//! the first time Arke runs after an update to a version with highlights (`whats_new.rs` decides
+//! the first time RoyExplorer runs after an update to a version with highlights (`whats_new.rs` decides
 //! when; after other updates a notice in the corner opens it), from Settings › About, and for an
 //! update that isn't installed yet (from its notice, the Updates card or the tray).
 //!
@@ -36,7 +36,7 @@ use crate::whats_new::{self, Block, Highlight, Release, Startup};
 /// Why the page is open, which decides its heading.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
-    /// Arke was just updated from `seen` (`None`: an older version that didn't record it).
+    /// RoyExplorer was just updated from `seen` (`None`: an older version that didn't record it).
     Updated { seen: Option<String> },
     /// Opened by hand: this version and the ones before.
     Browse,
@@ -47,7 +47,7 @@ pub(crate) enum Mode {
 /// An update that showed its notice instead of the page (see
 /// [`Workspace::render_updated_notice`]).
 pub(super) struct UpdatedNotice {
-    /// The version Arke was updated to.
+    /// The version RoyExplorer was updated to.
     version: String,
     /// The version before it, for the page the notice opens.
     seen: Option<String>,
@@ -463,7 +463,7 @@ impl WhatsNewPage {
         let highlights: Vec<&Highlight> = section
             .highlights
             .iter()
-            .take(usize::from(arke_notes::MAX_HIGHLIGHTS))
+            .take(usize::from(royexplorer_notes::MAX_HIGHLIGHTS))
             .collect();
         let picture = |i: usize| self.pictures.get(i).and_then(Option::as_ref);
         let card = |i: usize, look| highlight_view(i, highlights[i], picture(i), look, cx);
@@ -602,7 +602,7 @@ fn counts_text(blocks: &[Block]) -> String {
             t!(
                 "whats_new.group_count",
                 heading = heading,
-                count = arke_core::format::format_count(n)
+                count = royexplorer_core::format::format_count(n)
             )
             .into_owned()
         })
@@ -1029,7 +1029,7 @@ impl Render for WhatsNewPage {
     }
 }
 
-/// The page's last line: if Arke is useful, a star on GitHub helps other people find it. Small
+/// The page's last line: if RoyExplorer is useful, a star on GitHub helps other people find it. Small
 /// and muted, since the page opens after every update; "GitHub" is drawn as a link and the whole
 /// line opens the repository. Nothing is recorded and nothing depends on it.
 fn star_line() -> AnyElement {

@@ -5,13 +5,13 @@
 //!   thumbnail handlers).
 //! - Text and code: the first 64 KB with encoding detection (UTF-8, UTF-16, legacy system code
 //!   pages like Big5); binary-looking files are skipped. Code gets line numbers and basic
-//!   highlighting (`arke_core::highlight`). Scrolled past that, the rest of a local file is read
+//!   highlighting (`royexplorer_core::highlight`). Scrolled past that, the rest of a local file is read
 //!   as it comes into view, and only the lines on screen are laid out (`explorer/preview/text.rs`).
-//!   Markdown is parsed (`arke_core::markdown`) and laid out like GitHub.
+//!   Markdown is parsed (`royexplorer_core::markdown`) and laid out like GitHub.
 //! - PDFs: rendered by Windows (`platform/src/windows/pdf.rs`), sized for the space in device pixels. The pane
 //!   scrolls through every page (`explorer/preview/pdf_pane.rs`), Quick Look turns them (Left/Right, Page
 //!   Up/Down, Home/End). Recent Quick Look pages are cached per tab.
-//! - SVG: rendered with GPUI's own SVG renderer (the same resvg that draws Arke's icons) to an
+//! - SVG: rendered with GPUI's own SVG renderer (the same resvg that draws RoyExplorer's icons) to an
 //!   image; no third-party handlers.
 //! - Plain `.gz` (one compressed file, not `.tar.gz`): the inner file's name and uncompressed size,
 //!   and its text when it is small text. Only the header, the size field and the first 64 KB are
@@ -22,7 +22,7 @@
 //!   and selects).
 //! - Office Open XML (`explorer/preview/office.rs`): Word text with basic structure, Excel sheets as a grid
 //!   (Quick Look switches sheets), PowerPoint's embedded thumbnail and every slide's text in the
-//!   pane, slide text cards in Quick Look (page keys turn slides). Parsed by Arke itself; no
+//!   pane, slide text cards in Quick Look (page keys turn slides). Parsed by RoyExplorer itself; no
 //!   Office or preview handlers.
 //! - Anything else: large icon and details.
 //!
@@ -48,16 +48,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use arke_core::Entry;
-use arke_core::archive::ArchiveListing;
-use arke_core::exif::PhotoInfo;
-use arke_core::format::format_size;
-use arke_core::highlight::Token;
-use arke_core::text::TextEncoding;
 use gpui::{
     AnyElement, Context, Entity, MouseDownEvent, MouseMoveEvent, Pixels, RenderImage, SharedString,
     Window, div, prelude::*, px,
 };
+use royexplorer_core::Entry;
+use royexplorer_core::archive::ArchiveListing;
+use royexplorer_core::exif::PhotoInfo;
+use royexplorer_core::format::format_size;
+use royexplorer_core::highlight::Token;
+use royexplorer_core::text::TextEncoding;
 use rust_i18n::t;
 
 use super::{AppEvent, Explorer, kind_icon, spawn_thread};
@@ -211,7 +211,7 @@ pub(crate) enum PreviewBody {
     Pdf(PdfView),
     /// Markdown, parsed, and the pictures in it that were read from its folder (#554), keyed by
     /// the source as written; they arrive after the text.
-    Markdown(Arc<arke_core::markdown::Doc>, MdImages),
+    Markdown(Arc<royexplorer_core::markdown::Doc>, MdImages),
     /// Archive contents
     Archive(Arc<ArchiveListing>),
     /// Folder contents (folders first, natural name order) and total count
@@ -220,7 +220,7 @@ pub(crate) enum PreviewBody {
         total: usize,
     },
     /// Word document text
-    Document(Arc<arke_core::office::Document>),
+    Document(Arc<royexplorer_core::office::Document>),
     /// Excel workbook: one sheet's grid
     Workbook(WorkbookView),
     /// PowerPoint slides (and the embedded thumbnail for the pane)
@@ -278,7 +278,7 @@ pub(crate) enum PreviewData {
         target: (u32, u32),
         render: PdfPage,
     },
-    Markdown(arke_core::markdown::Doc),
+    Markdown(royexplorer_core::markdown::Doc),
     Archive(ArchiveListing),
     /// A `.gz` file, with its content's text when that is small text
     Gzip {
@@ -289,10 +289,10 @@ pub(crate) enum PreviewData {
         entries: Vec<Entry>,
         total: usize,
     },
-    Document(arke_core::office::Document),
-    Workbook(arke_core::office::Workbook),
+    Document(royexplorer_core::office::Document),
+    Workbook(royexplorer_core::office::Workbook),
     Slides {
-        deck: arke_core::office::Presentation,
+        deck: royexplorer_core::office::Presentation,
         thumb: Option<Arc<RenderImage>>,
     },
     Unreadable(String),
@@ -387,11 +387,11 @@ pub(crate) struct QuickLook {
 /// arrowing through a folder sends one message, not one per item.
 const EXTERNAL_SWITCH_DELAY: Duration = Duration::from_millis(120);
 
-/// The external preview program's preview, as Arke believes it to be: it can't ask the program,
-/// and the program closes its own preview by Esc, so this is only what Arke sent (Space toggles).
+/// The external preview program's preview, as RoyExplorer believes it to be: it can't ask the program,
+/// and the program closes its own preview by Esc, so this is only what RoyExplorer sent (Space toggles).
 #[derive(Default)]
 pub(crate) struct ExternalLook {
-    /// Open: the item Arke last told the program about.
+    /// Open: the item RoyExplorer last told the program about.
     pub(crate) told: Option<PathBuf>,
     /// The item the selection rests on now, once the pause is over (the timer sends it).
     wanted: Option<PathBuf>,
@@ -521,7 +521,7 @@ impl Explorer {
                     self.close_quick_look(cx);
                 }
                 if *is_dir {
-                    self.navigate(path.clone(), arke_core::NavKind::New, cx);
+                    self.navigate(path.clone(), royexplorer_core::NavKind::New, cx);
                 } else {
                     self.open_file(path.clone(), cx);
                 }
@@ -538,7 +538,7 @@ impl Explorer {
                 self.close_quick_look(cx);
                 self.navigate_selecting(
                     dir.clone(),
-                    arke_core::NavKind::New,
+                    royexplorer_core::NavKind::New,
                     Some(Arc::clone(name)),
                     cx,
                 );
@@ -678,10 +678,10 @@ impl Explorer {
     }
 
     /// Space: the external preview program when that setting is set (it toggles its own preview,
-    /// so Space again closes it, as QuickLook does), otherwise Arke's Quick Look. The setting is a
+    /// so Space again closes it, as QuickLook does), otherwise RoyExplorer's Quick Look. The setting is a
     /// command line, or a line for a named pipe with a command line as its fallback
     /// (`external.rs`). When neither works (exe gone, a pipe that isn't there and no fallback, a
-    /// setting it can't read), Arke's Quick Look opens instead.
+    /// setting it can't read), RoyExplorer's Quick Look opens instead.
     pub(super) fn space_preview(&mut self, cx: &mut Context<Self>) {
         let program = crate::external::Preview::parse(
             &crate::settings::SettingsStore::global(cx)
@@ -689,11 +689,11 @@ impl Explorer {
                 .settings
                 .external_preview,
         );
-        // Servers (SFTP, WebDAV) are Arke's own; another program can't read them.
+        // Servers (SFTP, WebDAV) are RoyExplorer's own; another program can't read them.
         let item = (program.is_some() && !self.quick_look.open)
             .then(|| self.item_target(true))
             .flatten()
-            .filter(|(path, _)| !arke_core::remote::is_remote(path));
+            .filter(|(path, _)| !royexplorer_core::remote::is_remote(path));
         let (Some(program), Some((item, _))) = (program, item) else {
             self.toggle_quick_look(cx);
             return;
@@ -740,7 +740,7 @@ impl Explorer {
         }
         let Some((path, _)) = self
             .item_target(true)
-            .filter(|(path, _)| !arke_core::remote::is_remote(path))
+            .filter(|(path, _)| !royexplorer_core::remote::is_remote(path))
         else {
             return;
         };
@@ -1118,14 +1118,14 @@ impl Explorer {
                     .child(
                         div()
                             .text_color(theme::text_subtle())
-                            .child(arke_core::format::format_count(*n)),
+                            .child(royexplorer_core::format::format_count(*n)),
                     )
             }))
             .when(other > 0, |d| {
                 d.child(subtle(
                     t!(
                         "preview.other_types",
-                        count = arke_core::format::format_count(other)
+                        count = royexplorer_core::format::format_count(other)
                     )
                     .into_owned(),
                 ))
@@ -1159,8 +1159,8 @@ mod code_tests {
     #[test]
     fn marks_are_split_per_line() {
         let text = "let a = 1; /* x\ny */ let";
-        let lang = arke_core::highlight::lang_for("rs").unwrap();
-        let marks = arke_core::highlight::highlight(text, lang);
+        let lang = royexplorer_core::highlight::lang_for("rs").unwrap();
+        let marks = royexplorer_core::highlight::highlight(text, lang);
         let lines = split_lines(text, &marks);
         assert_eq!(lines.len(), 2);
         let first: Vec<_> = lines[0]
@@ -1224,7 +1224,7 @@ mod code_tests {
     /// or not a picture, and any path out of the folder, is left out (it shows its description).
     #[test]
     fn markdown_pictures_come_from_the_folder_and_are_limited() {
-        let fs = arke_core::fake::FakeFs::new();
+        let fs = royexplorer_core::fake::FakeFs::new();
         fs.set_content(r"C:\docs\img\a.png", png(8, 6));
         fs.set_content(r"C:\docs\b.png", png(4, 4));
         fs.set_content(r"C:\up.png", png(4, 4));
@@ -1232,7 +1232,7 @@ mod code_tests {
         fs.set_content(r"C:\docs\broken.png", b"not a picture".to_vec());
         fs.set_content(
             r"C:\docs\huge.png",
-            vec![0; arke_core::filetype::MAX_THUMBNAIL_SOURCE as usize + 1],
+            vec![0; royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE as usize + 1],
         );
         let sources: Vec<String> = [
             "img/a.png",
@@ -1256,7 +1256,7 @@ mod code_tests {
     /// A long document reads only so many pictures.
     #[test]
     fn markdown_pictures_are_capped() {
-        let fs = arke_core::fake::FakeFs::new();
+        let fs = royexplorer_core::fake::FakeFs::new();
         let sources: Vec<String> = (0..load::MD_IMAGES_MAX + 10)
             .map(|i| {
                 fs.set_content(format!(r"C:\docs\{i}.png"), png(2, 2));
@@ -1282,9 +1282,9 @@ mod code_tests {
                 "a,1", "b,2", "c,3", "d,4", "e,5", "f", "g", "h", "i", "j", "k", ""
             ]
         );
-        let lang = arke_core::highlight::lang_for("rs").unwrap();
+        let lang = royexplorer_core::highlight::lang_for("rs").unwrap();
         let text = "let\r/* x */\rlet";
-        let lines = split_lines(text, &arke_core::highlight::highlight(text, lang));
+        let lines = split_lines(text, &royexplorer_core::highlight::highlight(text, lang));
         assert_eq!(lines[1].marks, [(0..7, Token::Comment)]);
         assert_eq!(lines[2].marks, [(0..3, Token::Keyword)]);
     }
@@ -1294,8 +1294,8 @@ mod code_tests {
         let text = "// a
 let
 ";
-        let lang = arke_core::highlight::lang_for("rs").unwrap();
-        let lines = split_lines(text, &arke_core::highlight::highlight(text, lang));
+        let lang = royexplorer_core::highlight::lang_for("rs").unwrap();
+        let lines = split_lines(text, &royexplorer_core::highlight::highlight(text, lang));
         assert_eq!(lines[0].text.as_ref(), "// a");
         assert_eq!(lines[0].marks, [(0..4, Token::Comment)]);
         assert_eq!(lines[1].text.as_ref(), "let");

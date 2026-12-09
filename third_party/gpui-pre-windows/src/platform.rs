@@ -42,7 +42,7 @@ use gpui::*;
 struct TrackedWindow {
     handle: SafeHwnd,
     frame_signal: Arc<PlatformFrameSignal>,
-    /// Arke: whether the window needs vsync ticks (see `frame_gate.rs`).
+    /// RoyExplorer: whether the window needs vsync ticks (see `frame_gate.rs`).
     frames: Arc<WindowFrames>,
 }
 
@@ -57,16 +57,16 @@ pub struct WindowsPlatform {
     raw_window_handles: Arc<RwLock<SmallVec<[TrackedWindow; 4]>>>,
     /// The windowing mode to start in, applied when `run` starts. Windowed when unset.
     initial_windowing: RefCell<Option<WindowingRequest>>,
-    /// Arke: the DirectX devices, made on another thread from `new` on when the platform will
+    /// RoyExplorer: the DirectX devices, made on another thread from `new` on when the platform will
     /// likely be windowed (see `PendingDevices`). Taken by `attach_gpu`, or dropped by
     /// `connect_initially` if the platform starts headless after all.
     pending_devices: RefCell<Option<PendingDevices>>,
-    /// Arke: `run` connected windowed but left the devices to `finish_attach`, which the first
+    /// RoyExplorer: `run` connected windowed but left the devices to `finish_attach`, which the first
     /// window, or the end of `on_finish_launching`, calls.
     attach_pending: Cell<bool>,
     /// Set to stop the current `VSyncProvider` thread, which runs while windowed.
     vsync_stop: RefCell<Option<Arc<AtomicBool>>>,
-    /// Arke: wakes the `VSyncProvider` thread when it sleeps because no window needs frames.
+    /// RoyExplorer: wakes the `VSyncProvider` thread when it sleeps because no window needs frames.
     vsync_wake: Arc<VSyncWake>,
     // The below members will never change throughout the entire lifecycle of the app.
     /// Created with `headless()`: never windowed, and without a real text system.
@@ -109,7 +109,7 @@ pub(crate) struct WindowsPlatformState {
     /// thread; see [`DrawCoordinator`].
     pub(crate) draw_coordinator: Rc<DrawCoordinator>,
     directx_devices: RefCell<Option<DirectXDevices>>,
-    /// Arke: the last window closed and `IDLE_GPU_TIMER_ID` will give back the GPU memory it left
+    /// RoyExplorer: the last window closed and `IDLE_GPU_TIMER_ID` will give back the GPU memory it left
     /// (see `release_idle_gpu`); cleared when a window opens first.
     idle_gpu_release: Cell<bool>,
     low_power_mode_enabled: Cell<bool>,
@@ -197,7 +197,7 @@ impl Drop for PowerRequest {
 
 impl WindowsPlatform {
     pub fn new(headless: bool) -> Result<Self> {
-        // Arke: the DirectX devices start now, on another thread, when the default windowed start
+        // RoyExplorer: the DirectX devices start now, on another thread, when the default windowed start
         // can show windows (what `connect_initially` checks). They are dropped unused if the app
         // asks to start headless instead.
         let pending_devices = (!headless
@@ -407,7 +407,7 @@ impl WindowsPlatform {
     }
 
     fn is_windowed(&self) -> bool {
-        // Arke: also while the devices are still being made (see `finish_attach`).
+        // RoyExplorer: also while the devices are still being made (see `finish_attach`).
         self.attach_pending.get() || self.inner.state.directx_devices.borrow().is_some()
     }
 
@@ -424,7 +424,7 @@ impl WindowsPlatform {
             .take()
             .unwrap_or_else(|| WindowingRequest::Windowed(GraphicalEnvironment::detect()));
         let WindowingRequest::Windowed(environment) = request else {
-            // Arke: made ahead for nothing.
+            // RoyExplorer: made ahead for nothing.
             self.pending_devices.borrow_mut().take();
             return;
         };
@@ -433,7 +433,7 @@ impl WindowsPlatform {
             self.pending_devices.borrow_mut().take();
             return;
         }
-        // Arke: devices still being made are waited for only once something needs them, so
+        // RoyExplorer: devices still being made are waited for only once something needs them, so
         // `on_finish_launching` runs meanwhile.
         if self.pending_devices.borrow().is_some() {
             self.attach_pending.set(true);
@@ -443,7 +443,7 @@ impl WindowsPlatform {
             .unwrap_or_else(|error| panic!("failed to initialize DirectX: {error:#}"));
     }
 
-    /// Arke: completes the windowed start `connect_initially` left to the devices being made on
+    /// RoyExplorer: completes the windowed start `connect_initially` left to the devices being made on
     /// another thread. Called before the first window is made, and once `on_finish_launching`
     /// returns, so vsync and device-lost handling start as they did before even if no window opens.
     ///
@@ -459,7 +459,7 @@ impl WindowsPlatform {
 
     /// Creates the DirectX devices that windows draw with, and starts vsync.
     fn attach_gpu(&self) -> Result<()> {
-        // Arke: the devices made ahead on another thread, when there are any.
+        // RoyExplorer: the devices made ahead on another thread, when there are any.
         let pending = self.pending_devices.borrow_mut().take();
         let devices = match pending {
             Some(pending) => pending.wait(),
@@ -473,14 +473,14 @@ impl WindowsPlatform {
 
     /// Stops vsync and releases the DirectX devices. No window may be open.
     fn detach_gpu(&self) {
-        // Arke: devices still being made are dropped when they arrive.
+        // RoyExplorer: devices still being made are dropped when they arrive.
         self.attach_pending.set(false);
         self.pending_devices.borrow_mut().take();
         if let Some(stop) = self.vsync_stop.borrow_mut().take() {
             // Not joined: the thread can be sending this thread a message. It exits after its
             // next vsync, and drops its reference to the devices then.
             stop.store(true, Ordering::Release);
-            // Arke: with no window left it is asleep; wake it so it can exit.
+            // RoyExplorer: with no window left it is asleep; wake it so it can exit.
             self.vsync_wake.notify();
         }
         self.inner.state.directx_devices.borrow_mut().take();
@@ -505,7 +505,7 @@ impl WindowsPlatform {
                 let vsync_provider = VSyncProvider::new();
                 let mut device_removed = DeviceRemovedEvent::register(&directx_device.device);
                 loop {
-                    // Arke: sleep while no visible window needs frames, instead of waking the UI
+                    // RoyExplorer: sleep while no visible window needs frames, instead of waking the UI
                     // thread on every vblank (see `frame_gate.rs`).
                     {
                         let Some(all_windows) = all_windows.upgrade() else {
@@ -552,7 +552,7 @@ impl WindowsPlatform {
                     };
                     for hwnd in all_windows.read().iter() {
                         if !is_shown(hwnd.as_raw()) {
-                            // Hidden windows may not consume WM_PAINT until shown again. Arke:
+                            // Hidden windows may not consume WM_PAINT until shown again. RoyExplorer:
                             // nor are they invalidated; showing or restoring one wakes it
                             // (`report_visibility`).
                             hwnd.frame_signal.take();
@@ -667,7 +667,7 @@ impl Platform for WindowsPlatform {
             self.connect_initially();
         }
         on_finish_launching();
-        // Arke: if launching opened no window, the devices are taken now (see `finish_attach`).
+        // RoyExplorer: if launching opened no window, the devices are taken now (see `finish_attach`).
         self.finish_attach();
 
         let mut msg = MSG::default();
@@ -839,15 +839,15 @@ impl Platform for WindowsPlatform {
         if !self.is_windowed() {
             return Err(anyhow!("cannot open windows while headless"));
         }
-        // Arke: the first window waits for the devices made on another thread.
+        // RoyExplorer: the first window waits for the devices made on another thread.
         self.finish_attach();
-        // Arke: a window is coming, so the GPU memory the last one left stays (see
+        // RoyExplorer: a window is coming, so the GPU memory the last one left stays (see
         // `release_idle_gpu`). Before the window is made: a timer message pumped meanwhile must
         // not unbind what its renderer sets up.
         if self.inner.state.idle_gpu_release.replace(false) {
             unsafe { KillTimer(Some(self.handle), IDLE_GPU_TIMER_ID) }.log_err();
         }
-        // Arke: a popup is owned by the window it is anchored to.
+        // RoyExplorer: a popup is owned by the window it is anchored to.
         let popup_owner = match &options.kind {
             WindowKind::AnchoredPopup(popup) => self
                 .raw_window_handles
@@ -1352,7 +1352,7 @@ impl WindowsPlatformInner {
             | WM_GPUI_KEYBOARD_LAYOUT_CHANGED
             | WM_GPUI_DISPLAYS_CHANGED
             | WM_GPUI_GPU_DEVICE_LOST => self.handle_gpui_events(handle, msg, wparam, lparam),
-            // Arke: see `release_idle_gpu`.
+            // RoyExplorer: see `release_idle_gpu`.
             WM_TIMER if wparam.0 == IDLE_GPU_TIMER_ID => self.release_idle_gpu(handle),
             WM_POWERBROADCAST => self.handle_power_broadcast(wparam, lparam),
             WM_DISPLAYCHANGE => self.handle_display_change(handle),
@@ -1380,7 +1380,7 @@ impl WindowsPlatformInner {
         }
         match message {
             WM_GPUI_CLOSE_ONE_WINDOW => {
-                // Arke: with no window left, the GPU memory they used is given back shortly.
+                // RoyExplorer: with no window left, the GPU memory they used is given back shortly.
                 if self.close_one_window(HWND(lparam.0 as _)) {
                     self.schedule_idle_gpu_release(handle);
                 }
@@ -1436,10 +1436,10 @@ impl WindowsPlatformInner {
         Some(0)
     }
 
-    /// Arke: starts (or starts over) the wait before [`Self::release_idle_gpu`], counted from the
+    /// RoyExplorer: starts (or starts over) the wait before [`Self::release_idle_gpu`], counted from the
     /// last window closing. Not at once: the closed window's renderer can still be on its way out
     /// (its `HWND` is destroyed by a task that runs after this message), and a window opened
-    /// again right away (a folder opened from the desktop just after closing Arke) reuses what is
+    /// again right away (a folder opened from the desktop just after closing RoyExplorer) reuses what is
     /// still there.
     fn schedule_idle_gpu_release(&self, handle: HWND) {
         if self.state.directx_devices.borrow().is_none() {
@@ -1455,7 +1455,7 @@ impl WindowsPlatformInner {
         }
     }
 
-    /// Arke: no window has been open for [`IDLE_GPU_DELAY_MS`]: frees what the driver still holds
+    /// RoyExplorer: no window has been open for [`IDLE_GPU_DELAY_MS`]: frees what the driver still holds
     /// for the closed ones (their swap chains, atlas textures and buffers, and the driver's own
     /// buffers), keeping the device, which takes 0.2–0.6 s to make again
     /// ([`DirectXDevices::release_idle_memory`]). Upstream keeps it all until the next window
@@ -1684,7 +1684,7 @@ pub(crate) struct WindowCreationInfo {
     pub(crate) invalidate_devices: Arc<AtomicBool>,
     /// Shared with [`WindowsPlatformState::draw_coordinator`] and every other window.
     pub(crate) draw_coordinator: Rc<DrawCoordinator>,
-    /// Arke: wakes the vsync thread when the window needs frames.
+    /// RoyExplorer: wakes the vsync thread when the window needs frames.
     pub(crate) vsync_wake: Arc<VSyncWake>,
 }
 
@@ -2013,9 +2013,9 @@ fn handle_gpu_device_lost(
     Ok(())
 }
 
-/// Arke: the platform window's timer for `WindowsPlatformInner::release_idle_gpu` (its only one).
+/// RoyExplorer: the platform window's timer for `WindowsPlatformInner::release_idle_gpu` (its only one).
 const IDLE_GPU_TIMER_ID: usize = 1;
-/// Arke: how long after the last window closes its GPU memory is given back.
+/// RoyExplorer: how long after the last window closes its GPU memory is given back.
 const IDLE_GPU_DELAY_MS: u32 = 2000;
 
 const PLATFORM_WINDOW_CLASS_NAME: PCWSTR = w!("Zed::PlatformWindow");

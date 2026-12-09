@@ -4,10 +4,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use arke_core::dirsize;
-use arke_core::filetype::{can_thumbnail, can_video_thumbnail, wants_system_icon, wants_type_icon};
-use arke_core::{Entry, EntryKind};
 use gpui::RenderImage;
+use royexplorer_core::dirsize;
+use royexplorer_core::filetype::{
+    can_thumbnail, can_video_thumbnail, wants_system_icon, wants_type_icon,
+};
+use royexplorer_core::{Entry, EntryKind};
 
 use super::{Drive, Loaded, PhotoMeta, Row, is_drive_root, root_of};
 use crate::explorer::Services;
@@ -114,8 +116,8 @@ fn hero_of(services: &Services, row: &Row) -> (Option<Arc<RenderImage>>, bool, O
     if can_thumbnail(entry)
         && let Ok(bytes) = services
             .fs
-            .read(&row.path, arke_core::filetype::MAX_THUMBNAIL_SOURCE)
-        && let Ok(photo) = arke_core::thumbs::decode_photo(&bytes, HERO_DECODE)
+            .read(&row.path, royexplorer_core::filetype::MAX_THUMBNAIL_SOURCE)
+        && let Ok(photo) = royexplorer_core::thumbs::decode_photo(&bytes, HERO_DECODE)
     {
         let image = crate::media::to_render_image(photo.image);
         return (
@@ -130,9 +132,9 @@ fn hero_of(services: &Services, row: &Row) -> (Option<Arc<RenderImage>>, bool, O
     }
     // A `.ts` file shows a frame if it is a recording (D703).
     if (can_video_thumbnail(entry)
-        || (arke_core::filetype::maybe_transport_stream(entry)
-            && arke_core::filetype::sniffed_kind(services.fs.as_ref(), &row.path, entry)
-                == arke_core::filetype::FileKind::Video))
+        || (royexplorer_core::filetype::maybe_transport_stream(entry)
+            && royexplorer_core::filetype::sniffed_kind(services.fs.as_ref(), &row.path, entry)
+                == royexplorer_core::filetype::FileKind::Video))
         && let Ok(Some(frame)) = services.shell.video_thumbnail(&row.path, HERO_DECODE)
     {
         let image = crate::media::to_render_image(frame);

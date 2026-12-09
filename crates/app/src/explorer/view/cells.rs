@@ -8,14 +8,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use arke_core::Entry;
-use arke_core::filetype::{FileKind, file_kind};
-use arke_core::format::format_size;
-use arke_core::path::NameError;
 use gpui::{
     AnyElement, App, Entity, MouseButton, ObjectFit, Pixels, RenderImage, SharedString, Window,
     anchored, deferred, div, img, prelude::*, px, svg,
 };
+use royexplorer_core::Entry;
+use royexplorer_core::filetype::{FileKind, file_kind};
+use royexplorer_core::format::format_size;
+use royexplorer_core::path::NameError;
 
 use super::super::told_highlight;
 use crate::a11y::A11yExt as _;
@@ -34,7 +34,7 @@ fn rename_balloon_w() -> gpui::Pixels {
 /// Name as displayed: the file name only (nested tree rows are named by their relative path),
 /// without the extension unless `show_ext`.
 pub(crate) fn shown_name(entry: &Entry, show_ext: bool) -> SharedString {
-    let name = arke_core::tree::leaf(&entry.name);
+    let name = royexplorer_core::tree::leaf(&entry.name);
     if show_ext || entry.is_dir_like() {
         return SharedString::from(name.to_owned());
     }
@@ -308,9 +308,9 @@ impl KnownHere {
             if known_glyph(kind).is_none() {
                 continue;
             }
-            let here: &str = dir_key.get_or_insert_with(|| arke_core::path::key(dir));
-            let key = arke_core::path::key(&place.path);
-            if key != here && arke_core::path::key_within(&key, here) {
+            let here: &str = dir_key.get_or_insert_with(|| royexplorer_core::path::key(dir));
+            let key = royexplorer_core::path::key(&place.path);
+            if key != here && royexplorer_core::path::key_within(&key, here) {
                 found.push((key, kind));
             }
         }
@@ -334,7 +334,7 @@ impl KnownHere {
         if self.places.is_empty() || !entry.is_dir_like() {
             return None;
         }
-        let key = arke_core::path::key(&self.dir.join(&*entry.name));
+        let key = royexplorer_core::path::key(&self.dir.join(&*entry.name));
         self.places
             .iter()
             .find(|(place, _)| *place == key)
@@ -356,7 +356,7 @@ const fn known_glyph(kind: KnownFolder) -> Option<Icon> {
     }
 }
 
-/// A known folder's icon in the list (#915), as File Explorer draws them: Arke's own folder
+/// A known folder's icon in the list (#915), as File Explorer draws them: RoyExplorer's own folder
 /// ([`kind_icon`]'s layers, small or large) with the folder's glyph on its front flap, in the
 /// color the sidebar gives that place. Never Windows' icon for it. `None` for a known folder that
 /// keeps the plain folder.
@@ -442,7 +442,7 @@ pub(super) fn video_badge(
 
 /// Whether `dir` is a server whose items are its shares (see [`listed_visual`]).
 pub(crate) fn lists_shares(dir: Option<&Path>) -> bool {
-    dir.and_then(arke_core::net::share_server).is_some()
+    dir.and_then(royexplorer_core::net::share_server).is_some()
 }
 
 /// Whether a picture `width` pixels wide is a system icon, which is asked for at the physical size
@@ -595,7 +595,10 @@ pub(crate) fn location_box(width: Pixels) -> gpui::Div {
 
 /// Where a search hit is, as its Location column shows it. `base` is the folder searched when
 /// that isn't the one shown ("Search in this folder").
-pub(in crate::explorer) fn hit_location(base: Option<&Path>, hit: &arke_core::SearchHit) -> String {
+pub(in crate::explorer) fn hit_location(
+    base: Option<&Path>,
+    hit: &royexplorer_core::SearchHit,
+) -> String {
     let parent = Path::new(&*hit.rel)
         .parent()
         .filter(|p| !p.as_os_str().is_empty());
@@ -662,9 +665,9 @@ pub(super) fn cloud_badge(
     ix: usize,
     entry: &Entry,
     in_cloud: bool,
-    sync: Option<arke_core::entry::CloudSync>,
+    sync: Option<royexplorer_core::entry::CloudSync>,
 ) -> Option<impl IntoElement> {
-    use arke_core::entry::CloudStatus as S;
+    use royexplorer_core::entry::CloudStatus as S;
     let (icon, color, tip) = match entry.cloud_status(in_cloud, sync)? {
         S::OnlineOnly => (Icon::Cloud, theme::text_subtle(), t!("cloud.online_only")),
         S::Local => (Icon::CloudLocal, theme::synced(), t!("cloud.local")),

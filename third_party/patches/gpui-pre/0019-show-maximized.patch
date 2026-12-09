@@ -6,7 +6,7 @@ index 02508190a4bcbdad910f6f13995a2cb198f4c233..12ae29e6123de1e4b166763e568785ac
      #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
      pub show: bool,
  
-+    /// Arke: the window opens maximized (`WindowBounds::Maximized`; `bounds` are then its
++    /// RoyExplorer: the window opens maximized (`WindowBounds::Maximized`; `bounds` are then its
 +    /// restore bounds). The Windows backend shows it maximized at once instead of showing it
 +    /// at `bounds` and maximizing a moment later (#244).
 +    #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]

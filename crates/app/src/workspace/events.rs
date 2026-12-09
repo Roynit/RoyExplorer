@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use arke_core::NavKind;
 use gpui::{Context, Entity, Window};
+use royexplorer_core::NavKind;
 
 use super::{Workspace, home, sidebar};
 use crate::explorer::{Explorer, ExplorerEvent};
@@ -15,7 +15,7 @@ use crate::settings::SettingsStore;
 /// that signed in when it is on the same server and typed without that user (an address like
 /// `http://host/` has no password saved under it, so asking again would never end).
 pub(crate) fn reopen_path_after_sign_in(asked: PathBuf, signed_in: &Path) -> PathBuf {
-    use arke_core::remote::RemoteUrl;
+    use royexplorer_core::remote::RemoteUrl;
     let (Some(url), Some(done)) = (
         RemoteUrl::from_path(&asked),
         RemoteUrl::from_path(signed_in),
@@ -45,13 +45,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let key_file = arke_core::remote::RemoteUrl::from_path(path).and_then(|url| {
+        let key_file = royexplorer_core::remote::RemoteUrl::from_path(path).and_then(|url| {
             SettingsStore::global(cx)
                 .read(cx)
                 .settings
                 .remote_places
                 .iter()
-                .filter_map(|p| Some((arke_core::remote::RemoteUrl::from_path(&p.url)?, p)))
+                .filter_map(|p| Some((royexplorer_core::remote::RemoteUrl::from_path(&p.url)?, p)))
                 .find(|(saved, _)| saved.same_origin(&url))
                 .and_then(|(_, p)| p.key_file.clone())
         });
@@ -215,7 +215,7 @@ impl Workspace {
                 self.activate_pane(tab_ix, pane_ix, window, cx);
             }
             ExplorerEvent::ConflictAsked => {}
-            ExplorerEvent::NetLogin(path) if arke_core::remote::is_remote(path) => {
+            ExplorerEvent::NetLogin(path) if royexplorer_core::remote::is_remote(path) => {
                 self.remote_login(path, source, window, cx);
             }
             ExplorerEvent::ArchivePassword(ask) => self.ask_password(source, ask, window, cx),
@@ -223,7 +223,7 @@ impl Workspace {
                 // The pane that asked (`locate` found it at tab_ix, pane_ix) reopens the path.
                 let view = Some(source.clone());
                 // Log in to the share root (\\server\share), not a folder below it.
-                let share = arke_core::net::share_root(path).unwrap_or_else(|| path.clone());
+                let share = royexplorer_core::net::share_root(path).unwrap_or_else(|| path.clone());
                 self.open_net_dialog(
                     NetDialogKind::Login { share },
                     view.map(|v| (v, path.clone())),
@@ -326,26 +326,26 @@ mod sign_in_reopen_tests {
 
     #[test]
     fn fills_in_the_user_that_signed_in() {
-        let done = p("http://arke@127.0.0.1:63110");
+        let done = p("http://royexplorer@127.0.0.1:63110");
         assert_eq!(
             reopen(p("http://127.0.0.1:63110/docs/a"), &done),
-            p("http://arke@127.0.0.1:63110/docs/a")
+            p("http://royexplorer@127.0.0.1:63110/docs/a")
         );
         assert_eq!(
             reopen(p("http://127.0.0.1:63110"), &done),
-            p("http://arke@127.0.0.1:63110")
+            p("http://royexplorer@127.0.0.1:63110")
         );
         assert_eq!(
             reopen(p("http://other@127.0.0.1:63110/docs"), &done),
-            p("http://arke@127.0.0.1:63110/docs")
+            p("http://royexplorer@127.0.0.1:63110/docs")
         );
     }
 
     #[test]
     fn leaves_everything_else_alone() {
-        let done = p("http://arke@127.0.0.1:63110/x");
+        let done = p("http://royexplorer@127.0.0.1:63110/x");
         for same in [
-            "http://arke@127.0.0.1:63110/docs",
+            "http://royexplorer@127.0.0.1:63110/docs",
             "http://127.0.0.1:63111/docs",
             "https://127.0.0.1:63110/docs",
             "http://example.com:63110/docs",

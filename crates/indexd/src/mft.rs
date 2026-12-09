@@ -16,14 +16,14 @@
 //!
 //! Read-only. Parsing ([`Table::add`], [`decode_runs`], [`read_mft`], [`listing`]) never touches
 //! a real disk and is tested with fake data; only [`read_volume`] opens the volume. ReFS has no
-//! MFT: `FSCTL_GET_NTFS_VOLUME_DATA` fails and Arke walks folders as usual.
+//! MFT: `FSCTL_GET_NTFS_VOLUME_DATA` fails and RoyExplorer walks folders as usual.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use arke_core::entry::{Entry, EntryKind};
-use arke_core::journal::{LISTED_ROOT, Listed};
+use royexplorer_core::entry::{Entry, EntryKind};
+use royexplorer_core::journal::{LISTED_ROOT, Listed};
 
 use crate::changes::Privacy;
 
@@ -234,7 +234,7 @@ fn le64(b: &[u8], at: usize) -> Option<u64> {
 /// FILETIME (100 ns since 1601) to Unix seconds; before 1970 or too far ahead counts as unknown.
 fn unix_secs(filetime: u64) -> u32 {
     (filetime / 10_000_000)
-        .checked_sub(arke_core::time::UNIX_EPOCH_SECS)
+        .checked_sub(royexplorer_core::time::UNIX_EPOCH_SECS)
         .and_then(|s| u32::try_from(s).ok())
         .unwrap_or(0)
 }
@@ -786,8 +786,8 @@ pub(crate) fn read_mft(
 }
 
 /// Lists breadth-first from the root: parents always come before children, and siblings are
-/// contiguous (Arke's build folder detection looks at siblings). Nothing is sent from inside
-/// folders the listing doesn't go into ([`arke_core::index::lists_into`]), such as other users'
+/// contiguous (RoyExplorer's build folder detection looks at siblings). Nothing is sent from inside
+/// folders the listing doesn't go into ([`royexplorer_core::index::lists_into`]), such as other users'
 /// profiles or the recycle bin; cloud placeholder folders (OneDrive, Dropbox) are gone into, since
 /// only the MFT is read. Stops and returns false once `emit` returns false.
 pub(crate) fn listing(
@@ -824,7 +824,7 @@ pub(crate) fn listing(
                 let entry = Entry::new(text, EntryKind::Dir, 0, None, info.attributes);
                 let path = dir_path.join(text);
                 // Another user's profile: the folder itself is listed, its contents aren't.
-                if arke_core::index::lists_into(&entry) && privacy.allows(&path.join("x")) {
+                if royexplorer_core::index::lists_into(&entry) && privacy.allows(&path.join("x")) {
                     queue.push_back((name.file, ix, path));
                 }
             }

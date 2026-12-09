@@ -1,12 +1,12 @@
 //! Live: a previewed file saved the way editors do it, on the real file system with the real
-//! watcher (#434). Only this test's own `arke-test-presave-*` temp folder is touched.
+//! watcher (#434). Only this test's own `royexplorer-test-presave-*` temp folder is touched.
 //!
-//! Run with `cargo test -p arke-app --bin arke live_preview_save -- --ignored --nocapture --test-threads 1`.
+//! Run with `cargo test -p royexplorer-app --bin royexplorer live_preview_save -- --ignored --nocapture --test-threads 1`.
 
 use std::fs;
 
-use arke_core::fs::RealFs;
 use gpui::px;
+use royexplorer_core::fs::RealFs;
 
 use super::*;
 
@@ -18,7 +18,7 @@ struct Folder(
 
 impl Folder {
     fn new(tag: &str) -> Self {
-        let guard = crate::platform::sys::long_tempdir(&format!("arke-test-presave-{tag}-"));
+        let guard = crate::platform::sys::long_tempdir(&format!("royexplorer-test-presave-{tag}-"));
         Self(guard.path().to_path_buf(), guard)
     }
 }

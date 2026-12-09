@@ -931,7 +931,7 @@ pub fn rect_to_screen(window: &Window, bounds: Bounds<Pixels>) -> ScreenRect {
     }
 }
 
-/// Lets the mouse through popup `window` (a menu fading out): presses reach Arke's window below.
+/// Lets the mouse through popup `window` (a menu fading out): presses reach RoyExplorer's window below.
 pub fn pass_mouse_through(window: &Window) {
     if let Some(hwnd) = hwnd_of(window) {
         crate::os_popup::pass_mouse_through(hwnd);

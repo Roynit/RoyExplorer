@@ -1,4 +1,4 @@
-Arke's changes to src/window.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
+RoyExplorer's changes to src/window.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/window.rs b/src/window.rs
 index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb15cdc0b6f 100644
@@ -8,7 +8,7 @@ index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb1
          self.invalidator.wake_platform();
      }
  
-+    /// Arke: presents the last drawn scene again on the next frame, without rendering any view.
++    /// RoyExplorer: presents the last drawn scene again on the next frame, without rendering any view.
 +    /// For content the renderer reads when it presents (a [`crate::SharedTexture`]'s current
 +    /// frame): a video's new frame costs a present, not a render of the window's views.
 +    pub fn request_present(&self) {
@@ -25,7 +25,7 @@ index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb1
          self.a11y.sync_active_flag();
          if self.a11y.is_active() {
              self.a11y.begin_frame();
-+            // Arke: the root node covers the window's client area, so a client asking where the
++            // RoyExplorer: the root node covers the window's client area, so a client asking where the
 +            // window is (NVDA looks for the status bar at its bottom-left corner) gets it rather
 +            // than an empty rectangle.
 +            let scale = self.scale_factor();
@@ -42,7 +42,7 @@ index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb1
          });
      }
  
-+    /// Arke: paint a frame of a texture ring another process shares (see
++    /// RoyExplorer: paint a frame of a texture ring another process shares (see
 +    /// [`crate::SharedTexture`]) into the scene for the next frame at the current z-index.
 +    ///
 +    /// This method should only be called as part of the paint phase of element drawing.

@@ -14,12 +14,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Arke contributors"
-      VALUE "FileDescription", "Arke"
+      VALUE "CompanyName", "RoyExplorer contributors"
+      VALUE "FileDescription", "RoyExplorer"
       VALUE "FileVersion", "@VERSION@"
-      VALUE "InternalName", "arke"
-      VALUE "OriginalFilename", "arke.exe"
-      VALUE "ProductName", "Arke"
+      VALUE "InternalName", "royexplorer"
+      VALUE "OriginalFilename", "royexplorer.exe"
+      VALUE "ProductName", "RoyExplorer"
       VALUE "ProductVersion", "@VERSION@"
     END
   END

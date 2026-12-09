@@ -1,13 +1,13 @@
-//! Opens in File Explorer what Arke doesn't show (Control Panel, phones, network places), as
-//! Windows itself would without Arke.
+//! Opens in File Explorer what RoyExplorer doesn't show (Control Panel, phones, network places), as
+//! Windows itself would without RoyExplorer.
 //!
 //! The item itself is handed over, not its name: some parsing names can't be read back, Windows'
 //! own included. `control fonts` opens an item named `::{26EE...}\0\Fonts`, and given that text
 //! `explorer.exe` shows Documents (#1003).
 //!
 //! It is opened with the machine's own folder class (`HKLM\Software\Classes\Folder`), so the folder
-//! verbs "Open folders in Arke" registers for the user aren't asked and it never comes back to
-//! Arke (#913).
+//! verbs "Open folders in RoyExplorer" registers for the user aren't asked and it never comes back to
+//! RoyExplorer (#913).
 
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoTaskMemFree, CoUninitialize,
@@ -197,7 +197,7 @@ mod tests {
             .is_some()
         }));
         assert!(!open_named(
-            r"::{26EE0668-A00A-44D7-9371-BEB064C98683}\0\arke-test-nowhere"
+            r"::{26EE0668-A00A-44D7-9371-BEB064C98683}\0\royexplorer-test-nowhere"
         ));
     }
 }

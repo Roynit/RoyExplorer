@@ -371,7 +371,7 @@ fn a_confirmation_blocks_the_list_behind_it(cx: &mut TestAppContext) {
     });
 }
 
-/// Items on a drive without a Recycle Bin are never deleted silently: Arke asks like a
+/// Items on a drive without a Recycle Bin are never deleted silently: RoyExplorer asks like a
 /// permanent delete and says why. (Items on other drives still go to the Recycle Bin; see
 /// `split_by_recycle_bin` in `explorer/ops.rs`.)
 #[gpui::test]
@@ -1002,7 +1002,7 @@ fn redo_replays_what_the_operation_actually_did() {
     );
 }
 
-/// A WSL folder sends no change notifications (#804): Arke's own delete, rename and new folder
+/// A WSL folder sends no change notifications (#804): RoyExplorer's own delete, rename and new folder
 /// still show at once, because the list is read again when the operation finishes.
 #[gpui::test]
 fn operations_in_a_wsl_folder_update_the_list_without_events(cx: &mut TestAppContext) {

@@ -128,7 +128,7 @@ impl PlatformDispatcher for WindowsDispatcher {
                         )
                     };
                     match posted {
-                        // Arke: the app is quitting and its platform window is gone already.
+                        // RoyExplorer: the app is quitting and its platform window is gone already.
                         Err(err) if err.code() == ERROR_INVALID_WINDOW_HANDLE.to_hresult() => {
                             log::debug!("a task came in while quitting")
                         }

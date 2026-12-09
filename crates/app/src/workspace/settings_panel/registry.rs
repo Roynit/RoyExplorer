@@ -55,7 +55,7 @@ pub(super) struct PageDef {
 }
 
 /// The categories, in the order the list shows them; a line goes before the last one, which is
-/// about Arke rather than a setting.
+/// about RoyExplorer rather than a setting.
 pub(super) const PAGES: [PageDef; 11] = [
     PageDef {
         id: PageId::General,
@@ -1176,7 +1176,7 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["file explorer", "default"])
     .windows()
-    .holds(on_off!(open_folders_in_arke)),
+    .holds(on_off!(open_folders_in_royexplorer)),
     Row::new(
         (P::Integration, G::WindowsShell, 20),
         "win-e",
@@ -1185,14 +1185,14 @@ pub(super) static ROWS: &[Row] = &[
     )
     .sub()
     .windows()
-    .holds(on_off!(win_e_opens_arke)),
+    .holds(on_off!(win_e_opens_royexplorer)),
     Row::new(
         (P::Integration, G::WindowsShell, 30),
         "start-menu",
         "settings.start_menu",
         startup::start_menu,
     )
-    // The installer made its own shortcut; Arke's would only duplicate it.
+    // The installer made its own shortcut; RoyExplorer's would only duplicate it.
     .when(|_| !crate::update::installed_by_setup())
     .windows()
     .holds(on_off!(start_menu)),
@@ -1555,14 +1555,14 @@ mod tests {
         );
     }
 
-    /// "Reset all" leaves what changes Windows (opening folders in Arke, Win+E, the Start menu,
+    /// "Reset all" leaves what changes Windows (opening folders in RoyExplorer, Win+E, the Start menu,
     /// starting at sign-in, running in the background); "Reset this page" on their page doesn't.
     #[test]
     fn reset_all_leaves_windows_integration() {
         let defaults = Settings::default();
         let s = Settings {
-            open_folders_in_arke: !defaults.open_folders_in_arke,
-            win_e_opens_arke: !defaults.win_e_opens_arke,
+            open_folders_in_royexplorer: !defaults.open_folders_in_royexplorer,
+            win_e_opens_royexplorer: !defaults.win_e_opens_royexplorer,
             start_menu: !defaults.start_menu,
             autostart: !defaults.autostart,
             keep_running: !defaults.keep_running,

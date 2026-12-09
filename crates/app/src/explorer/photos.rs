@@ -26,9 +26,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crate::motion::Slide;
-use arke_core::Entry;
-use arke_core::filetype::{FileKind, can_read_photo_header, file_kind, maybe_transport_stream};
 use gpui::{Bounds, Context, Pixels, ScrollStrategy, SharedString, Window, point, px};
+use royexplorer_core::Entry;
+use royexplorer_core::filetype::{
+    FileKind, can_read_photo_header, file_kind, maybe_transport_stream,
+};
 
 use super::{Explorer, IconSize, Step, ViewMode, ViewPhotos};
 use crate::theme;
@@ -622,7 +624,7 @@ impl Explorer {
 
     /// What is known of `entry`'s picture; for one just renamed in place, what its old name's
     /// header said until the new name's is read, so it keeps its shape and day meanwhile.
-    fn photo_meta(&self, entry: &Entry) -> Option<arke_core::photo_meta::PhotoMeta> {
+    fn photo_meta(&self, entry: &Entry) -> Option<royexplorer_core::photo_meta::PhotoMeta> {
         self.photos.headers.get(entry).or_else(|| {
             let renamed = self.photos.renamed.borrow();
             renamed

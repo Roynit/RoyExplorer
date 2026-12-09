@@ -2,7 +2,7 @@
 //!
 //! A virtual machine's tools put the files copied on the host on the guest's clipboard as paths in
 //! the temp folder, and only bring the files themselves over once they are pasted. File Explorer
-//! gets them; Arke read the paths and copied at once, and found nothing. So when the files a
+//! gets them; RoyExplorer read the paths and copied at once, and found nothing. So when the files a
 //! paste lists are in the temp folder and missing, or locked by whoever writes them, it waits:
 //! until they are there and the writer is done. Files that can be read, or are missing elsewhere,
 //! aren't waited for.
@@ -129,7 +129,7 @@ mod tests {
 
     fn temp() -> tempfile::TempDir {
         tempfile::Builder::new()
-            .prefix("arke-late-test-")
+            .prefix("royexplorer-late-test-")
             .tempdir()
             .unwrap()
     }
@@ -162,7 +162,9 @@ mod tests {
         let paths = [dir.path().join("gone.txt")];
         assert!(!wait(&paths, &AtomicBool::new(false)));
         assert!(!wait(&paths, &AtomicBool::new(true)), "cancelled");
-        let elsewhere = [PathBuf::from(r"C:\arke-test-no-such-folder\gone.txt")];
+        let elsewhere = [PathBuf::from(
+            r"C:\royexplorer-test-no-such-folder\gone.txt",
+        )];
         assert!(!are_late(&elsewhere), "deleted files aren't waited for");
     }
 }

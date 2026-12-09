@@ -1,4 +1,4 @@
-//! The commands of Arke: one list that the command palette (Ctrl+Shift+P) searches and the
+//! The commands of RoyExplorer: one list that the command palette (Ctrl+Shift+P) searches and the
 //! Keyboard shortcuts settings edit.
 //!
 //! Each command is an action that already exists, plus its name (a locale key), where its keys are
@@ -45,7 +45,7 @@ const TAB_STOPS: &[&str] = &[
 /// Command palette rows for recently run commands.
 const RECENT_MAX: usize = 8;
 
-/// The system the keys are spelled for (Arke runs on Windows only).
+/// The system the keys are spelled for (RoyExplorer runs on Windows only).
 const OS: OperatingSystem = OperatingSystem::Windows;
 
 pub(crate) struct Command {
@@ -63,7 +63,7 @@ pub(crate) struct Command {
     /// Changes files (paste, delete, new folder, undo...): never run through the integration API
     /// (`api.rs`), which only lists and runs the others. Mark new commands that change files too.
     pub(crate) changes_files: bool,
-    /// Works in every program, not only in Arke's windows (`global_hotkey.rs`): its keys are
+    /// Works in every program, not only in RoyExplorer's windows (`global_hotkey.rs`): its keys are
     /// registered with the system instead of bound in the key map, and it has none by default.
     pub(crate) global: bool,
     make: fn() -> Box<dyn Action>,
@@ -229,7 +229,7 @@ pub(crate) static COMMANDS: &[Command] = &[
         crate::explorer::GoUp
     ),
     // No key by default (#878): File Explorer on Windows 11 gives Alt+Home nothing, so neither
-    // does Arke; it is in the palette and can be given one in Settings.
+    // does RoyExplorer; it is in the palette and can be given one in Settings.
     command!("go_home", WORKSPACE, [], crate::workspace::GoHome),
     command!(
         "go_back",
@@ -465,7 +465,7 @@ pub(crate) fn find(id: &str) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.id == id)
 }
 
-/// Commands that move keyboard focus into Arke's window (a box, the palette, a page). When one is
+/// Commands that move keyboard focus into RoyExplorer's window (a box, the palette, a page). When one is
 /// run through the integration API the window comes to the front, so typing goes where the
 /// caller expects; the others leave the foreground alone.
 const MOVES_FOCUS: &[&str] = &[
@@ -484,7 +484,7 @@ const MOVES_FOCUS: &[&str] = &[
     "focus_other_pane",
 ];
 
-/// Whether running command `id` moves keyboard focus into Arke's window.
+/// Whether running command `id` moves keyboard focus into RoyExplorer's window.
 pub(crate) fn moves_focus(id: &str) -> bool {
     MOVES_FOCUS.contains(&id)
 }
@@ -775,7 +775,7 @@ mod global_tests {
         let global = find("global_search").unwrap();
         assert!(global.global && global.keys.is_empty());
         assert_eq!(COMMANDS.iter().filter(|c| c.global).count(), 1);
-        // A function key is a fine shortcut in Arke, but not for every program.
+        // A function key is a fine shortcut in RoyExplorer, but not for every program.
         let refresh = find("refresh").unwrap();
         assert!(assignable_to(refresh, &key("f9")));
         assert!(!assignable_to(global, &key("f9")));

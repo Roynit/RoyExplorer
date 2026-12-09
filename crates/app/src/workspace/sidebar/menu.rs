@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use arke_core::filetype::FileKind;
 use gpui::{
     AnimationExt, AnyElement, App, ClickEvent, Context, KeyDownEvent, MouseDownEvent, Pixels,
     Point, SharedString, Window, div, prelude::*, px, svg,
 };
+use royexplorer_core::filetype::FileKind;
 use rust_i18n::t;
 
 use super::tree::place_default_name;
@@ -38,7 +38,7 @@ pub(in crate::workspace) enum MenuFor {
     HomeFavorite,
 }
 
-/// The icon on the left of a menu row, as the file list's menu has one on each of Arke's own
+/// The icon on the left of a menu row, as the file list's menu has one on each of RoyExplorer's own
 /// rows. `None`: the row keeps the icon's room empty.
 const fn menu_glyph(action: &SidebarAction) -> Option<Icon> {
     use SidebarAction as A;
@@ -246,7 +246,7 @@ fn is_system_drive(path: &Path) -> bool {
     })
 }
 
-/// The menu of a recent file on Home. "Open file location" goes to it in Arke, as the same row
+/// The menu of a recent file on Home. "Open file location" goes to it in RoyExplorer, as the same row
 /// does for a shortcut in the file list (File Explorer's rows say "Windows File Explorer").
 pub(in crate::workspace) fn file_menu(path: &Path) -> Vec<SidebarRow> {
     let path = path.to_path_buf();
@@ -293,7 +293,7 @@ fn menu_detail(action: &SidebarAction) -> Option<SharedString> {
     match action {
         SidebarAction::HistoryJump { loc, .. } | SidebarAction::TimelineStep { loc, .. } => loc
             .as_folder()
-            .and_then(arke_core::path::parent)
+            .and_then(royexplorer_core::path::parent)
             .map(|p| p.display().to_string().into()),
         // How many tabs a saved workspace opens, as its row in the Workspaces panel says.
         SidebarAction::OpenWorkspace { tabs, .. } => {
@@ -441,8 +441,8 @@ impl Workspace {
 
         // What the file list's menu has for a folder. An SFTP or WebDAV location is no folder
         // Windows can open; a bare `\\server` only lists its shares (no Terminal or Properties).
-        let remote = arke_core::remote::is_remote(path);
-        let server = arke_core::net::bare_server(path).is_some();
+        let remote = royexplorer_core::remote::is_remote(path);
+        let server = royexplorer_core::net::bare_server(path).is_some();
         if !remote && !server {
             items.push(row(
                 t!("menu.open_terminal"),
@@ -1119,7 +1119,7 @@ impl Workspace {
         )
     }
 
-    /// Right click on the draggable title bar area: Arke's window menu instead of the Windows system menu.
+    /// Right click on the draggable title bar area: RoyExplorer's window menu instead of the Windows system menu.
     pub(crate) fn open_window_menu(
         &mut self,
         position: Point<Pixels>,

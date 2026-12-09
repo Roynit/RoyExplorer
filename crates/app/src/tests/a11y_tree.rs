@@ -1,5 +1,5 @@
 //! What a screen reader is given (#322): the window's accessibility tree, as AccessKit builds it
-//! once a screen reader connects (`simulate_a11y_activation`, from Arke's patch of gpui-pre's test
+//! once a screen reader connects (`simulate_a11y_activation`, from RoyExplorer's patch of gpui-pre's test
 //! platform, see third_party/README.md).
 
 use std::sync::Arc;
@@ -412,7 +412,7 @@ fn an_empty_search_box_leaves_the_folder_in_the_list(cx: &mut TestAppContext) {
 #[gpui::test]
 fn tab_passes_the_search_panel_and_crosses_the_pane_row(cx: &mut TestAppContext) {
     use crate::explorer::scope::{PanelItem, Scope};
-    use arke_core::index_query::Facet;
+    use royexplorer_core::index_query::Facet;
     let (_ws, cx) = window(cx);
     let stop = |cx: &mut VisualTestContext| {
         tree(cx);
@@ -1137,11 +1137,11 @@ fn accent_swatches_and_custom(cx: &mut TestAppContext) {
     use crate::settings::Accent;
     let (_ws, cx) = window(cx);
     settings_at(cx, 1);
-    let arke = t!("accent.arke").into_owned();
+    let royexplorer = t!("accent.royexplorer").into_owned();
     let custom = t!("settings.custom").into_owned();
     let t = tree(cx);
     assert_eq!(
-        named_as(&t, "RadioButton", &arke)["aria"]["toggled"],
+        named_as(&t, "RadioButton", &royexplorer)["aria"]["toggled"],
         Value::String("True".into())
     );
     assert_eq!(
@@ -1154,7 +1154,10 @@ fn accent_swatches_and_custom(cx: &mut TestAppContext) {
     );
     // The theme's tiles, the dark style, then the swatches.
     cx.simulate_keystrokes("tab tab tab");
-    assert_eq!(focus_desc(&tree(cx)), Some(format!("RadioButton {arke}")));
+    assert_eq!(
+        focus_desc(&tree(cx)),
+        Some(format!("RadioButton {royexplorer}"))
+    );
     cx.simulate_keystrokes("right");
     assert_eq!(
         settings_now(cx).accent,
@@ -1215,7 +1218,7 @@ fn tab_brings_the_control_into_view(cx: &mut TestAppContext) {
     );
 }
 
-/// Tab and Shift+Tab stay in the "Remove Arke" dialog over Settings (#322).
+/// Tab and Shift+Tab stay in the "Remove RoyExplorer" dialog over Settings (#322).
 #[gpui::test]
 fn tab_stays_in_the_remove_dialog(cx: &mut TestAppContext) {
     let (_ws, cx) = window(cx);
@@ -1464,10 +1467,10 @@ fn tab_from_the_first_home_card_walks_on(cx: &mut TestAppContext) {
     assert!(went[1..].contains(&start), "and comes back: {went:?}");
 }
 
-/// #34: turning off "Keep running" also stops folders opening in Arke, which its row says while
+/// #34: turning off "Keep running" also stops folders opening in RoyExplorer, which its row says while
 /// they do; Win+E, which does nothing then, shows as off. Turned on there, all three are on.
 #[gpui::test]
-fn win_e_shows_off_while_folders_dont_open_in_arke(cx: &mut TestAppContext) {
+fn win_e_shows_off_while_folders_dont_open_in_royexplorer(cx: &mut TestAppContext) {
     use crate::settings::SettingsStore;
     let (_ws, cx) = window(cx);
     cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(1400.)));
@@ -1476,8 +1479,8 @@ fn win_e_shows_off_while_folders_dont_open_in_arke(cx: &mut TestAppContext) {
             s.update(
                 |st| {
                     st.keep_running = true;
-                    st.open_folders_in_arke = true;
-                    st.win_e_opens_arke = true;
+                    st.open_folders_in_royexplorer = true;
+                    st.win_e_opens_royexplorer = true;
                 },
                 cx,
             );
@@ -1503,11 +1506,11 @@ fn win_e_shows_off_while_folders_dont_open_in_arke(cx: &mut TestAppContext) {
     let general = t!("settings.page_general").into_owned();
     assert!(press(cx, &general, "keep-running"), "said before it's off");
     let s = settings(cx);
-    assert!(!s.keep_running && !s.open_folders_in_arke);
+    assert!(!s.keep_running && !s.open_folders_in_royexplorer);
     assert_eq!(win_e(cx), Value::String("False".into()));
     press(cx, &t!("settings.page_integration"), "win-e");
     let s = settings(cx);
-    assert!(s.keep_running && s.open_folders_in_arke && s.win_e_opens_arke);
+    assert!(s.keep_running && s.open_folders_in_royexplorer && s.win_e_opens_royexplorer);
     assert_eq!(win_e(cx), Value::String("True".into()));
 }
 
@@ -1742,7 +1745,7 @@ fn the_sort_flyout_works_from_the_keyboard(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert_eq!(
         view.update(cx, |v, _| v.sort.column),
-        arke_core::SortColumn::Modified,
+        royexplorer_core::SortColumn::Modified,
         "Enter sorts by it"
     );
     assert_eq!(

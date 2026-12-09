@@ -5,7 +5,7 @@
 //! - Items that no longer exist stay listed as missing until removed. Existence is rechecked on a
 //!   background thread (on activation, after file operations, when the shelf opens).
 //! - Items moved out of the shelf leave it once the move is done; copies stay.
-//! - Kept across restarts in `%APPDATA%\Arke\shelf.json`, read and written on background threads
+//! - Kept across restarts in `%APPDATA%\RoyExplorer\shelf.json`, read and written on background threads
 //!   only (like the folder views; see `folder_views.rs` for why it isn't in `settings.json`).
 
 use std::collections::HashSet;
@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use arke_core::Fs;
 use gpui::{App, AppContext, Context, Entity, Global, Task};
+use royexplorer_core::Fs;
 use serde::{Deserialize, Serialize};
 
 use crate::folder_views::folder_key;
@@ -224,10 +224,10 @@ fn save(path: &Path, items: Vec<ShelfItem>) -> Result<(), ShelfError> {
     };
     let json = serde_json::to_vec_pretty(&file).map_err(ShelfError::Encode)?;
     let tmp = path.with_extension("json.tmp");
-    arke_core::fs::replace_file(path, &tmp, json).map_err(write_err)
+    royexplorer_core::fs::replace_file(path, &tmp, json).map_err(write_err)
 }
 
-/// `%APPDATA%\Arke\shelf.json`, next to the settings.
+/// `%APPDATA%\RoyExplorer\shelf.json`, next to the settings.
 pub(crate) fn default_path() -> Option<PathBuf> {
     crate::paths::roaming_file("shelf.json")
 }

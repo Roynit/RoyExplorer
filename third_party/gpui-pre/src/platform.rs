@@ -1372,7 +1372,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn on_display_changed(&self, callback: Box<dyn FnMut()>);
     fn on_should_close(&self, callback: Box<dyn FnMut() -> bool>);
     fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>);
-    /// Arke: the callback is asked which window control (if any) is at a point of the window
+    /// RoyExplorer: the callback is asked which window control (if any) is at a point of the window
     /// (logical, window coordinates), as the system asks for that point (#658). Beside upstream's
     /// method rather than in its place, so the other systems' platform crates still build.
     fn on_hit_test_window_control_at(
@@ -1539,7 +1539,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// Initialize the accessibility adapter with callbacks.
     fn a11y_init(&self, _callbacks: A11yCallbacks) {}
 
-    /// Arke: shows a window opened to be shown that the platform kept hidden until its
+    /// RoyExplorer: shows a window opened to be shown that the platform kept hidden until its
     /// accessibility adapter existed ([`Self::a11y_init`]), or until now when there is none.
     /// Called once, right after `a11y_init`; nothing for a platform that shows it on opening.
     fn show_deferred(&self) {}
@@ -2852,7 +2852,7 @@ pub struct WindowParams {
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
     pub show: bool,
 
-    /// Arke: the window opens maximized (`WindowBounds::Maximized`; `bounds` are then its
+    /// RoyExplorer: the window opens maximized (`WindowBounds::Maximized`; `bounds` are then its
     /// restore bounds). The Windows backend shows it maximized at once instead of showing it
     /// at `bounds` and maximizing a moment later (#244).
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
@@ -3040,7 +3040,7 @@ pub enum WindowBackgroundAppearance {
     MicaBackdrop,
     /// The Mica Alt backdrop material, supported on Windows 11.
     MicaAltBackdrop,
-    /// Arke: the Acrylic backdrop material (`DWMSBT_TRANSIENTWINDOW`), supported on Windows 11.
+    /// RoyExplorer: the Acrylic backdrop material (`DWMSBT_TRANSIENTWINDOW`), supported on Windows 11.
     /// It blurs whatever is behind the window, not only the wallpaper.
     AcrylicBackdrop,
 }

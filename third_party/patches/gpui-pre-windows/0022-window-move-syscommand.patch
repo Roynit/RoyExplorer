@@ -4,7 +4,7 @@ index 95f44ce62d090ae6ded64e282fb9c27463b70aa1..3b7f90e6d127681bcf34741e05c5b609
 +++ b/src/window.rs
 @@ -1114,7 +1114,10 @@ impl PlatformWindow for WindowsWindow {
  
-     // Arke: the window follows the pointer, as if the title bar (`HTCAPTION`) had been pressed.
+     // RoyExplorer: the window follows the pointer, as if the title bar (`HTCAPTION`) had been pressed.
      // Posted rather than sent, since this runs inside the handler of a mouse move and the move
 -    // loop must not start in the middle of it.
 +    // loop must not start in the middle of it. `WM_SYSCOMMAND` with `SC_MOVE | HTCAPTION` (the

@@ -2,7 +2,7 @@
 //! as File Explorer's column shows them. Off by default.
 //!
 //! The sizes come from the picture headers, read on a background thread with the photo wall's
-//! reader and cache ([`arke_core::photo_meta::load`]): a few small reads whatever the file's size,
+//! reader and cache ([`royexplorer_core::photo_meta::load`]): a few small reads whatever the file's size,
 //! nothing is decoded, and a picture read once (or seen by the wall) is not read again until it
 //! changes. Only the rows on screen (and a few below them) are asked for, as thumbnails are, and
 //! only while the column is shown; Details without it never reads a header. Non-pictures show an
@@ -19,8 +19,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
-use arke_core::{Entry, Gen, SortColumn};
 use gpui::{Context, SharedString};
+use royexplorer_core::{Entry, Gen, SortColumn};
 
 use super::{AppEvent, Explorer, ViewMode, spawn_thread};
 use crate::prefs::Col;
@@ -115,7 +115,7 @@ impl Dimensions {
     /// Whether `entry` is a picture whose header is worth asking for: readable, not known, not
     /// asked for already.
     fn missing(&self, entry: &Entry) -> bool {
-        arke_core::filetype::can_read_photo_header(entry)
+        royexplorer_core::filetype::can_read_photo_header(entry)
             && self.of(entry).is_none()
             && !self.pending.contains(&entry.name)
     }
@@ -285,7 +285,7 @@ impl Explorer {
 fn read_all(
     items: &[(Arc<str>, Option<SystemTime>, u64)],
     dir: &std::path::Path,
-    fs: &dyn arke_core::Fs,
+    fs: &dyn royexplorer_core::Fs,
     cancel: &AtomicBool,
     mut send: impl FnMut(Vec<Found>) -> bool,
 ) {
@@ -296,7 +296,8 @@ fn read_all(
             if cancel.load(Ordering::Relaxed) {
                 return;
             }
-            let meta = arke_core::photo_meta::load(cache, fs, &dir.join(&**name), *modified, *size);
+            let meta =
+                royexplorer_core::photo_meta::load(cache, fs, &dir.join(&**name), *modified, *size);
             found.push((
                 Arc::clone(name),
                 *modified,

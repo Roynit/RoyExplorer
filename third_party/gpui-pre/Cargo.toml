@@ -187,8 +187,8 @@ default-features = false
 
 [dependencies.image]
 version = "0.25.1"
-# Arke: only the formats Arke decodes (see third_party/README.md); upstream also has dds, exr,
-# ff, hdr, ico, pnm, qoi and tga. `ico` comes from Arke's own `image` entry.
+# RoyExplorer: only the formats RoyExplorer decodes (see third_party/README.md); upstream also has dds, exr,
+# ff, hdr, ico, pnm, qoi and tga. `ico` comes from RoyExplorer's own `image` entry.
 features = [
     "bmp",
     "gif",
