@@ -122,6 +122,12 @@ pub(crate) enum Request {
     Stat {
         path: PathBuf,
     },
+    /// Waits until something in a local folder changes (or the time is up)
+    Wait {
+        path: PathBuf,
+        /// Longest wait, 1 to [`MAX_WAIT_MS`]
+        timeout_ms: u64,
+    },
     /// A search of the whole computer's index, as the This PC search runs it
     Search {
         /// RoyExplorer's own search syntax (`report ext:pdf`)
@@ -242,6 +248,17 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Request, ApiError> {
             path: parse_path(object)?,
             limit: parse_limit(object, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT)?,
         }),
+        "wait" => Ok(Request::Wait {
+            path: parse_path(object)?,
+            timeout_ms: match object.get("timeout_ms") {
+                None | Some(Value::Null) => DEFAULT_WAIT_MS,
+                Some(v) => v
+                    .as_u64()
+                    .filter(|ms| *ms >= 1)
+                    .map(|ms| ms.min(MAX_WAIT_MS))
+                    .ok_or_else(|| bad("\"timeout_ms\" is not a whole number of 1 or more"))?,
+            },
+        }),
         "stat" => Ok(Request::Stat {
             path: parse_path(object)?,
         }),
@@ -273,6 +290,43 @@ fn parse_path(object: &Map<String, Value>) -> Result<PathBuf, ApiError> {
         None => Err(bad("\"path\" is missing")),
         Some(_) => Err(bad("\"path\" is not a string")),
     }
+}
+
+/// Longest `wait`, so a caller can't hold a thread for long.
+const MAX_WAIT_MS: u64 = 60_000;
+const DEFAULT_WAIT_MS: u64 = 30_000;
+
+/// The `wait` reply: blocks until something in the folder changes or `timeout_ms` passes.
+fn wait_json(path: &Path, timeout_ms: u64) -> Result<Value, ApiError> {
+    use royexplorer_core::fs::Fs as _;
+    if !path.is_absolute() || royexplorer_core::remote::is_remote(path) {
+        return Err(bad("\"path\" is not a full local path"));
+    }
+    let meta = std::fs::metadata(path).map_err(|e| io_error(path, &e))?;
+    if !meta.is_dir() {
+        return Err(bad("\"path\" is not a folder"));
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let tx = std::sync::Mutex::new(tx);
+    let _watch = royexplorer_core::RealFs
+        .watch(
+            path,
+            Box::new(move |event| {
+                let _ = tx.lock().map(|tx| tx.send(event));
+            }),
+        )
+        .map_err(|e| io_error(path, &e))?;
+    let waited = std::time::Duration::from_millis(timeout_ms.clamp(1, MAX_WAIT_MS));
+    Ok(match rx.recv_timeout(waited) {
+        Ok(royexplorer_core::fs::WatchEvent::Changed(paths)) => json!({
+            "v": VERSION, "ok": true, "changed": true,
+            "paths": paths.iter().take(50).map(|p| p.to_string_lossy()).collect::<Vec<_>>(),
+        }),
+        Ok(royexplorer_core::fs::WatchEvent::Rescan) => {
+            json!({ "v": VERSION, "ok": true, "changed": true, "paths": [] })
+        }
+        Err(_) => json!({ "v": VERSION, "ok": true, "changed": false, "paths": [] }),
+    })
 }
 
 fn parse_search(object: &Map<String, Value>) -> Result<Request, ApiError> {
@@ -355,6 +409,9 @@ pub(crate) fn encode_request(request: &Request) -> String {
         Request::List { path, limit } => {
             json!({ "v": VERSION, "cmd": "list", "path": path.to_string_lossy(), "limit": limit })
         }
+        Request::Wait { path, timeout_ms } => {
+            json!({ "v": VERSION, "cmd": "wait", "path": path.to_string_lossy(), "timeout_ms": timeout_ms })
+        }
         Request::Stat { path } => {
             json!({ "v": VERSION, "cmd": "stat", "path": path.to_string_lossy() })
         }
@@ -385,6 +442,10 @@ pub(crate) fn absolute(request: Request) -> Request {
         Request::List { path, limit } if !path.is_absolute() => Request::List {
             path: std::path::absolute(&path).unwrap_or(path),
             limit,
+        },
+        Request::Wait { path, timeout_ms } if !path.is_absolute() => Request::Wait {
+            path: std::path::absolute(&path).unwrap_or(path),
+            timeout_ms,
         },
         Request::Stat { path } if !path.is_absolute() => Request::Stat {
             path: std::path::absolute(&path).unwrap_or(path),
@@ -702,6 +763,10 @@ fn respond(
         Request::List { path, limit } => {
             window_refused(target, "list")?;
             Ok((list_json(&path, limit)?, None))
+        }
+        Request::Wait { path, timeout_ms } => {
+            window_refused(target, "wait")?;
+            Ok((wait_json(&path, timeout_ms)?, None))
         }
         Request::Stat { path } => {
             window_refused(target, "stat")?;

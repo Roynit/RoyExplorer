@@ -17,7 +17,7 @@ const PROTOCOL: &str = "2024-11-05";
 /// A field: name, JSON type, required.
 type Field = (&'static str, &'static str, bool);
 
-const TOOLS: [(&str, &str, &[Field]); 7] = [
+const TOOLS: [(&str, &str, &[Field]); 8] = [
     (
         "state",
         "The folders, tabs and selected items RoyExplorer shows right now.",
@@ -52,6 +52,11 @@ const TOOLS: [(&str, &str, &[Field]); 7] = [
         "stat",
         "Size, dates and kind of one local file or folder.",
         &[("path", "string", true)],
+    ),
+    (
+        "wait",
+        "Wait until something in a local folder changes (up to timeout_ms, 30 s by default, 60 s at most); says whether it did and what.",
+        &[("path", "string", true), ("timeout_ms", "integer", false)],
     ),
 ];
 
@@ -219,5 +224,31 @@ mod tests {
         assert_eq!(missing["result"]["isError"], true);
         let unknown = rpc("tools/call", json!({ "name": "delete", "arguments": {} }));
         assert_eq!(unknown["result"]["isError"], true);
+    }
+
+    #[test]
+    fn wait_reports_a_change_and_a_quiet_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_string_lossy().into_owned();
+        let quiet = rpc(
+            "tools/call",
+            json!({ "name": "wait", "arguments": { "path": path, "timeout_ms": 200 } }),
+        );
+        let text = |r: &Value| -> Value {
+            serde_json::from_str(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+        };
+        assert_eq!(text(&quiet)["changed"], false);
+
+        let target = dir.path().join("new.txt");
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::fs::write(target, b"x").unwrap();
+        });
+        let changed = rpc(
+            "tools/call",
+            json!({ "name": "wait", "arguments": { "path": path, "timeout_ms": 10000 } }),
+        );
+        writer.join().unwrap();
+        assert_eq!(text(&changed)["changed"], true);
     }
 }

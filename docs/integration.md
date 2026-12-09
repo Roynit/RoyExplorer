@@ -235,6 +235,29 @@ Folders come first, then files, each by name. `limit` is 1 to 5000 (default 200)
 `null`. `stat` takes `path` only and answers with `name`, `is_dir`, `size`, `modified`, `created`,
 `read_only`, `is_symlink`. A missing path is `not_found`. Neither is answered over `WM_COPYDATA`.
 
+### `wait`
+
+`{"v":1,"cmd":"wait","path":"C:\Users\me\Downloads","timeout_ms":30000}` blocks until something in
+that local folder changes, or `timeout_ms` passes (30 s by default, 60 s at most). The reply is
+`{"v":1,"ok":true,"changed":true,"paths":[...]}` (`changed` is `false` when it timed out; `paths`
+lists up to 50 items that changed). Like `list` and `stat` it is answered by `--api` and the pipe, not
+over `WM_COPYDATA`, and the MCP server has it as the `wait` tool. Call it again to keep watching.
+
+## Your own commands
+
+Put a `commands.json` next to `settings.json` (in `%APPDATA%\RoyExplorer`, or the `data` folder in
+portable mode) to add commands to the command palette (Ctrl+Shift+P):
+
+```json
+[{ "name": "Open in VS Code", "program": "code", "args": ["{folder}"] },
+ { "name": "Hash selected files", "program": "certutil", "args": ["-hashfile", "{files}"] }]
+```
+
+`{files}` is replaced by each selected item's full path, as separate arguments (by none when
+nothing is selected); `{folder}` by the folder shown. The program starts in that folder, without a
+window, and RoyExplorer doesn't wait for it. The file is read when RoyExplorer starts. The API's `run`
+doesn't take these.
+
 ## MCP server for AI tools
 
 `royexplorer.exe --mcp` speaks the Model Context Protocol on stdin and stdout, so an AI client can

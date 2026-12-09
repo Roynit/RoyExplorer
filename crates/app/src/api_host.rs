@@ -117,7 +117,7 @@ pub(crate) fn api_cli_reply(json: &str) -> Vec<u8> {
     // Plain disk reads: answered here, no RoyExplorer needed.
     let reads_disk = matches!(
         request,
-        api::Request::List { .. } | api::Request::Stat { .. }
+        api::Request::List { .. } | api::Request::Stat { .. } | api::Request::Wait { .. }
     );
     let message = api::encode_request(&api::absolute(request));
     if reads_disk {

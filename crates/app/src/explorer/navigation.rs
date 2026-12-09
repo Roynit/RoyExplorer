@@ -32,6 +32,19 @@ impl Explorer {
             .or_else(|| self.failed.as_ref().map(|f| f.path.as_path()))
     }
 
+    /// Full paths of the selected items of the folder shown.
+    pub(crate) fn selected_paths(&self) -> Vec<std::path::PathBuf> {
+        let Some(dir) = self.current_path() else {
+            return Vec::new();
+        };
+        self.view().map_or_default(|view| {
+            view.iter()
+                .filter(|e| self.selection.contains(&e.name))
+                .map(|e| dir.join(&*e.name))
+                .collect()
+        })
+    }
+
     pub(crate) fn current_path(&self) -> Option<&Path> {
         self.model.as_ref().map(|m| m.path.as_path())
     }

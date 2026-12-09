@@ -1126,6 +1126,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "workspace/settings_panel/search.rs REVEAL",
         "set by the Settings page's own handlers, which notify it",
     ),
+    (
+        "custom_commands.rs ALL",
+        "commands.json read once; the palette reads it when it opens",
+    ),
     ("workspace/tabdrag.rs NEXT", "id counter; never drawn"),
     (
         "workspace/tabghost.rs SHOWN",

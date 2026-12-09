@@ -40,6 +40,16 @@ impl Workspace {
         }
     }
 
+    fn run_custom(&self, id: &str, cx: &mut Context<Self>) -> bool {
+        let Some(custom) = crate::custom_commands::find(id) else {
+            return false;
+        };
+        let folder = self.current_dir(cx);
+        let files = self.active_view().read(cx).selected_paths();
+        crate::custom_commands::run(custom, &folder, &files);
+        true
+    }
+
     /// Runs a command from the palette: the box closes first, so it runs where focus returns to
     /// (the active pane).
     fn run_command(id: &str, window: &mut Window, cx: &mut App) {
@@ -129,6 +139,11 @@ impl Workspace {
                 label: c.label(),
                 shortcut: crate::commands::shown_key(c, &settings.shortcuts, cx),
             })
+            .chain(crate::custom_commands::all().iter().map(|c| Command {
+                id: c.id,
+                label: c.name.clone(),
+                shortcut: None,
+            }))
             .collect();
         let palette = cx.new(|cx| {
             let mut palette =
@@ -209,6 +224,9 @@ impl Workspace {
                 return;
             }
             Target::Command(id) => {
+                if self.run_custom(id, cx) {
+                    return;
+                }
                 Self::run_command(id, window, cx);
                 return;
             }
