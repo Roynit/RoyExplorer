@@ -681,28 +681,6 @@ fn opened_urls(cx: &mut VisualTestContext) -> Vec<String> {
     cx.update(|_, cx| crate::workspace::update_page::opened_urls_for_test(cx))
 }
 
-/// The line at the bottom of What's new only opens the repository in the browser, once:
-/// nothing is written to the settings.
-#[gpui::test]
-fn the_whats_new_star_line_only_opens_github(cx: &mut TestAppContext) {
-    let fs = FakeFs::new();
-    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
-    let (ws, cx) = setup_workspace(cx, fs, r"C:\o");
-    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(3000.)));
-    ws.update_in(cx, |ws, window, cx| {
-        ws.open_whats_new(crate::workspace::whats_new_page::Mode::Browse, window, cx);
-    });
-    cx.run_until_parked();
-    let before = settings(cx);
-    assert_eq!(opened_urls(cx), Vec::<String>::new());
-
-    // The notes can be longer than the window: the line is pressed as a screen reader does,
-    // wherever it is.
-    press_as(cx, "Link", &t!("whats_new.star"));
-    assert_eq!(opened_urls(cx), [crate::build_info::SOURCE_URL]);
-    assert_eq!(settings(cx), before, "no setting changes");
-}
-
 fn release(version: &str) -> Release {
     Release {
         version: version.into(),

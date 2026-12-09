@@ -14,8 +14,8 @@ use std::collections::BTreeSet;
 
 use gpui::{
     AnimationExt as _, AnyElement, App, ClickEvent, Context, Corners, Div, Entity, EventEmitter,
-    FocusHandle, Focusable, Global, Pixels, ScrollHandle, Stateful, StyledText, Subscription,
-    Window, canvas, div, prelude::*, svg,
+    FocusHandle, Focusable, Global, Pixels, ScrollHandle, Stateful, Subscription, Window, canvas,
+    div, prelude::*, svg,
 };
 use rust_i18n::t;
 
@@ -1022,40 +1022,10 @@ impl Render for WhatsNewPage {
                                             },
                                         ),
                                     ),
-                            )
-                            .child(div().flex().child(star_line())),
+                            ),
                     ),
             )
     }
-}
-
-/// The page's last line: if RoyExplorer is useful, a star on GitHub helps other people find it. Small
-/// and muted, since the page opens after every update; "GitHub" is drawn as a link and the whole
-/// line opens the repository. Nothing is recorded and nothing depends on it.
-fn star_line() -> AnyElement {
-    const NAME: &str = "GitHub";
-    let text = t!("whats_new.star").into_owned();
-    let github = text.find(NAME).map(|at| {
-        (
-            at..at + NAME.len(),
-            gpui::HighlightStyle {
-                color: Some(theme::signal().into()),
-                ..gpui::HighlightStyle::default()
-            },
-        )
-    });
-    div()
-        .id("whats-new-star")
-        .debug_selector(|| "whats-new-star".to_owned())
-        .a11y(gpui::Role::Link, text.clone())
-        .key_stop()
-        .cursor_pointer()
-        .hover(Styled::underline)
-        .text_size(theme::fs_12())
-        .text_color(theme::text_muted())
-        .child(StyledText::new(text).with_highlights(github))
-        .on_click(|_, _, cx| super::update_page::open_url(build_info::SOURCE_URL, cx))
-        .into_any_element()
 }
 
 pub(super) struct WhatsNewView {

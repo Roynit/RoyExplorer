@@ -643,17 +643,6 @@ whats_new.changelog:
   ru: "Полный список изменений"
   fr: "Historique complet des modifications"
   ko: "전체 변경 내역"
-whats_new.star:
-  en: "If RoyExplorer is useful to you, a ⭐ on GitHub helps other people find it."
-  zh-TW: "覺得 RoyExplorer 好用的話，到 GitHub 點個 ⭐，能讓更多人找到它。"
-  zh-CN: "觉得 RoyExplorer 好用的话，到 GitHub 点个 ⭐，能让更多人找到它。"
-  de: "Wenn RoyExplorer Ihnen nützlich ist, hilft ein ⭐ auf GitHub anderen, es zu finden."
-  es: "Si RoyExplorer le resulta útil, una ⭐ en GitHub ayuda a que otras personas lo encuentren."
-  pt-BR: "Se o RoyExplorer for útil para você, uma ⭐ no GitHub ajuda outras pessoas a encontrá-lo."
-  ja: "RoyExplorer が役に立ったら、GitHub で ⭐ を付けると、ほかの人が見つけやすくなります。"
-  ru: "Если RoyExplorer вам полезен, звезда ⭐ на GitHub поможет другим найти его."
-  fr: "Si RoyExplorer vous est utile, une ⭐ sur GitHub aide d'autres personnes à le trouver."
-  ko: "RoyExplorer가 도움이 되었다면 GitHub에서 ⭐를 눌러 다른 사람들이 찾을 수 있게 도와주세요."
 whats_new.others:
   en: "Other new features and fixes"
   zh-TW: "其他新功能與修正"
