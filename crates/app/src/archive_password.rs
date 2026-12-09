@@ -36,6 +36,8 @@ pub(crate) struct PasswordAsk {
     pub(crate) here: bool,
     /// The last password didn't open it.
     pub(crate) wrong: bool,
+    /// A file inside the archive to open once the password is in, instead of extracting.
+    pub(crate) open: Option<std::path::PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

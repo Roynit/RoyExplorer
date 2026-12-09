@@ -216,17 +216,19 @@ fn check_password(
 pub(super) fn read_entry(
     source: impl Read + Seek,
     wanted: &str,
+    password: Option<&str>,
     decode_legacy: &dyn Fn(&[u8]) -> String,
     sink: &mut dyn std::io::Write,
     cap: super::EntryCap,
 ) -> Result<super::EntryRead, ArchiveError> {
     let mut file = BufReader::new(source);
-    let header =
-        Archive::read(&mut file, &Password::empty()).map_err(|e| map_error(e, false, false))?;
-    if (0..header.files.len()).any(|i| header.is_file_encrypted(i)) {
+    let given = password.is_some();
+    let password = password.map_or_else(Password::empty, Password::from);
+    let header = Archive::read(&mut file, &password).map_err(|e| map_error(e, false, given))?;
+    if !given && (0..header.files.len()).any(|i| header.is_file_encrypted(i)) {
         return Err(ArchiveError::Encrypted);
     }
-    let mut reader = ArchiveReader::from_archive(header, &mut file, Password::empty());
+    let mut reader = ArchiveReader::from_archive(header, &mut file, password);
     let mut outcome = super::EntryRead::Missing;
     let mut failure = None;
     let result = reader.for_each_entries_with_decision(|entry, data| {
@@ -249,6 +251,6 @@ pub(super) fn read_entry(
             source,
         });
     }
-    result.map_err(|e| map_error(e, true, false))?;
+    result.map_err(|e| map_error(e, true, given))?;
     Ok(outcome)
 }

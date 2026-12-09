@@ -1243,6 +1243,7 @@ pub fn read_entry(
     kind: ArchiveKind,
     archive: &Path,
     wanted: &str,
+    password: Option<&str>,
     decode_legacy: &dyn Fn(&[u8]) -> String,
     sink: &mut dyn io::Write,
     cap: EntryCap,
@@ -1257,16 +1258,13 @@ pub fn read_entry(
             let mut zip = zip::ZipArchive::new(BufReader::new(Source::open(file, archive, kind)?))
                 .map_err(|source| ArchiveError::NotZip { source })?;
             for i in 0..zip.len() {
-                let hit = {
+                let (hit, encrypted) = {
                     let entry = zip
                         .by_index_data(i)
                         .map_err(|source| ArchiveError::CorruptZip { source })?;
                     let hit =
                         !entry.is_dir() && display_name(entry.name_raw(), decode_legacy) == wanted;
-                    if hit && entry.encrypted() {
-                        return Err(ArchiveError::Encrypted);
-                    }
-                    hit
+                    (hit, entry.encrypted())
                 };
                 if hit {
                     let read_failed = |source| ArchiveError::Read {
@@ -1282,6 +1280,15 @@ pub fn read_entry(
                         .map_err(|source| ArchiveError::CorruptZip { source })?
                         .compression()
                         .to_u16();
+                    if encrypted {
+                        let password = password.ok_or(ArchiveError::Encrypted)?;
+                        let mut entry = zip
+                            .by_index_decrypt(i, password.as_bytes())
+                            .map_err(|source| zip_error(source, true, method))?;
+                        let size = entry.size();
+                        return pipe_entry(&mut entry, size, sink, cap)
+                            .map_err(|_| ArchiveError::WrongPassword);
+                    }
                     // zstd is decoded here from the raw bytes (`zstd.rs`), as extraction does.
                     if method == zstd::ZIP_ZSTD {
                         let mut raw = zip
@@ -1309,6 +1316,7 @@ pub fn read_entry(
         ArchiveKind::SevenZip => sevenz::read_entry(
             Source::open(file, archive, kind)?,
             wanted,
+            password,
             decode_legacy,
             sink,
             cap,

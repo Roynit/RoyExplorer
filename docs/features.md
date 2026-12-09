@@ -94,7 +94,8 @@ used. Feedback in issues is welcome.
 - Phones and other devices connected by USB show under This PC: browse them, open files and copy them
   to the PC (read-only for now, so nothing on the device changes).
 - zip, 7z and tar files open as folders (double-click or Enter): browse them, preview what is in them and
-  open a file with its program, and copy or drag files and folders out of them. Read-only: nothing
+  open a file with its program, and copy or drag files and folders out of them. A zip inside a zip opens too, and a password-protected
+  file asks for its password when opened. Read-only: nothing
   can be added to or deleted from an archive yet.
 - Archives: preview and extract zip and 7z (password-protected ones too), tar (.gz, .xz, .bz2, .zst)
   and RAR, compress to zip. Only RAR needs Windows 11 (it uses the

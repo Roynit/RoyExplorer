@@ -366,6 +366,12 @@ pub(crate) enum AppEvent {
         path: PathBuf,
         error: crate::shell::ShellError,
     },
+    /// A file in a protected archive can't be opened without its password.
+    ArchiveLocked {
+        archive: PathBuf,
+        wrong: bool,
+        path: PathBuf,
+    },
     ClipboardSet {
         result: Result<u32, crate::shell::ShellError>,
         cut: bool,

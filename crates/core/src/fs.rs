@@ -173,6 +173,10 @@ pub trait Fs: Send + Sync + 'static {
     fn watch_tree(&self, path: &Path, on_event: WatchCallback) -> io::Result<Box<dyn Send>> {
         self.watch(path, on_event)
     }
+    /// Remembers the password of a protected archive for the rest of the run.
+    fn set_password(&self, archive: &Path, password: &str) {
+        let _ = (archive, password);
+    }
     /// Whether `path` is somewhere nothing can be changed because it is inside an archive
     /// ([`crate::archive_fs`]); `as_folder` is for a place to put things in (where the archive
     /// itself counts), otherwise it is an item to rename or delete (the archive file does not).

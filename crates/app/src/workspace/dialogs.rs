@@ -61,6 +61,7 @@ struct ArchivePasswordSlot {
     view: Entity<Explorer>,
     archive: PathBuf,
     here: bool,
+    open: Option<PathBuf>,
     _events: Subscription,
 }
 
@@ -117,6 +118,7 @@ impl Workspace {
             view,
             archive: ask.archive,
             here: ask.here,
+            open: ask.open,
             _events: events,
         });
         cx.notify();
@@ -136,8 +138,9 @@ impl Workspace {
         match event {
             ArchivePasswordEvent::Submit(password) => {
                 let password = password.clone();
-                slot.view.update(cx, |v, cx| {
-                    v.extract_archive(slot.archive, slot.here, Some(password), cx);
+                slot.view.update(cx, |v, cx| match slot.open {
+                    Some(file) => v.open_in_archive(&slot.archive, &password, file, cx),
+                    None => v.extract_archive(slot.archive, slot.here, Some(password), cx),
                 });
             }
             ArchivePasswordEvent::Closed => {
@@ -169,6 +172,7 @@ impl Workspace {
             archive,
             here: false,
             wrong: false,
+            open: None,
         };
         self.ask_password(&view, &ask, window, cx);
     }

@@ -443,6 +443,7 @@ impl Explorer {
                     archive,
                     here,
                     wrong,
+                    open: None,
                 },
             ));
             cx.notify();

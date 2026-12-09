@@ -52,6 +52,20 @@ impl Explorer {
                     cx.notify();
                 }
             }
+            AppEvent::ArchiveLocked {
+                archive,
+                wrong,
+                path,
+            } => {
+                cx.emit(ExplorerEvent::ArchivePassword(
+                    crate::archive_password::PasswordAsk {
+                        archive,
+                        here: false,
+                        wrong,
+                        open: Some(path),
+                    },
+                ));
+            }
             AppEvent::OpenFailed { path, error } => {
                 let name = path.file_name().unwrap_or(path.as_os_str());
                 self.error = Some(

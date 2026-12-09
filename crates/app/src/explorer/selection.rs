@@ -632,6 +632,18 @@ impl Explorer {
     /// thread. Shortcuts (`.lnk`) to folders open in RoyExplorer instead of Explorer. A file whose type
     /// Windows opens with RoyExplorer itself isn't handed over: that would only start RoyExplorer with it again,
     /// over and over (#913); the tab says so instead.
+    /// Opens `file` of a protected archive with the password the user just gave.
+    pub(crate) fn open_in_archive(
+        &self,
+        archive: &Path,
+        password: &str,
+        file: PathBuf,
+        cx: &mut App,
+    ) {
+        self.services.fs.set_password(archive, password);
+        self.open_file(file, cx);
+    }
+
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
         // Opened files rank first among same-name results in "This PC" search.
         crate::search_history::SearchHistory::record(&path, false, cx);
@@ -644,7 +656,24 @@ impl Explorer {
         let sort = self.sort;
         spawn_thread("shell-open", move || {
             // A file inside an archive: taken out first, so the program has a file to open.
-            let path = fs.materialize(&path).ok().flatten().unwrap_or(path);
+            let path = match fs.materialize(&path) {
+                Ok(taken) => taken.unwrap_or(path),
+                Err(error) => {
+                    let event = match royexplorer_core::archive_fs::password_needed(&error) {
+                        Some((archive, wrong)) => AppEvent::ArchiveLocked {
+                            archive,
+                            wrong,
+                            path,
+                        },
+                        None => AppEvent::OpenFailed {
+                            path,
+                            error: error.into(),
+                        },
+                    };
+                    let _ = tx.send(event);
+                    return;
+                }
+            };
             if shortcut && let Some((target, true)) = shell.shortcut_target(&path) {
                 let _ = tx.send(AppEvent::OpenFolder(target));
                 return;

@@ -55,15 +55,15 @@ impl Contents {
     }
 }
 
-/// Whether a file of this name is opened as a folder: the file is on the disk (not inside another
-/// archive, not on a server) and is one of the formats this module reads.
+/// Whether a file of this name is opened as a folder: it is not on a server and is one of the
+/// formats this module reads (one inside another archive is taken out to the disk first).
 pub fn opens_as_folder(path: &Path) -> bool {
     let named = |p: &Path| {
         p.file_name()
             .and_then(|n| archive_kind(&n.to_string_lossy()))
             .is_some_and(|k| !k.needs_path())
     };
-    named(path) && !crate::remote::is_remote(path) && !path.ancestors().skip(1).any(named)
+    named(path) && !crate::remote::is_remote(path)
 }
 
 /// Where a path points into an archive.
@@ -82,6 +82,8 @@ pub struct ArchiveFs {
     inner: Arc<dyn Fs>,
     /// Reads names that are not UTF-8 (the system code page, by the shell).
     decode: Decoder,
+    /// Passwords the user gave for protected archives, for this run only.
+    passwords: Mutex<HashMap<PathBuf, String>>,
     kept: Mutex<HashMap<PathBuf, Arc<Contents>>>,
 }
 
@@ -99,8 +101,45 @@ impl ArchiveFs {
         Self {
             inner,
             decode,
+            passwords: Mutex::new(HashMap::new()),
             kept: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// `path` with an archive inside an archive taken out to the disk: `a.zip/b.zip/f` becomes
+    /// `f` in a copy of `b.zip`. With `whole`, the inner archive itself is taken out too (to list
+    /// it). A path of the disk, or in one archive only, is as it was.
+    fn lift<'p>(&self, path: &'p Path, whole: bool) -> io::Result<std::borrow::Cow<'p, Path>> {
+        let Some(at) = self.split(path) else {
+            return Ok(path.into());
+        };
+        let parts: Vec<&str> = at.path.split('/').filter(|p| !p.is_empty()).collect();
+        for (i, name) in parts.iter().enumerate() {
+            if i + 1 == parts.len() && !whole {
+                break;
+            }
+            if !archive_kind(name).is_some_and(|k| !k.needs_path()) {
+                continue;
+            }
+            let prefix = parts[..=i].join("/");
+            if !self
+                .contents(&at)?
+                .items
+                .get(&prefix)
+                .is_some_and(|&(dir, ..)| !dir)
+            {
+                continue;
+            }
+            let inner = parts[..=i]
+                .iter()
+                .fold(at.archive.clone(), |p, s| p.join(s));
+            let real = self
+                .materialize(&inner)?
+                .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+            let next = parts[i + 1..].iter().fold(real, |p, s| p.join(s));
+            return Ok(self.lift(&next, whole)?.into_owned().into());
+        }
+        Ok(path.into())
     }
 
     /// The archive file `path` is, or is in; `None` for a path of the disk. Only a part of the
@@ -187,23 +226,66 @@ impl ArchiveFs {
         Entry::new(name, kind, size, modified, 0)
     }
 
+    fn password(&self, archive: &Path) -> Option<String> {
+        self.passwords.lock().get(archive).cloned()
+    }
+
     /// Writes the file at `at` to `sink`.
     fn read_into(&self, at: &Inside, sink: &mut Vec<u8>, cap: EntryCap) -> io::Result<()> {
         let read = crate::archive::read_entry(
             at.kind,
             &at.archive,
             &at.path,
+            self.password(&at.archive).as_deref(),
             &|raw| (self.decode)(raw),
             sink,
             cap,
         )
-        .map_err(|e| io::Error::other(e.to_string()))?;
+        .map_err(|e| failure(&at.archive, e))?;
         match read {
             EntryRead::Done => Ok(()),
             EntryRead::TooLarge => Err(io::Error::other(t!("io.too_large").into_owned())),
             EntryRead::Missing => Err(io::Error::from(io::ErrorKind::NotFound)),
         }
     }
+}
+
+/// The error of an archive that needs a password (or that the one given did not open): see
+/// [`password_needed`].
+#[derive(Debug)]
+struct PasswordNeeded {
+    archive: PathBuf,
+    wrong: bool,
+}
+
+impl std::fmt::Display for PasswordNeeded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", t!("archive.encrypted"))
+    }
+}
+
+impl std::error::Error for PasswordNeeded {}
+
+/// The archive and whether a password was tried, when `error` is a protected archive asking for one.
+pub fn password_needed(error: &io::Error) -> Option<(PathBuf, bool)> {
+    let needed = error.get_ref()?.downcast_ref::<PasswordNeeded>()?;
+    Some((needed.archive.clone(), needed.wrong))
+}
+
+fn failure(archive: &Path, error: crate::archive::ArchiveError) -> io::Error {
+    use crate::archive::ArchiveError;
+    let wrong = match error {
+        ArchiveError::Encrypted => false,
+        ArchiveError::WrongPassword => true,
+        other => return io::Error::other(other.to_string()),
+    };
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        PasswordNeeded {
+            archive: archive.to_path_buf(),
+            wrong,
+        },
+    )
 }
 
 fn unsupported() -> io::Error {
@@ -215,6 +297,7 @@ fn unsupported() -> io::Error {
 
 impl Fs for ArchiveFs {
     fn read_dir(&self, path: &Path) -> io::Result<DirIter> {
+        let path = &*self.lift(path, true)?;
         let Some(at) = self.split(path) else {
             return self.inner.read_dir(path);
         };
@@ -231,6 +314,7 @@ impl Fs for ArchiveFs {
     }
 
     fn stat(&self, path: &Path) -> io::Result<Entry> {
+        let path = &*self.lift(path, false)?;
         match self.split(path) {
             // The archive file itself is a file where its folder lists it.
             Some(at) if !at.path.is_empty() => {
@@ -275,6 +359,7 @@ impl Fs for ArchiveFs {
     }
 
     fn read(&self, path: &Path, max_len: u64) -> io::Result<Vec<u8>> {
+        let path = &*self.lift(path, false)?;
         match self.split(path) {
             Some(at) if !at.path.is_empty() => {
                 let mut bytes = Vec::new();
@@ -286,6 +371,7 @@ impl Fs for ArchiveFs {
     }
 
     fn read_head(&self, path: &Path, len: u64) -> io::Result<Vec<u8>> {
+        let path = &*self.lift(path, false)?;
         match self.split(path) {
             Some(at) if !at.path.is_empty() => {
                 let mut bytes = Vec::new();
@@ -326,6 +412,12 @@ impl Fs for ArchiveFs {
         self.inner.scan_sizes(dir, each)
     }
 
+    fn set_password(&self, archive: &Path, password: &str) {
+        self.passwords
+            .lock()
+            .insert(archive.to_path_buf(), password.to_owned());
+    }
+
     fn is_read_only(&self, path: &Path, as_folder: bool) -> bool {
         self.split(path)
             .is_some_and(|at| as_folder || !at.path.is_empty())
@@ -337,6 +429,7 @@ impl Fs for ArchiveFs {
         cancel: &std::sync::atomic::AtomicBool,
         report: &(dyn Fn(u64, u64) + Sync),
     ) -> io::Result<Option<PathBuf>> {
+        let path = &*self.lift(path, false)?;
         let Some(at) = self.split(path).filter(|at| !at.path.is_empty()) else {
             return Ok(None);
         };
@@ -373,13 +466,13 @@ impl Fs for ArchiveFs {
                         cancel,
                         progress: &progress,
                         decode_legacy: &decode,
-                        password: None,
+                        password: self.password(&at.archive).as_deref(),
                         workers: 1,
                     },
                 )
                 .map_err(|e| {
                     let _ = std::fs::remove_dir_all(&part);
-                    io::Error::other(e.to_string())
+                    failure(&at.archive, e)
                 })?;
                 std::fs::rename(&part, &all)?;
             }
@@ -405,11 +498,12 @@ impl Fs for ArchiveFs {
             at.kind,
             &at.archive,
             &at.path,
+            self.password(&at.archive).as_deref(),
             &|raw| (self.decode)(raw),
             &mut file,
             EntryCap::All,
         )
-        .map_err(|e| io::Error::other(e.to_string()));
+        .map_err(|e| failure(&at.archive, e));
         drop(file);
         match read {
             Ok(EntryRead::Done) => Ok(Some(target)),
@@ -530,5 +624,59 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(20));
         clean_dir(base.path(), std::time::Duration::ZERO);
         assert!(!base.path().join("one").exists());
+    }
+
+    #[test]
+    fn a_protected_entry_asks_for_a_password() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("p.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        zip.start_file("a.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"secret").unwrap();
+        zip.finish().unwrap();
+        // Set the "encrypted" flag in the local and central headers.
+        let mut bytes = std::fs::read(&path).unwrap();
+        for (signature, flags_at) in [(0x0403_4b50_u32, 6), (0x0201_4b50, 8)] {
+            let sig = signature.to_le_bytes();
+            let at = bytes.windows(4).position(|w| w == sig).unwrap();
+            bytes[at + flags_at] |= 1;
+        }
+        std::fs::write(&path, bytes).unwrap();
+        let fs = ArchiveFs::new(Arc::new(RealFs));
+        let file = path.join("a.txt");
+        let error = fs.read(&file, 100).unwrap_err();
+        assert_eq!(password_needed(&error), Some((path.clone(), false)));
+        // A password that doesn't open it asks again, saying so.
+        fs.set_password(&path, "nope");
+        let error = fs.read(&file, 100).unwrap_err();
+        assert_eq!(password_needed(&error), Some((path, true)));
+    }
+
+    #[test]
+    fn an_archive_inside_an_archive_opens_as_a_folder() {
+        use std::io::Write as _;
+        let zip_of = |name: &str, bytes: &[u8]| {
+            let mut zip = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(bytes).unwrap();
+            zip.finish().unwrap().into_inner()
+        };
+        let inner = zip_of("deep/f.txt", b"nested");
+        let dir = tempfile::tempdir().unwrap();
+        let outer = dir.path().join("outer.zip");
+        std::fs::write(&outer, zip_of("inner.zip", &inner)).unwrap();
+        let fs = ArchiveFs::new(Arc::new(RealFs));
+        let inner_path = outer.join("inner.zip");
+        assert!(opens_as_folder(&inner_path));
+        // Listed as a file in its archive, and as a folder once opened.
+        assert!(!fs.stat(&inner_path).unwrap().is_dir_like());
+        assert_eq!(names(&fs, &inner_path), ["deep"]);
+        let file = inner_path.join("deep").join("f.txt");
+        assert_eq!(fs.read(&file, 100).unwrap(), b"nested");
+        assert!(fs.materialize(&file).unwrap().is_some_and(|p| p.is_file()));
+        assert!(fs.is_read_only(&file, false));
     }
 }
