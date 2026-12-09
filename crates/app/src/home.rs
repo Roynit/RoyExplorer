@@ -316,6 +316,30 @@ fn drive_card_space(place: &Place, network_hidden: bool) -> Option<Option<(u64, 
     }
 }
 
+/// The system drive when it is nearly full: its label, free and total bytes. Nearly full is 90% used,
+/// or less than 10 GiB free, where Windows itself slows down and updates stop fitting. `system` is
+/// the drive as the environment names it (`C:`).
+fn low_space(places: &[Place], system: Option<&str>) -> Option<(String, u64, u64)> {
+    const LOW_FREE: u64 = 10 << 30;
+    let system = system?;
+    places.iter().find_map(|p| {
+        let PlaceKind::Drive {
+            remote: false,
+            space: Some((free, total)),
+        } = p.kind
+        else {
+            return None;
+        };
+        let on_system = p
+            .path
+            .to_string_lossy()
+            .to_lowercase()
+            .starts_with(&system.to_lowercase());
+        let nearly_full = free < LOW_FREE || free.saturating_mul(10) <= total;
+        (on_system && nearly_full && total > 0).then(|| (p.label.clone(), free, total))
+    })
+}
+
 /// What a card is known by while it is the picked one.
 fn card_key(id: (&str, usize)) -> String {
     format!("{}-{}", id.0, id.1)
@@ -340,6 +364,8 @@ pub(crate) enum HomeEvent {
     Reveal(PathBuf),
     /// Open the Recycle Bin page (listed here only while it is unpinned from the sidebar).
     OpenRecycle,
+    /// Open the Storage page (from the note about a nearly full system drive).
+    OpenStorage,
     /// Right click on a drive or network card: the workspace opens its menu, as in the sidebar.
     PlaceMenu {
         path: PathBuf,
@@ -879,6 +905,47 @@ impl HomePage {
             Ago::Days(n) => tn!("home.days_ago", n).into_owned(),
             Ago::Date => self.shell.format_time_short(used),
         }
+    }
+
+    /// The note above the drives when the system drive is nearly full, with a way to see what
+    /// is using it.
+    fn low_space_note(label: String, free: u64, total: u64, cx: &mut Context<Self>) -> AnyElement {
+        let text = t!(
+            "home.low_space",
+            drive = label,
+            free = format_size(free),
+            total = format_size(total)
+        )
+        .into_owned();
+        div()
+            .id("home-low-space")
+            .debug_selector(|| "home-low-space".to_owned())
+            .a11y_live(gpui::Role::Alert, text.clone())
+            .mt(theme::s_8())
+            .px(theme::s_16())
+            .py(theme::s_12())
+            .flex()
+            .items_center()
+            .gap(theme::s_12())
+            .rounded(theme::r_8())
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::usage_fill(1.))
+            .child(crate::assets::tinted(
+                Icon::Drive,
+                theme::icon(),
+                theme::usage_fill(1.),
+            ))
+            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                crate::components::Button::new(
+                    "home-low-space-open",
+                    t!("home.low_space_button").into_owned(),
+                )
+                .variant(crate::components::ButtonVariant::Primary)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(HomeEvent::OpenStorage))),
+            )
+            .into_any_element()
     }
 
     /// Recent files: icon, name over a short folder, how long ago, and a reveal button on hover.
@@ -1890,6 +1957,7 @@ impl Render for HomePage {
             .collect();
         let cards =
             |items: Vec<AnyElement>| div().flex().flex_wrap().gap(theme::s_12()).children(items);
+        let low = low_space(&places, std::env::var("SystemDrive").ok().as_deref());
         let has_quick = !quick.is_empty();
         let has_net = !net.is_empty();
         let page = div()
@@ -1946,6 +2014,7 @@ impl Render for HomePage {
                             .flex()
                             .flex_col()
                             // No heading: the path bar above the page already says "Home" (#479).
+                            .children(low.map(|(label, free, total)| Self::low_space_note(label, free, total, cx)))
                             .when(has_quick, |d| {
                                 d.child(Self::section(t!("sidebar.favorites")))
                                     .child(cards(quick))
@@ -2133,5 +2202,51 @@ mod tests {
             r"\\nas\team › … › 2026 › Meeting"
         );
         assert_eq!(short(r"D:\a"), r"D:\ › a");
+    }
+
+    fn drive(label: &str, path: &str, free_gb: u64, total_gb: u64) -> Place {
+        let gb = 1u64 << 30;
+        place(
+            label,
+            path,
+            PlaceKind::Drive {
+                remote: false,
+                space: Some((free_gb * gb, total_gb * gb)),
+            },
+        )
+    }
+
+    #[test]
+    fn only_a_nearly_full_system_drive_is_noted() {
+        let gb = 1u64 << 30;
+        // Under 10 GiB free.
+        let tight = [
+            drive("Disk (C:)", "C:\\", 8, 500),
+            drive("Data (D:)", "D:\\", 300, 400),
+        ];
+        assert_eq!(
+            low_space(&tight, Some("C:")),
+            Some(("Disk (C:)".to_owned(), 8 * gb, 500 * gb))
+        );
+        // 90% used, though plenty in bytes.
+        let packed = [drive("Disk (C:)", "C:\\", 40, 400)];
+        assert!(low_space(&packed, Some("c:")).is_some());
+        // Room to spare, or only another drive is low, or the system drive is not known.
+        let roomy = [
+            drive("Disk (C:)", "C:\\", 100, 500),
+            drive("Data (D:)", "D:\\", 1, 100),
+        ];
+        assert_eq!(low_space(&roomy, Some("C:")), None);
+        assert_eq!(low_space(&tight, None), None);
+        // A network drive is never the system drive.
+        let net = [place(
+            "Share (Z:)",
+            "C:\\",
+            PlaceKind::Drive {
+                remote: true,
+                space: Some((gb, 500 * gb)),
+            },
+        )];
+        assert_eq!(low_space(&net, Some("C:")), None);
     }
 }

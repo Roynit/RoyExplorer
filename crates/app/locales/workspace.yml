@@ -2865,3 +2865,25 @@ storage.p.packages:
   ru: "Пакеты: %{name}"
   fr: "Paquets : %{name}"
   ko: "패키지: %{name}"
+home.low_space:
+  en: "%{drive} is almost full: %{free} free of %{total}."
+  zh-TW: "%{drive} 快滿了：%{total} 中只剩 %{free}。"
+  zh-CN: "%{drive} 快满了：%{total} 中只剩 %{free}。"
+  de: "%{drive} ist fast voll: %{free} frei von %{total}."
+  es: "%{drive} está casi llena: %{free} libres de %{total}."
+  pt-BR: "%{drive} está quase cheia: %{free} livres de %{total}."
+  ja: "%{drive} の空きがほとんどありません：%{total} 中 %{free}。"
+  ru: "Диск %{drive} почти заполнен: свободно %{free} из %{total}."
+  fr: "%{drive} est presque plein : %{free} libres sur %{total}."
+  ko: "%{drive}이(가) 거의 가득 찼습니다: %{total} 중 %{free} 사용 가능."
+home.low_space_button:
+  en: See what is using it
+  zh-TW: 查看佔用空間的項目
+  zh-CN: 查看占用空间的项目
+  de: Anzeigen, was Platz belegt
+  es: Ver qué ocupa espacio
+  pt-BR: Ver o que está ocupando espaço
+  ja: 容量を使っているものを見る
+  ru: "Что занимает место"
+  fr: "Voir ce qui l'occupe"
+  ko: "무엇이 차지하는지 보기"

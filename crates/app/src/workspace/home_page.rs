@@ -391,6 +391,7 @@ impl Workspace {
                 });
             }
             HomeEvent::OpenRecycle => self.open_recycle(false, window, cx),
+            HomeEvent::OpenStorage => self.open_storage(&super::OpenStorage, window, cx),
             HomeEvent::OpenInNewTab { .. }
             | HomeEvent::PlaceMenu { .. }
             | HomeEvent::FavoriteMenu { .. }
@@ -448,6 +449,7 @@ impl Workspace {
                 _ => return false,
             },
             HomeEvent::OpenRecycle
+            | HomeEvent::OpenStorage
             | HomeEvent::OpenInNewTab { .. }
             | HomeEvent::PlaceMenu { .. }
             | HomeEvent::FavoriteMenu { .. }
