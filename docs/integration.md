@@ -237,7 +237,7 @@ Folders come first, then files, each by name. `limit` is 1 to 5000 (default 200)
 
 ### `wait`
 
-`{"v":1,"cmd":"wait","path":"C:\Users\me\Downloads","timeout_ms":30000}` blocks until something in
+`{"v":1,"cmd":"wait","path":"C:\\Users\\me\\Downloads","timeout_ms":30000}` blocks until something in
 that local folder changes, or `timeout_ms` passes (30 s by default, 60 s at most). The reply is
 `{"v":1,"ok":true,"changed":true,"paths":[...]}` (`changed` is `false` when it timed out; `paths`
 lists up to 50 items that changed). Like `list` and `stat` it is answered by `--api` and the pipe, not
