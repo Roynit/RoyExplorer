@@ -1002,6 +1002,8 @@ pub(crate) struct Explorer {
     /// The notice toast ("Copied 3 items"), what it offers and its timer (`view/toasts.rs`
     /// draws it).
     pub(crate) notice: view::toasts::Notice,
+    /// Files are being taken out of an archive for the clipboard: a paste has nothing yet.
+    pub(crate) clipboard_preparing: bool,
     /// The sidebar's places, shared: the sidebar, the rail and Home take them on every frame,
     /// before drawing needs `cx` to itself, and a copy of the list would be made each time.
     pub(crate) places: Arc<[Place]>,
@@ -1364,6 +1366,7 @@ impl Explorer {
             running: ops::Running::default(),
             ops_list: op_view::OpsList::default(),
             notice: view::toasts::Notice::new(),
+            clipboard_preparing: false,
             places: Arc::default(),
             pane: PaneInfo::default(),
             compare: None,

@@ -1329,6 +1329,15 @@ impl Explorer {
             paths: targets.into_iter().map(|(p, _)| p).collect(),
             cut,
         };
+        let from_archive = files.paths.iter().any(|p| {
+            p.ancestors()
+                .skip(1)
+                .any(royexplorer_core::archive_fs::opens_as_folder)
+        });
+        if from_archive {
+            self.clipboard_preparing = true;
+            self.notice.text = Some(t!("clip.preparing").into_owned());
+        }
         let fs = Arc::clone(&self.services.fs);
         let count = files.paths.len();
         let shell = Arc::clone(&self.services.shell);
@@ -1368,6 +1377,7 @@ impl Explorer {
         names: HashSet<Arc<str>>,
         cx: &mut Context<Self>,
     ) {
+        self.clipboard_preparing = false;
         match result {
             Ok(seq) => {
                 // No toast: cut items are drawn faded until they are pasted, and copied ones
@@ -1433,6 +1443,11 @@ impl Explorer {
     }
 
     pub(super) fn paste_files(&mut self, _: &PasteFiles, _: &mut Window, cx: &mut Context<Self>) {
+        if self.clipboard_preparing {
+            self.notice.text = Some(t!("clip.still_preparing").into_owned());
+            cx.notify();
+            return;
+        }
         let Some(dest) = self.current_path().map(PathBuf::from) else {
             return;
         };
