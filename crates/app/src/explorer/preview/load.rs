@@ -535,7 +535,7 @@ pub(super) fn load(
         let decode = |bytes: &[u8]| shell.decode_ansi(bytes);
         let remote = royexplorer_core::remote::is_remote(path);
         if archive.needs_path() || entry.name.ends_with(".001") {
-            // RAR and compressed tars are read by Windows' libarchive, which opens the file (and
+            // RAR is read by Windows' libarchive, which opens the file (and
             // any further volumes) itself rather than through `Fs`, and a split set (`x.7z.001`)
             // is several files, so neither can be read from a server.
             if remote {

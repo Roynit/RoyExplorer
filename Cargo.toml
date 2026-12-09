@@ -61,6 +61,10 @@ nucleo = "0.5"
 zip = { version = "9", default-features = false, features = ["deflate", "deflate64", "bzip2", "lzma", "xz", "ppmd", "aes-crypto"] }
 # zstd decoder in pure Rust (MIT), for zip entries compressed with it (#341)
 ruzstd = "0.9"
+# xz and bzip2 in pure Rust (already in the build through zip and sevenz-rust2), for .tar.xz and
+# .tar.bz2, so they open on Windows 10 too, whose tar.exe has neither
+lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "xz"] }
+bzip2 = "0.6"
 # CRC-32 of the zstd entries ruzstd decodes; already in the build through flate2
 crc32fast = "1"
 # Content search: SIMD block scan for the needle (already in the build through regex and gpui)

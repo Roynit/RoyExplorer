@@ -1,5 +1,5 @@
-//! Archives: zip, tar and tar.gz in Rust; 7z in Rust (`sevenz`); RAR and tar.xz/.bz2/.zst through
-//! Windows' own libarchive (`system`). Background threads only (heavy file I/O).
+//! Archives: zip, tar, tar.gz/.xz/.bz2/.zst in Rust; 7z in Rust (`sevenz`); RAR through Windows' own
+//! libarchive (`system`). Background threads only (heavy file I/O).
 //!
 //! No RAR decoder is linked: the UnRAR license isn't AGPL-compatible, and libarchive's own RAR
 //! reader is only used as the copy Windows ships (archiveint.dll, or tar.exe on older systems).
@@ -253,11 +253,11 @@ pub enum ArchiveKind {
     Tar,
     /// Gzip-compressed tar (`.tar.gz`, `.tgz`).
     TarGz,
-    /// xz-compressed tar (`.tar.xz`, `.txz`), read by Windows' libarchive.
+    /// xz-compressed tar (`.tar.xz`, `.txz`), read in Rust.
     TarXz,
-    /// bzip2-compressed tar (`.tar.bz2`, `.tbz2`, `.tbz`), read by Windows' libarchive.
+    /// bzip2-compressed tar (`.tar.bz2`, `.tbz2`, `.tbz`), read in Rust.
     TarBz2,
-    /// Zstandard-compressed tar (`.tar.zst`, `.tzst`), read by Windows' libarchive.
+    /// Zstandard-compressed tar (`.tar.zst`, `.tzst`), read in Rust.
     TarZst,
     /// `.7z`, decoded in-process (sevenz-rust2).
     SevenZip,
@@ -271,7 +271,7 @@ impl ArchiveKind {
     /// path, and multi-volume sets need the sibling files), so [`list_path`] is needed instead of
     /// [`list`].
     pub const fn needs_path(self) -> bool {
-        matches!(self, Self::TarXz | Self::TarBz2 | Self::TarZst | Self::Rar)
+        matches!(self, Self::Rar)
     }
 
     /// Short format name for messages.
@@ -543,7 +543,14 @@ pub fn extract(
             extract_tar_with_counter(gz, &|| read.load(Ordering::Relaxed), total, dest, opts)
         }
         ArchiveKind::SevenZip => sevenz::extract(Source::open(file, archive, kind)?, dest, opts),
-        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst | ArchiveKind::Rar => {
+        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst => {
+            let total = file.metadata().map_or(0, |m| m.len());
+            let counting = CountingReader::new(file);
+            let read = counting.read_counter();
+            let decoded = tar_decoder(kind, counting)?;
+            extract_tar_with_counter(decoded, &|| read.load(Ordering::Relaxed), total, dest, opts)
+        }
+        ArchiveKind::Rar => {
             // Opened above only to report a missing or locked file the same way for every kind.
             drop(file);
             system::extract(kind, archive, dest, opts)
@@ -1097,13 +1104,33 @@ pub fn list(
             return list_tar(flate2::read::GzDecoder::new(reader), max, decode_legacy);
         }
         ArchiveKind::SevenZip => return sevenz::list(reader, max, decode_legacy),
-        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst | ArchiveKind::Rar => {
+        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst => {
+            return list_tar(tar_decoder(kind, reader)?, max, decode_legacy);
+        }
+        ArchiveKind::Rar => {
             return Err(ArchiveError::NeedsFile {
                 format: kind.label(),
             });
         }
     }
     Ok(listing)
+}
+
+/// The tar stream inside an xz, bzip2 or zstd file, decoded in Rust (so every name survives and it
+/// works where Windows' tar.exe can't read the format).
+fn tar_decoder<'a, R: Read + 'a>(
+    kind: ArchiveKind,
+    reader: R,
+) -> Result<Box<dyn Read + 'a>, ArchiveError> {
+    let corrupt = |e: io::Error| ArchiveError::CorruptTar { source: e };
+    Ok(match kind {
+        ArchiveKind::TarXz => Box::new(lzma_rust2::XzReader::new(reader, true)),
+        ArchiveKind::TarBz2 => Box::new(bzip2::read::MultiBzDecoder::new(reader)),
+        _ => Box::new(
+            ruzstd::decoding::StreamingDecoder::new(reader)
+                .map_err(|e| corrupt(io::Error::new(io::ErrorKind::InvalidData, e.to_string())))?,
+        ),
+    })
 }
 
 /// Lists a tar stream, stopping at item `max`.
@@ -2197,7 +2224,7 @@ mod tests {
         assert_eq!(folder_name_for("a.party.rar"), "a.party");
         assert_eq!(folder_name_for("資料.7z"), "資料");
         assert_eq!(folder_name_for("x.tar.zst"), "x");
-        assert!(ArchiveKind::Rar.needs_path() && ArchiveKind::TarXz.needs_path());
+        assert!(ArchiveKind::Rar.needs_path() && !ArchiveKind::TarXz.needs_path());
         assert!(!ArchiveKind::SevenZip.needs_path() && !ArchiveKind::TarGz.needs_path());
         assert!(matches!(
             list(ArchiveKind::Rar, io::Cursor::new(Vec::new()), 1, &fake_big5),
@@ -2598,7 +2625,7 @@ mod tests {
         // of the DLL is tested without needing an xz writer here (real xz is tested below).
         let path = sb.0.join("名前.tar.xz");
         sample_pax_tar(&path, 3);
-        let listing = list_path(ArchiveKind::TarXz, &path, 100, &fake_big5).unwrap();
+        let listing = system::list(ArchiveKind::TarXz, &path, 100, &fake_big5).unwrap();
         let names: Vec<&str> = listing.items.iter().map(|i| i.path.as_str()).collect();
         assert_eq!(
             names,
@@ -2638,7 +2665,8 @@ mod tests {
         assert_eq!(last.done, last.total);
 
         fs::write(dest.join(WIDE_FILE), "user data").unwrap();
-        let summary = extract(&path, &dest, ArchiveKind::TarXz, &opts(&cancel, &progress)).unwrap();
+        let summary =
+            system::extract(ArchiveKind::TarXz, &path, &dest, &opts(&cancel, &progress)).unwrap();
         assert_eq!((summary.files, summary.skipped_existing), (0, 5));
         assert_eq!(
             fs::read_to_string(dest.join(WIDE_FILE)).unwrap(),
@@ -2654,10 +2682,10 @@ mod tests {
                 cancel.store(true, Ordering::Relaxed);
             }
         };
-        let summary = extract(
+        let summary = system::extract(
+            ArchiveKind::TarXz,
             &many,
             &sb.0.join("partial"),
-            ArchiveKind::TarXz,
             &opts(&cancel, &progress),
         )
         .unwrap();
@@ -2694,7 +2722,7 @@ mod tests {
         ]) {
             return;
         }
-        let listing = list_path(ArchiveKind::TarXz, &path, 10, &fake_big5).unwrap();
+        let listing = system::list(ArchiveKind::TarXz, &path, 10, &fake_big5).unwrap();
         assert_eq!(listing.items[0].path, "a.txt");
         let cancel = AtomicBool::new(false);
         let progress = |_: ExtractProgress| {};
@@ -2855,5 +2883,48 @@ mod tests {
 "
         .repeat(2000);
         assert!(compresses_well(&text.as_bytes()[..SAMPLE_LEN]));
+    }
+
+    /// `.tar.xz`, `.tar.bz2` and `.tar.zst` open in Rust, with no help from Windows (so also on
+    /// Windows 10, whose tar.exe can't read xz or zstd).
+    #[test]
+    fn compressed_tars_open_without_the_system_reader() {
+        let cases: [(&str, ArchiveKind, &[u8]); 3] = [
+            (
+                "hello.tar.xz",
+                ArchiveKind::TarXz,
+                include_bytes!("archive/fixtures/hello.tar.xz"),
+            ),
+            (
+                "hello.tar.bz2",
+                ArchiveKind::TarBz2,
+                include_bytes!("archive/fixtures/hello.tar.bz2"),
+            ),
+            (
+                "hello.tar.zst",
+                ArchiveKind::TarZst,
+                include_bytes!("archive/fixtures/hello.tar.zst"),
+            ),
+        ];
+        for (name, kind, bytes) in cases {
+            let dir = tempfile::tempdir().unwrap();
+            let archive = dir.path().join(name);
+            std::fs::write(&archive, bytes).unwrap();
+            let listing = list_path(kind, &archive, 10, &fake_big5).unwrap();
+            assert!(
+                listing
+                    .items
+                    .iter()
+                    .any(|i| i.path.ends_with("greeting.txt")),
+                "{name}: {:?}",
+                listing.items
+            );
+            let dest = dir.path().join("out");
+            let cancel = AtomicBool::new(false);
+            let progress = |_: ExtractProgress| {};
+            extract(&archive, &dest, kind, &opts(&cancel, &progress)).unwrap();
+            let text = std::fs::read_to_string(dest.join("dir/greeting.txt")).unwrap();
+            assert_eq!(text.trim(), "hello from xz", "{name}");
+        }
     }
 }
