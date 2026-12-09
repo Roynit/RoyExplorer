@@ -2887,3 +2887,58 @@ home.low_space_button:
   ru: "Что занимает место"
   fr: "Voir ce qui l'occupe"
   ko: "무엇이 차지하는지 보기"
+storage.dups:
+  en: Files you have more than once
+  zh-TW: 重複存放的檔案
+  zh-CN: 重复存放的文件
+  de: Dateien, die mehrfach vorhanden sind
+  es: Archivos que tienes más de una vez
+  pt-BR: Arquivos que você tem mais de uma vez
+  ja: 複数の場所にある同じファイル
+  ru: "Файлы, которые хранятся в нескольких копиях"
+  fr: "Fichiers présents plusieurs fois"
+  ko: "여러 번 저장된 파일"
+storage.dups_hint:
+  en: "Big files (1 MB or more) with exactly the same content in your Documents, Desktop, Downloads, Pictures, Videos and Music folders. Open a folder and delete the copies you do not need."
+  zh-TW: 在「文件」、「桌面」、「下載」、「圖片」、「影片」與「音樂」資料夾中，內容完全相同的大型檔案（1 MB 以上）。請開啟資料夾並刪除不需要的複本。
+  zh-CN: 在“文档”、“桌面”、“下载”、“图片”、“视频”和“音乐”文件夹中，内容完全相同的大文件（1 MB 以上）。请打开文件夹并删除不需要的副本。
+  de: "Große Dateien (ab 1 MB) mit genau gleichem Inhalt in Ihren Ordnern Dokumente, Desktop, Downloads, Bilder, Videos und Musik. Öffnen Sie einen Ordner und löschen Sie die Kopien, die Sie nicht brauchen."
+  es: "Archivos grandes (de 1 MB o más) con exactamente el mismo contenido en tus carpetas Documentos, Escritorio, Descargas, Imágenes, Vídeos y Música. Abre una carpeta y elimina las copias que no necesites."
+  pt-BR: "Arquivos grandes (de 1 MB ou mais) com exatamente o mesmo conteúdo nas suas pastas Documentos, Área de Trabalho, Downloads, Imagens, Vídeos e Música. Abra uma pasta e exclua as cópias de que não precisa."
+  ja: ドキュメント、デスクトップ、ダウンロード、ピクチャ、ビデオ、ミュージックの各フォルダーにある、内容がまったく同じ大きなファイル（1 MB 以上）です。フォルダーを開いて、不要なコピーを削除してください。
+  ru: "Крупные файлы (от 1 МБ) с абсолютно одинаковым содержимым в папках «Документы», «Рабочий стол», «Загрузки», «Изображения», «Видео» и «Музыка». Откройте папку и удалите ненужные копии."
+  fr: "Gros fichiers (1 Mo ou plus) au contenu strictement identique dans vos dossiers Documents, Bureau, Téléchargements, Images, Vidéos et Musique. Ouvrez un dossier et supprimez les copies dont vous n'avez pas besoin."
+  ko: "문서, 바탕 화면, 다운로드, 사진, 동영상, 음악 폴더에서 내용이 완전히 같은 큰 파일(1MB 이상)입니다. 폴더를 열어 필요 없는 복사본을 삭제하세요."
+storage.dups_looking:
+  en: Looking for copies…
+  zh-TW: 正在尋找重複的檔案…
+  zh-CN: 正在查找重复的文件…
+  de: Suche nach Kopien …
+  es: Buscando copias…
+  pt-BR: Procurando cópias…
+  ja: コピーを検索中…
+  ru: "Поиск копий…"
+  fr: "Recherche de copies…"
+  ko: "복사본을 찾는 중…"
+storage.dups_none:
+  en: No big file was found twice.
+  zh-TW: 沒有找到重複的大型檔案。
+  zh-CN: 没有找到重复的大文件。
+  de: Keine große Datei wurde doppelt gefunden.
+  es: No se encontró ningún archivo grande repetido.
+  pt-BR: Nenhum arquivo grande foi encontrado em duplicidade.
+  ja: 重複している大きなファイルは見つかりませんでした。
+  ru: "Крупных файлов, хранящихся дважды, не найдено."
+  fr: "Aucun gros fichier n'a été trouvé en double."
+  ko: "두 번 저장된 큰 파일이 없습니다."
+storage.dups_line:
+  en: "%{count} copies of %{size} each, %{wasted} could be freed"
+  zh-TW: "%{count} 份，每份 %{size}，可釋放 %{wasted}"
+  zh-CN: "%{count} 份，每份 %{size}，可释放 %{wasted}"
+  de: "%{count} Kopien zu je %{size}, %{wasted} ließen sich freigeben"
+  es: "%{count} copias de %{size} cada una, se podrían liberar %{wasted}"
+  pt-BR: "%{count} cópias de %{size} cada, %{wasted} podem ser liberados"
+  ja: "%{count} 個（各 %{size}）、%{wasted} を解放できます"
+  ru: "%{count} копий по %{size}, можно освободить %{wasted}"
+  fr: "%{count} copies de %{size} chacune, %{wasted} libérables"
+  ko: "%{size}짜리 %{count}개, %{wasted}을(를) 비울 수 있음"

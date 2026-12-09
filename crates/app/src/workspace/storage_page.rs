@@ -83,6 +83,8 @@ enum Found {
     Cleanable(usize, u64),
     /// A rebuildable project folder and its size.
     Project(ProjectKind, PathBuf, u64),
+    /// The files kept more than once, when the search of the personal folders ends.
+    Duplicates(Vec<Copies>),
 }
 
 pub(crate) enum StorageEvent {
@@ -102,6 +104,8 @@ pub(crate) struct StoragePage {
     cleanable: Vec<Cleanable>,
     /// Build output and package folders of projects found on the local drives.
     projects: Vec<Cleanable>,
+    /// Files kept more than once in the personal folders; `None` while they are looked for.
+    duplicates: Option<Vec<Copies>>,
     /// Where the background threads report.
     tx: flume::Sender<Found>,
     /// Stops the measuring of the drive shown when another is picked or the page closes.
@@ -192,6 +196,7 @@ impl StoragePage {
             folders: Vec::new(),
             cleanable,
             projects: Vec::new(),
+            duplicates: None,
             tx,
             cancel: Arc::new(AtomicBool::new(false)),
             quit,
@@ -199,6 +204,7 @@ impl StoragePage {
             scroll: ScrollHandle::new(),
         };
         page.measure_cleanable();
+        page.find_duplicates_in_background();
         Self::listen(rx, cx);
         page
     }
@@ -285,6 +291,7 @@ impl StoragePage {
                     bytes: Some(bytes),
                 });
             }
+            Found::Duplicates(groups) => self.duplicates = Some(groups),
             Found::Cleanable(i, bytes) => {
                 if let Some(c) = self.cleanable.get_mut(i) {
                     c.bytes = Some(bytes);
@@ -508,6 +515,7 @@ impl Render for StoragePage {
                 page = page.child(Self::clean_row(("storage-project", i), c, cx));
             }
         }
+        page = page.children(self.duplicates_section(cx));
 
         div()
             .id("storage-scroll")
@@ -875,6 +883,245 @@ impl StoragePage {
     }
 }
 
+/// Files smaller than this are not looked at for copies: they hold little, and there are many.
+const MIN_DUPLICATE: u64 = 1 << 20;
+/// How many groups of copies the page lists.
+const DUPLICATE_GROUPS: usize = 12;
+/// A first look at each candidate reads this much; only files that still match are read whole.
+const HEAD_BYTES: usize = 64 << 10;
+
+/// The same file in more than one place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Copies {
+    /// Each copy's size.
+    size: u64,
+    paths: Vec<PathBuf>,
+}
+
+impl Copies {
+    /// What keeping one copy would free.
+    fn wasted(&self) -> u64 {
+        self.size * (self.paths.len() as u64 - 1)
+    }
+}
+
+/// A cloud file whose data is not on this PC: reading it would download it.
+#[cfg(windows)]
+fn not_here(meta: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt as _;
+    // OFFLINE, RECALL_ON_OPEN and RECALL_ON_DATA_ACCESS.
+    meta.file_attributes() & (0x1000 | 0x0004_0000 | 0x0040_0000) != 0
+}
+
+#[cfg(not(windows))]
+fn not_here(_: &std::fs::Metadata) -> bool {
+    false
+}
+
+/// The SHA-256 of the first `limit` bytes of `path` (all of it with `usize::MAX`), `None` when it
+/// can't be read.
+fn digest_of(path: &Path, limit: usize) -> Option<String> {
+    use sha2::{Digest as _, Sha256};
+    use std::io::Read as _;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 256 << 10];
+    let mut left = limit;
+    while left > 0 {
+        let want = buf.len().min(left);
+        let n = file.read(&mut buf[..want]).ok()?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        left -= n;
+    }
+    Some(royexplorer_core::format::hex(&hasher.finalize()))
+}
+
+/// The files of `roots` that exist in more than one place with the same content, the most
+/// wasteful first. Files of the same size are compared by their first bytes, then whole, by
+/// SHA-256, so two files are called copies only when they are the same.
+fn find_duplicates(roots: &[PathBuf], quit: &AtomicBool) -> Vec<Copies> {
+    let started = std::time::Instant::now();
+    let mut by_size: std::collections::HashMap<u64, Vec<PathBuf>> =
+        std::collections::HashMap::new();
+    let mut stack: Vec<PathBuf> = roots.to_vec();
+    while let Some(dir) = stack.pop() {
+        if quit.load(Ordering::Relaxed) || started.elapsed() > PROJECT_WALK {
+            return Vec::new();
+        }
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in read.filter_map(Result::ok) {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if kind.is_symlink() {
+                continue;
+            }
+            if kind.is_dir() {
+                if !name.starts_with('.') && name != "node_modules" && name != "target" {
+                    stack.push(entry.path());
+                }
+            } else if let Ok(meta) = entry.metadata()
+                && meta.len() >= MIN_DUPLICATE
+                && !not_here(&meta)
+            {
+                by_size.entry(meta.len()).or_default().push(entry.path());
+            }
+        }
+    }
+    let mut groups = Vec::new();
+    for (size, paths) in by_size.into_iter().filter(|(_, p)| p.len() > 1) {
+        // The first bytes, then the whole file, each only among files that still match.
+        let mut matching = vec![paths];
+        for limit in [HEAD_BYTES, usize::MAX] {
+            let mut next = Vec::new();
+            for group in matching {
+                let mut by_digest: std::collections::HashMap<String, Vec<PathBuf>> =
+                    std::collections::HashMap::new();
+                for path in group {
+                    if quit.load(Ordering::Relaxed) {
+                        return Vec::new();
+                    }
+                    if let Some(digest) = digest_of(&path, limit) {
+                        by_digest.entry(digest).or_default().push(path);
+                    }
+                }
+                next.extend(by_digest.into_values().filter(|p| p.len() > 1));
+            }
+            matching = next;
+        }
+        groups.extend(matching.into_iter().map(|mut paths| {
+            paths.sort();
+            Copies { size, paths }
+        }));
+    }
+    groups.sort_by(|a, b| {
+        b.wasted()
+            .cmp(&a.wasted())
+            .then_with(|| a.paths.cmp(&b.paths))
+    });
+    groups.truncate(DUPLICATE_GROUPS);
+    groups
+}
+
+/// Where a person keeps their own files.
+fn personal_folders() -> Vec<PathBuf> {
+    let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) else {
+        return Vec::new();
+    };
+    [
+        "Documents",
+        "Desktop",
+        "Downloads",
+        "Pictures",
+        "Videos",
+        "Music",
+    ]
+    .iter()
+    .map(|name| home.join(name))
+    .filter(|p| p.is_dir())
+    .collect()
+}
+
+impl StoragePage {
+    /// Looks for files kept more than once in the personal folders, on a thread of its own.
+    fn find_duplicates_in_background(&self) {
+        let (tx, quit) = (self.tx.clone(), Arc::clone(&self.quit));
+        crate::explorer::spawn_thread("storage-duplicates", move || {
+            let groups = find_duplicates(&personal_folders(), &quit);
+            if !quit.load(Ordering::Relaxed) {
+                let _ = tx.send(Found::Duplicates(groups));
+            }
+        });
+    }
+
+    /// The section about files kept more than once: each group with where its copies are. Nothing
+    /// is deleted from here: which copy to keep is the user's to say, in the folders it opens.
+    fn duplicates_section(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        let mut out = vec![
+            heading(t!("storage.dups").into_owned()).into_any_element(),
+            note(t!("storage.dups_hint").into_owned()).into_any_element(),
+        ];
+        let Some(groups) = &self.duplicates else {
+            out.push(note(t!("storage.dups_looking").into_owned()).into_any_element());
+            return out;
+        };
+        if groups.is_empty() {
+            out.push(note(t!("storage.dups_none").into_owned()).into_any_element());
+        }
+        for (g, copies) in groups.iter().enumerate() {
+            let mut group =
+                div()
+                    .id(("storage-dup", g))
+                    .px(theme::s_16())
+                    .py(theme::s_8())
+                    .flex()
+                    .flex_col()
+                    .gap(theme::s_4())
+                    .rounded(theme::r_8())
+                    .child(
+                        div()
+                            .flex()
+                            .gap(theme::s_8())
+                            .child(
+                                div().flex_1().min_w_0().truncate().child(
+                                    copies.paths.first().map_or_else(String::new, |p| short(p)),
+                                ),
+                            )
+                            .child(
+                                div().text_color(theme::text_muted()).child(
+                                    t!(
+                                        "storage.dups_line",
+                                        count = copies.paths.len(),
+                                        size = format_size(copies.size),
+                                        wasted = format_size(copies.wasted())
+                                    )
+                                    .into_owned(),
+                                ),
+                            ),
+                    );
+            for (k, path) in copies.paths.iter().enumerate() {
+                let folder = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+                group = group.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(theme::s_8())
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(theme::fs_12())
+                                .text_color(theme::text_subtle())
+                                .child(path.display().to_string()),
+                        )
+                        .child(
+                            Button::new(
+                                ("storage-dup-open", g * 1000 + k),
+                                t!("storage.open").into_owned(),
+                            )
+                            .variant(ButtonVariant::Subtle)
+                            .key_stop()
+                            .on_click(cx.listener(
+                                move |_, _, _, cx| {
+                                    cx.emit(StorageEvent::Open(folder.clone()));
+                                },
+                            )),
+                        ),
+                );
+            }
+            out.push(group.into_any_element());
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -928,5 +1175,32 @@ mod tests {
                 (ProjectKind::Packages, PathBuf::from("web/node_modules")),
             ]
         );
+    }
+
+    #[test]
+    fn it_finds_files_that_are_the_same_and_not_those_that_only_look_alike() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let big = |fill: u8, tail: u8| {
+            let mut data = vec![fill; MIN_DUPLICATE as usize];
+            *data.last_mut().unwrap() = tail;
+            data
+        };
+        std::fs::create_dir_all(root.join("a")).unwrap();
+        std::fs::create_dir_all(root.join("b")).unwrap();
+        std::fs::write(root.join("a/photo.bin"), big(7, 1)).unwrap();
+        std::fs::write(root.join("b/photo copy.bin"), big(7, 1)).unwrap();
+        // Same size and same start, different end: not a copy.
+        std::fs::write(root.join("b/other.bin"), big(7, 2)).unwrap();
+        // Same content but too small to bother with.
+        std::fs::write(root.join("a/tiny.txt"), b"x").unwrap();
+        std::fs::write(root.join("b/tiny.txt"), b"x").unwrap();
+
+        let found = find_duplicates(&[root.to_path_buf()], &AtomicBool::new(false));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].size, MIN_DUPLICATE);
+        assert_eq!(found[0].wasted(), MIN_DUPLICATE);
+        let names: Vec<_> = found[0].paths.iter().map(|p| short(p)).collect();
+        assert_eq!(names, ["photo.bin", "photo copy.bin"]);
     }
 }
