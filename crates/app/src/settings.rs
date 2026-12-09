@@ -1020,6 +1020,9 @@ pub(crate) struct Settings {
     pub(crate) queue_same_drive: bool,
     /// Read copies back and compare them with their sources.
     pub(crate) verify_copies: bool,
+    /// The integration API may start commands that change files (RoyExplorer still asks as it
+    /// always does). Off: it is read-only.
+    pub(crate) api_changes: bool,
     /// External copy program: copies and moves go to this command line instead of RoyExplorer's engine
     /// (`external.rs`). Empty: off. Before 0.10 `use_teracopy` (see
     /// `legacy_tools::migrate`).
@@ -1264,6 +1267,7 @@ impl Default for Settings {
             warn_extension_change: true,
             queue_same_drive: true,
             verify_copies: false,
+            api_changes: false,
             external_copy: String::new(),
             double_click_up: false,
             folder_sizes: true,

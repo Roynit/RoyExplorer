@@ -491,9 +491,10 @@ pub(crate) fn moves_focus(id: &str) -> bool {
     MOVES_FOCUS.contains(&id)
 }
 
-/// The commands the integration API may run (`api.rs`): all but the ones that change files.
-pub(crate) fn runnable() -> impl Iterator<Item = &'static Command> {
-    COMMANDS.iter().filter(|c| !c.changes_files)
+/// The commands the integration API may run (`api.rs`): all but the ones that change files, unless
+/// the user let it (`changes`).
+pub(crate) fn runnable(changes: bool) -> impl Iterator<Item = &'static Command> {
+    COMMANDS.iter().filter(move |c| changes || !c.changes_files)
 }
 
 /// Stored shortcut changes: command id to keys.

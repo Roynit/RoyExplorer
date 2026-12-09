@@ -4464,3 +4464,25 @@ settings.reset_undo:
   ru: "Отменить"
   fr: "Annuler"
   ko: "실행 취소"
+settings.api_changes:
+  en: Let scripts and AI tools change files
+  zh-TW: 允許指令碼和 AI 工具變更檔案
+  zh-CN: 允许脚本和 AI 工具更改文件
+  de: Skripten und KI-Werkzeugen erlauben, Dateien zu ändern
+  es: Permitir que scripts y herramientas de IA cambien archivos
+  pt-BR: Permitir que scripts e ferramentas de IA alterem arquivos
+  ja: スクリプトや AI ツールによるファイルの変更を許可する
+  ru: "Разрешить скриптам и ИИ-инструментам изменять файлы"
+  fr: "Autoriser les scripts et les outils d'IA à modifier des fichiers"
+  ko: "스크립트와 AI 도구의 파일 변경 허용"
+settings.api_changes_desc:
+  en: "The integration API and the MCP server can then start commands like Delete, Rename and Paste on the selection. RoyExplorer still asks before anything is deleted, as it does when you press the key."
+  zh-TW: 整合 API 與 MCP 伺服器便可對選取的項目執行刪除、重新命名和貼上等命令。刪除前 RoyExplorer 仍會像您按下按鍵時一樣先詢問。
+  zh-CN: 集成 API 和 MCP 服务器随后可以对所选项目执行删除、重命名和粘贴等命令。删除前 RoyExplorer 仍会像您按键时一样先询问。
+  de: "Die Integrations-API und der MCP-Server können dann Befehle wie Löschen, Umbenennen und Einfügen auf die Auswahl ausführen. RoyExplorer fragt vor dem Löschen weiterhin nach, wie bei einem Tastendruck."
+  es: "La API de integración y el servidor MCP podrán entonces ejecutar comandos como Eliminar, Cambiar nombre y Pegar sobre la selección. RoyExplorer sigue preguntando antes de eliminar, como cuando pulsas la tecla."
+  pt-BR: "A API de integração e o servidor MCP poderão então executar comandos como Excluir, Renomear e Colar na seleção. O RoyExplorer continua perguntando antes de excluir, como quando você pressiona a tecla."
+  ja: 連携 API と MCP サーバーが、選択中の項目に対して削除、名前の変更、貼り付けなどのコマンドを実行できるようになります。削除の前には、キーを押したときと同じく RoyExplorer が確認します。
+  ru: "Тогда API интеграции и MCP-сервер смогут запускать для выделенного такие команды, как «Удалить», «Переименовать» и «Вставить». Перед удалением RoyExplorer по-прежнему спросит, как и при нажатии клавиши."
+  fr: "L'API d'intégration et le serveur MCP pourront alors lancer des commandes comme Supprimer, Renommer et Coller sur la sélection. RoyExplorer demande toujours avant de supprimer, comme quand vous appuyez sur la touche."
+  ko: "그러면 통합 API와 MCP 서버가 선택 항목에 삭제, 이름 바꾸기, 붙여넣기 같은 명령을 실행할 수 있습니다. 삭제 전에는 키를 눌렀을 때처럼 RoyExplorer가 먼저 확인합니다."

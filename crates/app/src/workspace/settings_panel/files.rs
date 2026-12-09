@@ -401,3 +401,13 @@ impl SettingsPanel {
         .detach();
     }
 }
+
+// Integration › Other programs: what scripts and AI tools may do.
+on_off_row!(
+    api_changes,
+    Icon::Check,
+    t!("settings.api_changes"),
+    Some(t!("settings.api_changes_desc")),
+    "api-changes",
+    api_changes
+);

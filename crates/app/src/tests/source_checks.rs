@@ -1130,6 +1130,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "custom_commands.rs ALL",
         "commands.json read once; the palette reads it when it opens",
     ),
+    (
+        "api.rs CHANGES_ALLOWED",
+        "read by the API threads as it answers; set from the setting, never drawn",
+    ),
     ("workspace/tabdrag.rs NEXT", "id counter; never drawn"),
     (
         "workspace/tabghost.rs SHOWN",

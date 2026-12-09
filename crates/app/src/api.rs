@@ -584,7 +584,7 @@ fn stat_json(path: &Path) -> Result<Value, ApiError> {
 }
 
 fn commands_json() -> Value {
-    let commands: Vec<Value> = crate::commands::runnable()
+    let commands: Vec<Value> = crate::commands::runnable(changes_allowed())
         .map(|c| json!({ "id": c.id, "name": c.label() }))
         .collect();
     json!({ "v": VERSION, "commands": commands })
@@ -820,10 +820,12 @@ fn respond(
                     format!("no command has the id \"{id}\""),
                 ));
             };
-            if command.changes_files {
+            if command.changes_files && !changes_allowed() {
                 return Err(ApiError::new(
                     ErrorCode::NotAllowed,
-                    format!("\"{id}\" changes files, which the API doesn't do"),
+                    format!(
+                        "\"{id}\" changes files, which the API only does when \"Let scripts and AI tools change files\" is on in Settings"
+                    ),
                 ));
             }
             Ok((
@@ -1137,6 +1139,17 @@ struct Published {
 }
 
 /// Each workspace window's state, by GPUI window id.
+/// Whether the user let the API start commands that change files (the "api_changes" setting).
+static CHANGES_ALLOWED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn allow_changes(allowed: bool) {
+    CHANGES_ALLOWED.store(allowed, Ordering::Relaxed);
+}
+
+fn changes_allowed() -> bool {
+    CHANGES_ALLOWED.load(Ordering::Relaxed)
+}
+
 static WINDOWS: Mutex<BTreeMap<u64, Published>> = Mutex::new(BTreeMap::new());
 
 /// The pane is showing search results.
@@ -1553,6 +1566,23 @@ mod tests {
         assert_eq!(value["error"]["code"], "not_found");
         assert!(value["error"]["message"].as_str().is_some());
         assert!(action.is_none());
+    }
+    #[test]
+    fn the_user_can_let_the_api_run_commands_that_change_files() {
+        let listed = |value: &Value| {
+            value["commands"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c["id"] == "delete")
+        };
+        allow_changes(true);
+        let (commands, _) = reply(r#"{"v":1,"cmd":"commands"}"#, Probe::Missing);
+        let (run, action) = reply(r#"{"v":1,"cmd":"run","id":"delete"}"#, Probe::Missing);
+        allow_changes(false);
+        assert!(listed(&commands));
+        assert_eq!(run["ok"], true);
+        assert!(action.is_some());
     }
 
     #[test]

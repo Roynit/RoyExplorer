@@ -262,7 +262,7 @@ doesn't take these.
 
 `royexplorer.exe --mcp` speaks the Model Context Protocol on stdin and stdout, so an AI client can
 use RoyExplorer. Its tools are the commands above (`state`, `commands`, `open`, `run`, `search`,
-`list`, `stat`), each taking the request's fields as arguments, and all read-only. Example client
+`list`, `stat`), each taking the request's fields as arguments. Example client
 setting:
 
 ```json
@@ -291,6 +291,11 @@ setting:
 `paste`, `delete`, `delete_permanently`, `new_folder`, `undo`, `redo`, `copy_to_peer`,
 `move_to_peer`. They change files, so `run` replies `not_allowed` and `commands` doesn't list
 them. Commands added later that change files are left out the same way.
+
+The user can let the API and the MCP server run them: Settings › Integration › "Let scripts and AI
+tools change files" (off by default). They then appear in `commands` and `run` starts them on the
+selection of the window it is aimed at. RoyExplorer asks before it deletes, as it does for the key,
+so the reply to `run` means the command started, not that anything was deleted.
 
 ## Examples
 

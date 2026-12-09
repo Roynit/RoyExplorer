@@ -283,6 +283,7 @@ fn every_page_is_searched(cx: &mut TestAppContext) {
                 "settings.start_menu",
                 "settings.external_preview",
                 "settings.external_copy",
+                "settings.api_changes",
             ],
         ),
         (

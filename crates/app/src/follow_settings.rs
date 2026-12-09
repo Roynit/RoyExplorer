@@ -425,3 +425,16 @@ fn apply_language(locale: &str, cx: &mut App) {
         cx.refresh_windows();
     }
 }
+
+/// Tells the integration API whether the user let it change files (`api.rs`); it answers on threads
+/// that can't read the settings.
+pub(crate) fn follow_api_changes(store: &gpui::Entity<settings::SettingsStore>, cx: &mut App) {
+    let apply = |store: &settings::SettingsStore| {
+        if store.loaded {
+            crate::api::allow_changes(store.settings.api_changes);
+        }
+    };
+    apply(store.read(cx));
+    cx.observe(store, move |store, cx| apply(store.read(cx)))
+        .detach();
+}
