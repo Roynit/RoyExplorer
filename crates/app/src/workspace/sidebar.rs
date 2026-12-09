@@ -230,6 +230,7 @@ pub(super) struct SidebarProps {
     pub(super) settings_open: bool,
     /// What's New is showing in the active tab: Back closes it.
     pub(super) whats_new_open: bool,
+    pub(super) storage_open: bool,
     /// The welcome page is showing in the active tab: Back closes it, changing nothing.
     pub(super) welcome_open: bool,
     /// The window's active pane, whose places the sidebar lists and whose icons it draws.
@@ -250,6 +251,7 @@ impl SidebarProps {
             || self.settings_open
             || self.recycle_open
             || self.whats_new_open
+            || self.storage_open
             || self.welcome_open
     }
 }
@@ -942,6 +944,7 @@ impl Workspace {
             recycle_open: self.recycle_open(),
             settings_open: self.settings_open(),
             whats_new_open: self.whats_new_open(),
+            storage_open: self.storage_open(),
             welcome_open: self.welcome_open(),
             view: Some(self.active_view().clone()),
             nav_tips: (self.nav_tip(true, cx), self.nav_tip(false, cx)),

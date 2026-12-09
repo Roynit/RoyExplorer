@@ -48,6 +48,8 @@ pub(super) struct Pages {
     pub(super) homes: Vec<super::home_page::HomeView>,
     /// Open What's new page.
     pub(super) whats_new: Option<super::whats_new_page::WhatsNewView>,
+    /// Open Storage page.
+    pub(super) storage: Option<super::storage_page::StorageView>,
     /// Open welcome page (`welcome.rs`).
     pub(super) welcome: Option<super::welcome::WelcomeView>,
     /// The note after a first run's Get started, saying where the welcome page is found again.
@@ -65,6 +67,7 @@ pub(super) enum PageKind {
     Recycle,
     Home,
     WhatsNew,
+    Storage,
     Welcome,
 }
 
@@ -75,6 +78,7 @@ impl PageKind {
             Self::Recycle => rust_i18n::t!("recycle.title"),
             Self::Home => rust_i18n::t!("home.title"),
             Self::WhatsNew => rust_i18n::t!("whats_new.title"),
+            Self::Storage => rust_i18n::t!("storage.title"),
             Self::Welcome => rust_i18n::t!("onboarding.welcome"),
         };
         title.into_owned()
@@ -86,6 +90,7 @@ impl PageKind {
             Self::Recycle => Icon::Trash,
             Self::Home => Icon::KfHome,
             Self::WhatsNew => Icon::Bolt,
+            Self::Storage => Icon::Drive,
             Self::Welcome => Icon::Explorer,
         }
     }
@@ -106,6 +111,9 @@ impl Pages {
         }
         if self.whats_new.as_ref().is_some_and(|p| owns(&p.owner)) {
             return Some(PageKind::WhatsNew);
+        }
+        if self.storage.as_ref().is_some_and(|p| owns(&p.owner)) {
+            return Some(PageKind::Storage);
         }
         if self.welcome.as_ref().is_some_and(|p| owns(&p.owner)) {
             return Some(PageKind::Welcome);
@@ -134,6 +142,9 @@ impl Pages {
         {
             self.whats_new = None;
         }
+        if self.storage.as_ref().is_some_and(|p| p.owner.view == view) {
+            self.storage = None;
+        }
         if self.welcome.as_ref().is_some_and(|p| p.owner.view == view) {
             self.welcome = None;
         }
@@ -147,6 +158,7 @@ impl Pages {
             self.settings.as_mut().map(|p| &mut p.owner),
             self.recycle.as_mut().map(|p| &mut p.owner),
             self.whats_new.as_mut().map(|p| &mut p.owner),
+            self.storage.as_mut().map(|p| &mut p.owner),
             self.welcome.as_mut().map(|p| &mut p.owner),
         ];
         let mut covered = false;
@@ -332,6 +344,8 @@ impl Workspace {
             self.pages.recycle.take().map(|p| p.owner)
         } else if self.whats_new_open() {
             self.pages.whats_new.take().map(|p| p.owner)
+        } else if self.storage_open() {
+            self.pages.storage.take().map(|p| p.owner)
         } else if self.welcome_open() {
             self.pages.welcome.take().map(|p| p.owner)
         } else {
@@ -345,6 +359,7 @@ impl Workspace {
             || self.settings_open()
             || self.recycle_open()
             || self.whats_new_open()
+            || self.storage_open()
             || self.welcome_open()
     }
 
@@ -389,6 +404,9 @@ impl Workspace {
         }
         if self.whats_new_open() {
             return self.whats_new_focus(cx);
+        }
+        if self.storage_open() {
+            return self.storage_focus(cx);
         }
         if self.welcome_open() {
             return self.welcome_focus(cx);
@@ -446,14 +464,14 @@ impl Workspace {
                 PageKind::Home => self.open_home_fresh(true, true, window, cx),
                 PageKind::Settings => self.open_settings(&super::OpenSettings, window, cx),
                 PageKind::Recycle => self.open_recycle(true, window, cx),
-                PageKind::WhatsNew | PageKind::Welcome => {}
+                PageKind::WhatsNew | PageKind::Storage | PageKind::Welcome => {}
             }
             return;
         }
         let existing = match kind {
             PageKind::Settings => self.pages.settings.as_ref().map(|p| &p.owner),
             PageKind::Recycle => self.pages.recycle.as_ref().map(|p| &p.owner),
-            PageKind::Home | PageKind::WhatsNew | PageKind::Welcome => None,
+            PageKind::Home | PageKind::WhatsNew | PageKind::Storage | PageKind::Welcome => None,
         };
         if let Some(ix) = existing.and_then(|owner| self.tab_of(owner)) {
             self.flash_tab(ix, cx);
@@ -466,7 +484,7 @@ impl Workspace {
             PageKind::Home => self.open_home_fresh(true, true, window, cx),
             PageKind::Settings => self.open_settings(&super::OpenSettings, window, cx),
             PageKind::Recycle => self.open_recycle(true, window, cx),
-            PageKind::WhatsNew | PageKind::Welcome => return,
+            PageKind::WhatsNew | PageKind::Storage | PageKind::Welcome => return,
         }
         // The page took the tab it opened as the active one: the tab that was shown comes back.
         if let Some(ix) = self.tabs.iter().position(|t| t.id == back) {
@@ -537,6 +555,7 @@ impl Workspace {
                     || self.settings_open()
                     || self.recycle_open()
                     || self.whats_new_open()
+                    || self.storage_open()
                     || self.welcome_open()
             })
             .map(|(title, _)| title);

@@ -505,6 +505,7 @@ impl Sidebar {
         };
         if props.settings_open
             || props.whats_new_open
+            || props.storage_open
             || props.welcome_open
             || ((props.recycle_open || props.home_open) && !can_back)
         {

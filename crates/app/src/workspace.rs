@@ -54,6 +54,7 @@ mod shelf_view;
 mod sidebar;
 mod sidebar_edge;
 pub(crate) mod sidebar_keys;
+mod storage_page;
 mod tab_rename;
 mod tabdrag;
 mod tabghost;
@@ -78,6 +79,7 @@ pub(crate) use settings_panel::{OpenSettings, flyout_switch};
 pub(crate) use sidebar::{
     DraggedPin, leave_drive_everywhere, reload_places_everywhere, reload_remote_everywhere,
 };
+pub(crate) use storage_page::OpenStorage;
 pub(crate) use tabmove::MovedTab;
 // Tests check that tooltips stay hidden while a menu is open.
 #[cfg(test)]
@@ -167,7 +169,13 @@ pub(crate) fn bind_keys(cx: &mut App) {
     menuprefs::bind_keys(cx);
     // The folder keys also work on the pages that cover a tab (Home, Settings, the Recycle Bin,
     // What's new), which step aside for the folder under them (#77).
-    for page in ["HomePage", "SettingsPage", "RecycleBin", "WhatsNewPage"] {
+    for page in [
+        "HomePage",
+        "SettingsPage",
+        "RecycleBin",
+        "WhatsNewPage",
+        "StoragePage",
+    ] {
         let page = Some(page);
         cx.bind_keys([
             KeyBinding::new("alt-left", crate::explorer::GoBack, page),

@@ -2577,3 +2577,225 @@ layout.shown_done:
   ru: "«%{name}» показано"
   fr: "%{name} affiché"
   ko: "%{name}을(를) 표시했습니다"
+
+# ─── Storage page
+cmd.open_storage:
+  en: Storage
+  zh-TW: 儲存空間
+  zh-CN: 存储空间
+  de: Speicher
+  es: Almacenamiento
+  pt-BR: Armazenamento
+  ja: ストレージ
+  ru: "Хранилище"
+  fr: "Stockage"
+  ko: "저장 공간"
+storage.title:
+  en: Storage
+  zh-TW: 儲存空間
+  zh-CN: 存储空间
+  de: Speicher
+  es: Almacenamiento
+  pt-BR: Armazenamento
+  ja: ストレージ
+  ru: "Хранилище"
+  fr: "Stockage"
+  ko: "저장 공간"
+storage.subtitle:
+  en: Where your drive's space went. Nothing is deleted from this page.
+  zh-TW: 看看磁碟空間用到哪裡去了。此頁面不會刪除任何東西。
+  zh-CN: 看看磁盘空间用到哪里去了。此页面不会删除任何内容。
+  de: Wohin der Speicherplatz Ihres Laufwerks gegangen ist. Auf dieser Seite wird nichts gelöscht.
+  es: Dónde se fue el espacio de tu unidad. En esta página no se elimina nada.
+  pt-BR: Para onde foi o espaço da sua unidade. Nada é excluído nesta página.
+  ja: ドライブの空き容量がどこで使われたかを確認できます。このページでは何も削除されません。
+  ru: "Куда ушло место на диске. На этой странице ничего не удаляется."
+  fr: "Où est passé l'espace de votre lecteur. Rien n'est supprimé depuis cette page."
+  ko: "드라이브 공간이 어디에 쓰였는지 보여 줍니다. 이 페이지에서는 아무것도 삭제되지 않습니다."
+storage.drives:
+  en: Drives
+  zh-TW: 磁碟機
+  zh-CN: 驱动器
+  de: Laufwerke
+  es: Unidades
+  pt-BR: Unidades
+  ja: ドライブ
+  ru: "Диски"
+  fr: "Lecteurs"
+  ko: "드라이브"
+storage.free_of:
+  en: "%{free} free of %{total}"
+  zh-TW: "%{total} 中有 %{free} 可用"
+  zh-CN: "%{total} 中有 %{free} 可用"
+  de: "%{free} frei von %{total}"
+  es: "%{free} libres de %{total}"
+  pt-BR: "%{free} livres de %{total}"
+  ja: "%{total} 中 %{free} が空き"
+  ru: "Свободно %{free} из %{total}"
+  fr: "%{free} libres sur %{total}"
+  ko: "%{total} 중 %{free} 사용 가능"
+storage.biggest:
+  en: "Biggest folders on %{drive}"
+  zh-TW: "%{drive} 上最大的資料夾"
+  zh-CN: "%{drive} 上最大的文件夹"
+  de: "Größte Ordner auf %{drive}"
+  es: "Carpetas más grandes en %{drive}"
+  pt-BR: "Maiores pastas em %{drive}"
+  ja: "%{drive} で大きいフォルダー"
+  ru: "Самые большие папки на %{drive}"
+  fr: "Plus gros dossiers sur %{drive}"
+  ko: "%{drive}에서 가장 큰 폴더"
+storage.scanning:
+  en: Reading the drives…
+  zh-TW: 正在讀取磁碟機…
+  zh-CN: 正在读取驱动器…
+  de: Laufwerke werden gelesen …
+  es: Leyendo las unidades…
+  pt-BR: Lendo as unidades…
+  ja: ドライブを読み取り中…
+  ru: "Чтение дисков…"
+  fr: "Lecture des lecteurs…"
+  ko: "드라이브를 읽는 중…"
+storage.measuring:
+  en: "Measuring… %{size} counted so far"
+  zh-TW: "測量中… 目前已計 %{size}"
+  zh-CN: "测量中… 目前已计 %{size}"
+  de: "Wird gemessen … bisher %{size}"
+  es: "Midiendo… %{size} contados hasta ahora"
+  pt-BR: "Medindo… %{size} contados até agora"
+  ja: "計測中… ここまでで %{size}"
+  ru: "Подсчёт… пока %{size}"
+  fr: "Mesure en cours… %{size} comptés jusqu'ici"
+  ko: "측정 중… 지금까지 %{size}"
+storage.partial:
+  en: Some folders could not be read, so the sizes may be a little low.
+  zh-TW: 有些資料夾無法讀取，所以大小可能略為偏小。
+  zh-CN: 有些文件夹无法读取，所以大小可能略为偏小。
+  de: Einige Ordner konnten nicht gelesen werden, daher können die Größen etwas zu niedrig sein.
+  es: No se pudieron leer algunas carpetas, así que los tamaños pueden ser algo menores.
+  pt-BR: Algumas pastas não puderam ser lidas, então os tamanhos podem estar um pouco menores.
+  ja: 読み取れないフォルダーがあるため、サイズが実際より少し小さい場合があります。
+  ru: "Некоторые папки не удалось прочитать, поэтому размеры могут быть немного занижены."
+  fr: "Certains dossiers n'ont pas pu être lus, les tailles peuvent donc être un peu sous-estimées."
+  ko: "읽을 수 없는 폴더가 있어 크기가 약간 작게 표시될 수 있습니다."
+storage.cleanable:
+  en: Space you can usually free
+  zh-TW: 通常可以釋放的空間
+  zh-CN: 通常可以释放的空间
+  de: Speicher, der sich meist freigeben lässt
+  es: Espacio que normalmente se puede liberar
+  pt-BR: Espaço que geralmente pode ser liberado
+  ja: 通常は解放できる容量
+  ru: "Место, которое обычно можно освободить"
+  fr: "Espace que l'on peut en général libérer"
+  ko: "보통 비울 수 있는 공간"
+storage.cleanable_hint:
+  en: Click a row to open its folder and look before you delete anything.
+  zh-TW: 點選一列即可開啟該資料夾，刪除前請先查看。
+  zh-CN: 点击一行即可打开该文件夹，删除前请先查看。
+  de: Klicken Sie auf eine Zeile, um den Ordner zu öffnen und nachzusehen, bevor Sie etwas löschen.
+  es: Haz clic en una fila para abrir su carpeta y revisar antes de eliminar nada.
+  pt-BR: Clique em uma linha para abrir a pasta e conferir antes de excluir qualquer coisa.
+  ja: 行をクリックするとそのフォルダーが開きます。削除する前に中身を確認してください。
+  ru: "Нажмите на строку, чтобы открыть папку и посмотреть, что в ней, прежде чем что-либо удалять."
+  fr: "Cliquez sur une ligne pour ouvrir son dossier et regarder avant de supprimer quoi que ce soit."
+  ko: "행을 클릭하면 해당 폴더가 열립니다. 삭제하기 전에 내용을 확인하세요."
+storage.c.temp:
+  en: Temporary files
+  zh-TW: 暫存檔
+  zh-CN: 临时文件
+  de: Temporäre Dateien
+  es: Archivos temporales
+  pt-BR: Arquivos temporários
+  ja: 一時ファイル
+  ru: "Временные файлы"
+  fr: "Fichiers temporaires"
+  ko: "임시 파일"
+storage.c.win_temp:
+  en: Windows temporary files
+  zh-TW: Windows 暫存檔
+  zh-CN: Windows 临时文件
+  de: Temporäre Windows-Dateien
+  es: Archivos temporales de Windows
+  pt-BR: Arquivos temporários do Windows
+  ja: Windows の一時ファイル
+  ru: "Временные файлы Windows"
+  fr: "Fichiers temporaires de Windows"
+  ko: "Windows 임시 파일"
+storage.c.win_update:
+  en: Windows Update downloads
+  zh-TW: Windows Update 下載
+  zh-CN: Windows 更新下载
+  de: Windows-Update-Downloads
+  es: Descargas de Windows Update
+  pt-BR: Downloads do Windows Update
+  ja: Windows Update のダウンロード
+  ru: "Загрузки Центра обновления Windows"
+  fr: "Téléchargements Windows Update"
+  ko: "Windows 업데이트 다운로드"
+storage.c.crash:
+  en: Crash dumps
+  zh-TW: 當機傾印檔
+  zh-CN: 崩溃转储文件
+  de: Absturzabbilder
+  es: Volcados de errores
+  pt-BR: Despejos de falhas
+  ja: クラッシュ ダンプ
+  ru: "Дампы сбоев"
+  fr: "Vidages sur incident"
+  ko: "크래시 덤프"
+storage.c.chrome:
+  en: Chrome cache
+  zh-TW: Chrome 快取
+  zh-CN: Chrome 缓存
+  de: Chrome-Cache
+  es: Caché de Chrome
+  pt-BR: Cache do Chrome
+  ja: Chrome のキャッシュ
+  ru: "Кэш Chrome"
+  fr: "Cache de Chrome"
+  ko: "Chrome 캐시"
+storage.c.edge:
+  en: Edge cache
+  zh-TW: Edge 快取
+  zh-CN: Edge 缓存
+  de: Edge-Cache
+  es: Caché de Edge
+  pt-BR: Cache do Edge
+  ja: Edge のキャッシュ
+  ru: "Кэш Edge"
+  fr: "Cache d'Edge"
+  ko: "Edge 캐시"
+storage.c.npm:
+  en: npm cache
+  zh-TW: npm 快取
+  zh-CN: npm 缓存
+  de: npm-Cache
+  es: Caché de npm
+  pt-BR: Cache do npm
+  ja: npm のキャッシュ
+  ru: "Кэш npm"
+  fr: "Cache npm"
+  ko: "npm 캐시"
+storage.c.pip:
+  en: pip cache
+  zh-TW: pip 快取
+  zh-CN: pip 缓存
+  de: pip-Cache
+  es: Caché de pip
+  pt-BR: Cache do pip
+  ja: pip のキャッシュ
+  ru: "Кэш pip"
+  fr: "Cache pip"
+  ko: "pip 캐시"
+storage.c.nuget:
+  en: NuGet packages
+  zh-TW: NuGet 套件
+  zh-CN: NuGet 包
+  de: NuGet-Pakete
+  es: Paquetes de NuGet
+  pt-BR: Pacotes do NuGet
+  ja: NuGet パッケージ
+  ru: "Пакеты NuGet"
+  fr: "Paquets NuGet"
+  ko: "NuGet 패키지"

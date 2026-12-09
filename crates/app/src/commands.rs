@@ -30,6 +30,7 @@ const EXPLORER_PAGES: &[&str] = &[
     "SettingsPage",
     "RecycleBin",
     "WhatsNewPage",
+    "StoragePage",
 ];
 const LIST: &[&str] = &["FileList"];
 /// Where Tab walks the window's stops (`workspace/sidebar_keys.rs`).
@@ -214,6 +215,7 @@ pub(crate) static COMMANDS: &[Command] = &[
         ["ctrl-,"],
         crate::workspace::OpenSettings
     ),
+    command!("open_storage", WORKSPACE, [], crate::workspace::OpenStorage),
     command!(
         "open_setup_guide",
         WORKSPACE,

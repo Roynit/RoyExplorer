@@ -64,6 +64,7 @@ impl Render for Workspace {
         self.home_sync_favorite_images(window, cx);
         self.sync_history_pages(cx);
         self.whats_new_follow_navigation(cx);
+        self.storage_follow_navigation(cx);
         self.welcome_follow_navigation(cx);
         // Once the pages followed the navigation: what the tab shows now is settled.
         self.keys_follow_content(window, cx);
@@ -137,6 +138,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::open_command_palette))
             .on_action(cx.listener(Self::open_settings))
+            .on_action(cx.listener(Self::open_storage))
             .on_action(cx.listener(Self::close_active))
             .on_action(cx.listener(Self::reopen_closed_tab))
             .on_action(cx.listener(Self::next_tab))
@@ -380,7 +382,9 @@ impl Workspace {
                 None => match self.render_home_page(window, cx) {
                     Some(page) => page,
                     None => {
-                        if let Some(page) = self.render_whats_new_page(window, cx) {
+                        if let Some(page) = self.render_storage_page(window, cx) {
+                            page
+                        } else if let Some(page) = self.render_whats_new_page(window, cx) {
                             page
                         } else if let Some(page) = self.render_welcome_page(window, cx) {
                             page
