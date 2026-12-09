@@ -620,7 +620,7 @@ impl Explorer {
         if self.hold_open_for_rename(&path, is_dir) {
             return;
         }
-        if is_dir {
+        if is_dir || royexplorer_core::archive_fs::opens_as_folder(&path) {
             self.navigate(path, NavKind::New, cx);
         } else {
             self.open_file(path, cx);
@@ -635,6 +635,7 @@ impl Explorer {
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
         // Opened files rank first among same-name results in "This PC" search.
         crate::search_history::SearchHistory::record(&path, false, cx);
+        let fs = Arc::clone(&self.services.fs);
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         let shortcut = path
@@ -642,6 +643,8 @@ impl Explorer {
             .is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
         let sort = self.sort;
         spawn_thread("shell-open", move || {
+            // A file inside an archive: taken out first, so the program has a file to open.
+            let path = fs.materialize(&path).ok().flatten().unwrap_or(path);
             if shortcut && let Some((target, true)) = shell.shortcut_target(&path) {
                 let _ = tx.send(AppEvent::OpenFolder(target));
                 return;

@@ -1,0 +1,413 @@
+//! Archives as folders. `C:\data\photos.zip` lists like a folder, and `C:\data\photos.zip\2024\a.jpg`
+//! is a file in it, for everything that reads through [`Fs`]: the file list, the path bar, the
+//! preview. The archive is only read, never changed, and its entries are not files of the disk,
+//! so what needs a real path (opening with another program) asks [`Fs::materialize`] first.
+//!
+//! zip, 7z and tar (with gz, xz, bzip2 and zstd) are browsed this way; RAR is read by Windows'
+//! own reader, which can't serve single files, so it stays a file.
+
+use std::collections::{BTreeMap, HashMap};
+use std::io;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use parking_lot::Mutex;
+use rust_i18n::t;
+
+use crate::archive::{ArchiveKind, EntryCap, EntryRead, archive_kind};
+use crate::entry::{Entry, EntryKind};
+use crate::fs::{ChangeCallback, DirIter, Fs, ReadSeek, WatchCallback};
+
+/// Items of one archive listed at most; a bigger archive shows what fits.
+const MAX_ITEMS: usize = 500_000;
+/// Archives whose listings are kept.
+const KEPT: usize = 8;
+
+/// One path inside an archive: a file, or a folder (made up by the paths below it too).
+type Items = BTreeMap<String, (bool, u64)>;
+
+struct Contents {
+    /// Size and time of the archive file when it was listed: another means list it again.
+    stamp: (u64, Option<SystemTime>),
+    items: Items,
+}
+
+impl Contents {
+    /// The names directly in `dir` (`""` is the top), with whether each is a folder and its size.
+    fn children(&self, dir: &str) -> Vec<(&str, bool, u64)> {
+        let prefix = if dir.is_empty() {
+            String::new()
+        } else {
+            format!("{dir}/")
+        };
+        self.items
+            .range(prefix.clone()..)
+            .take_while(|(k, _)| k.starts_with(&prefix))
+            .filter_map(|(k, &(is_dir, size))| {
+                let rest = &k[prefix.len()..];
+                (!rest.is_empty() && !rest.contains('/')).then_some((rest, is_dir, size))
+            })
+            .collect()
+    }
+}
+
+/// Whether a file of this name is opened as a folder: the file is on the disk (not inside another
+/// archive, not on a server) and is one of the formats this module reads.
+pub fn opens_as_folder(path: &Path) -> bool {
+    let named = |p: &Path| {
+        p.file_name()
+            .and_then(|n| archive_kind(&n.to_string_lossy()))
+            .is_some_and(|k| !k.needs_path())
+    };
+    named(path) && !crate::remote::is_remote(path) && !path.ancestors().skip(1).any(named)
+}
+
+/// Where a path points into an archive.
+struct Inside {
+    archive: PathBuf,
+    kind: ArchiveKind,
+    /// `/`-separated, empty for the archive itself.
+    path: String,
+}
+
+/// `inner` with the archives in its paths opened as folders.
+pub struct ArchiveFs {
+    inner: Arc<dyn Fs>,
+    kept: Mutex<HashMap<PathBuf, Arc<Contents>>>,
+}
+
+impl ArchiveFs {
+    /// Opens the archives of `inner`'s paths as folders.
+    pub fn new(inner: Arc<dyn Fs>) -> Self {
+        Self {
+            inner,
+            kept: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The archive file `path` is, or is in; `None` for a path of the disk. Only a part of the
+    /// path that is named like an archive and is a file costs a look at the disk.
+    fn split(&self, path: &Path) -> Option<Inside> {
+        if crate::remote::is_remote(path) {
+            return None;
+        }
+        let comps: Vec<Component<'_>> = path.components().collect();
+        let mut seen = PathBuf::new();
+        for (i, comp) in comps.iter().enumerate() {
+            seen.push(comp);
+            let Component::Normal(name) = comp else {
+                continue;
+            };
+            let Some(kind) = archive_kind(&name.to_string_lossy()).filter(|k| !k.needs_path())
+            else {
+                continue;
+            };
+            if self
+                .inner
+                .stat(&seen)
+                .is_ok_and(|e| matches!(e.kind, EntryKind::File))
+            {
+                let inside: Vec<_> = comps[i + 1..]
+                    .iter()
+                    .map(|c| c.as_os_str().to_string_lossy())
+                    .collect();
+                return Some(Inside {
+                    archive: seen,
+                    kind,
+                    path: inside.join("/"),
+                });
+            }
+        }
+        None
+    }
+
+    fn contents(&self, at: &Inside) -> io::Result<Arc<Contents>> {
+        let meta = std::fs::metadata(&at.archive)?;
+        let stamp = (meta.len(), meta.modified().ok());
+        let cached = self.kept.lock().get(&at.archive).cloned();
+        if let Some(kept) = cached.filter(|k| k.stamp == stamp) {
+            return Ok(kept);
+        }
+        let listing = crate::archive::list_path(at.kind, &at.archive, MAX_ITEMS, &|raw| {
+            String::from_utf8_lossy(raw).into_owned()
+        })
+        .map_err(|e| io::Error::other(e.to_string()))?;
+        let mut items = Items::new();
+        for item in listing.items {
+            let safe = !item.path.is_empty()
+                && !item.path.starts_with('/')
+                && item.path.split('/').all(|p| !matches!(p, "" | "." | ".."));
+            if !safe {
+                continue;
+            }
+            let mut folder = String::new();
+            for part in item.path.split('/').take(item.path.matches('/').count()) {
+                if !folder.is_empty() {
+                    folder.push('/');
+                }
+                folder.push_str(part);
+                items.entry(folder.clone()).or_insert((true, 0));
+            }
+            items.insert(item.path, (item.is_dir, item.size));
+        }
+        let contents = Arc::new(Contents { stamp, items });
+        let mut kept = self.kept.lock();
+        if kept.len() >= KEPT {
+            kept.clear();
+        }
+        kept.insert(at.archive.clone(), Arc::clone(&contents));
+        Ok(contents)
+    }
+
+    fn entry_of(name: &str, is_dir: bool, size: u64) -> Entry {
+        let kind = if is_dir {
+            EntryKind::Dir
+        } else {
+            EntryKind::File
+        };
+        Entry::new(name, kind, size, None, 0)
+    }
+
+    /// Writes the file at `at` to `sink`.
+    fn read_into(at: &Inside, sink: &mut Vec<u8>, cap: EntryCap) -> io::Result<()> {
+        let read = crate::archive::read_entry(
+            at.kind,
+            &at.archive,
+            &at.path,
+            &|raw| String::from_utf8_lossy(raw).into_owned(),
+            sink,
+            cap,
+        )
+        .map_err(|e| io::Error::other(e.to_string()))?;
+        match read {
+            EntryRead::Done => Ok(()),
+            EntryRead::TooLarge => Err(io::Error::other(t!("io.too_large").into_owned())),
+            EntryRead::Missing => Err(io::Error::from(io::ErrorKind::NotFound)),
+        }
+    }
+}
+
+fn unsupported() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Unsupported,
+        "not available inside an archive",
+    )
+}
+
+impl Fs for ArchiveFs {
+    fn read_dir(&self, path: &Path) -> io::Result<DirIter> {
+        let Some(at) = self.split(path) else {
+            return self.inner.read_dir(path);
+        };
+        let contents = self.contents(&at)?;
+        if !at.path.is_empty() && !contents.items.get(&at.path).is_some_and(|&(dir, _)| dir) {
+            return Err(io::Error::from(io::ErrorKind::NotFound));
+        }
+        let entries: Vec<_> = contents
+            .children(&at.path)
+            .into_iter()
+            .map(|(name, is_dir, size)| Ok(Self::entry_of(name, is_dir, size)))
+            .collect();
+        Ok(Box::new(entries.into_iter()))
+    }
+
+    fn stat(&self, path: &Path) -> io::Result<Entry> {
+        match self.split(path) {
+            // The archive file itself is a file where its folder lists it.
+            Some(at) if !at.path.is_empty() => {
+                let &(is_dir, size) = self
+                    .contents(&at)?
+                    .items
+                    .get(&at.path)
+                    .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+                let name = at.path.rsplit('/').next().unwrap_or_default();
+                Ok(Self::entry_of(name, is_dir, size))
+            }
+            _ => self.inner.stat(path),
+        }
+    }
+
+    fn listed_name(&self, path: &Path) -> Option<String> {
+        match self.split(path) {
+            Some(at) if !at.path.is_empty() => None,
+            _ => self.inner.listed_name(path),
+        }
+    }
+
+    fn watch(&self, path: &Path, on_event: WatchCallback) -> io::Result<Box<dyn Send>> {
+        if self.split(path).is_some() {
+            return Err(unsupported());
+        }
+        self.inner.watch(path, on_event)
+    }
+
+    fn watch_tree(&self, path: &Path, on_event: WatchCallback) -> io::Result<Box<dyn Send>> {
+        if self.split(path).is_some() {
+            return Err(unsupported());
+        }
+        self.inner.watch_tree(path, on_event)
+    }
+
+    fn watch_changes(&self, path: &Path, on_change: ChangeCallback) -> io::Result<Box<dyn Send>> {
+        if self.split(path).is_some() {
+            return Err(unsupported());
+        }
+        self.inner.watch_changes(path, on_change)
+    }
+
+    fn read(&self, path: &Path, max_len: u64) -> io::Result<Vec<u8>> {
+        match self.split(path) {
+            Some(at) if !at.path.is_empty() => {
+                let mut bytes = Vec::new();
+                Self::read_into(&at, &mut bytes, EntryCap::Whole(max_len))?;
+                Ok(bytes)
+            }
+            _ => self.inner.read(path, max_len),
+        }
+    }
+
+    fn read_head(&self, path: &Path, len: u64) -> io::Result<Vec<u8>> {
+        match self.split(path) {
+            Some(at) if !at.path.is_empty() => {
+                let mut bytes = Vec::new();
+                Self::read_into(&at, &mut bytes, EntryCap::Head(len))?;
+                Ok(bytes)
+            }
+            _ => self.inner.read_head(path, len),
+        }
+    }
+
+    fn read_link(&self, path: &Path) -> io::Result<PathBuf> {
+        if self.split(path).is_some_and(|at| !at.path.is_empty()) {
+            return Err(unsupported());
+        }
+        self.inner.read_link(path)
+    }
+
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
+        if self.split(path).is_some_and(|at| !at.path.is_empty()) {
+            // 64 MB, as the default for files that aren't read in place.
+            let bytes = self.read(path, 64 * 1024 * 1024)?;
+            return Ok(Box::new(io::Cursor::new(bytes)));
+        }
+        self.inner.open(path)
+    }
+
+    fn open_sequential(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
+        if self.split(path).is_some_and(|at| !at.path.is_empty()) {
+            return self.open(path);
+        }
+        self.inner.open_sequential(path)
+    }
+
+    fn scan_sizes(&self, dir: &Path, each: &mut dyn FnMut(crate::fs::SizeItem)) -> io::Result<()> {
+        if self.split(dir).is_some() {
+            return Err(unsupported());
+        }
+        self.inner.scan_sizes(dir, each)
+    }
+
+    fn materialize(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+        let Some(at) = self.split(path).filter(|at| !at.path.is_empty()) else {
+            return Ok(None);
+        };
+        let stamp = std::fs::metadata(&at.archive)?;
+        let key = crate::hash::fnv1a(
+            format!(
+                "{}|{}|{:?}",
+                at.archive.display(),
+                stamp.len(),
+                stamp.modified().ok()
+            )
+            .as_bytes(),
+        );
+        let name = at.path.rsplit('/').next().unwrap_or("file");
+        let dir = std::env::temp_dir()
+            .join("RoyExplorer-archives")
+            .join(format!("{key:016x}"))
+            .join(at.path.rsplit_once('/').map_or("", |(parent, _)| parent));
+        std::fs::create_dir_all(&dir)?;
+        let target = dir.join(name);
+        // Extracted before and still there (maybe open in a program): used as it is.
+        if target.is_file() {
+            return Ok(Some(target));
+        }
+        let mut file = std::fs::File::create(&target)?;
+        let read = crate::archive::read_entry(
+            at.kind,
+            &at.archive,
+            &at.path,
+            &|raw| String::from_utf8_lossy(raw).into_owned(),
+            &mut file,
+            EntryCap::All,
+        )
+        .map_err(|e| io::Error::other(e.to_string()));
+        drop(file);
+        match read {
+            Ok(EntryRead::Done) => Ok(Some(target)),
+            Ok(_) => {
+                let _ = std::fs::remove_file(&target);
+                Err(io::Error::from(io::ErrorKind::NotFound))
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&target);
+                Err(e)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fs::RealFs;
+
+    fn names(fs: &ArchiveFs, path: &Path) -> Vec<String> {
+        fs.read_dir(path)
+            .unwrap()
+            .map(|e| e.unwrap().name.to_string())
+            .collect()
+    }
+
+    #[test]
+    fn an_archive_lists_reads_and_materializes_like_a_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, bytes) in [
+            (
+                "a.tar.xz",
+                &include_bytes!("archive/fixtures/hello.tar.xz")[..],
+            ),
+            (
+                "b.tar.bz2",
+                &include_bytes!("archive/fixtures/hello.tar.bz2")[..],
+            ),
+            (
+                "c.tar.zst",
+                &include_bytes!("archive/fixtures/hello.tar.zst")[..],
+            ),
+        ] {
+            std::fs::write(dir.path().join(name), bytes).unwrap();
+            let fs = ArchiveFs::new(Arc::new(RealFs));
+            let archive = dir.path().join(name);
+            assert_eq!(names(&fs, &archive), ["dir"], "{name}");
+            let folder = archive.join("dir");
+            assert_eq!(names(&fs, &folder), ["greeting.txt"], "{name}");
+            assert!(fs.stat(&folder).unwrap().is_dir_like());
+            let file = folder.join("greeting.txt");
+            let entry = fs.stat(&file).unwrap();
+            assert!(!entry.is_dir_like());
+            assert_eq!(entry.size, 14);
+            assert_eq!(fs.read(&file, 1000).unwrap(), b"hello from xz\n");
+            assert_eq!(fs.read_head(&file, 5).unwrap(), b"hello");
+            assert!(fs.read(&file, 3).is_err());
+            assert!(fs.read_dir(&archive.join("nothing")).is_err());
+            let real = fs.materialize(&file).unwrap().unwrap();
+            assert_eq!(std::fs::read(real).unwrap(), b"hello from xz\n");
+            // The archive stays a file where its folder lists it, and ordinary paths are untouched.
+            assert!(!fs.stat(&archive).unwrap().is_dir_like());
+            assert!(fs.materialize(&archive).unwrap().is_none());
+            assert!(names(&fs, dir.path()).contains(&name.to_owned()));
+        }
+    }
+}

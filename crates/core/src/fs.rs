@@ -173,6 +173,13 @@ pub trait Fs: Send + Sync + 'static {
     fn watch_tree(&self, path: &Path, on_event: WatchCallback) -> io::Result<Box<dyn Send>> {
         self.watch(path, on_event)
     }
+    /// A path of a real file for something that only this file system lists (a file inside an
+    /// archive, [`crate::archive_fs`]), made on the disk when it isn't yet, so another program can
+    /// open it. `None` when `path` already is one.
+    fn materialize(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+        let _ = path;
+        Ok(None)
+    }
 }
 
 thread_local! {

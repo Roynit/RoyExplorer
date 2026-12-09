@@ -1164,6 +1164,142 @@ fn list_tar(
     Ok(listing)
 }
 
+/// How much of one entry [`read_entry`] hands over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryCap {
+    /// All of it.
+    All,
+    /// All of it, but nothing when it is bigger than this.
+    Whole(u64),
+    /// Its first bytes.
+    Head(u64),
+}
+
+/// What [`read_entry`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryRead {
+    /// The archive has no such file.
+    Missing,
+    /// The file is bigger than [`EntryCap::Whole`] allows; nothing was written.
+    TooLarge,
+    /// Written to the sink.
+    Done,
+}
+
+fn pipe_entry(
+    data: &mut dyn Read,
+    size: u64,
+    sink: &mut dyn io::Write,
+    cap: EntryCap,
+) -> io::Result<EntryRead> {
+    match cap {
+        EntryCap::All => io::copy(data, sink)?,
+        EntryCap::Whole(max) if size > max => return Ok(EntryRead::TooLarge),
+        EntryCap::Whole(max) => io::copy(&mut data.take(max), sink)?,
+        EntryCap::Head(n) => io::copy(&mut data.take(n), sink)?,
+    };
+    Ok(EntryRead::Done)
+}
+
+/// Writes the file named `wanted` (a path as [`list`] gives it) of an archive to `sink`, without
+/// extracting the rest. A zip is seeked to it; a tar or a solid 7z is decoded up to it.
+pub fn read_entry(
+    kind: ArchiveKind,
+    archive: &Path,
+    wanted: &str,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+    sink: &mut dyn io::Write,
+    cap: EntryCap,
+) -> Result<EntryRead, ArchiveError> {
+    crate::fs::debug_assert_not_ui_thread("read_entry", archive);
+    let file = File::open(archive).map_err(|source| ArchiveError::Open {
+        path: archive.to_path_buf(),
+        source,
+    })?;
+    match kind {
+        ArchiveKind::Zip => {
+            let mut zip = zip::ZipArchive::new(BufReader::new(Source::open(file, archive, kind)?))
+                .map_err(|source| ArchiveError::NotZip { source })?;
+            for i in 0..zip.len() {
+                let hit = {
+                    let entry = zip
+                        .by_index_data(i)
+                        .map_err(|source| ArchiveError::CorruptZip { source })?;
+                    let hit =
+                        !entry.is_dir() && display_name(entry.name_raw(), decode_legacy) == wanted;
+                    if hit && entry.encrypted() {
+                        return Err(ArchiveError::Encrypted);
+                    }
+                    hit
+                };
+                if hit {
+                    let mut entry = zip
+                        .by_index(i)
+                        .map_err(|source| ArchiveError::CorruptZip { source })?;
+                    let size = entry.size();
+                    return pipe_entry(&mut entry, size, sink, cap).map_err(|source| {
+                        ArchiveError::Read {
+                            path: PathBuf::from(wanted),
+                            source,
+                        }
+                    });
+                }
+            }
+            Ok(EntryRead::Missing)
+        }
+        ArchiveKind::SevenZip => sevenz::read_entry(
+            Source::open(file, archive, kind)?,
+            wanted,
+            decode_legacy,
+            sink,
+            cap,
+        ),
+        ArchiveKind::Tar => tar_entry(BufReader::new(file), wanted, decode_legacy, sink, cap),
+        ArchiveKind::TarGz => tar_entry(
+            flate2::read::GzDecoder::new(BufReader::new(file)),
+            wanted,
+            decode_legacy,
+            sink,
+            cap,
+        ),
+        ArchiveKind::TarXz | ArchiveKind::TarBz2 | ArchiveKind::TarZst => tar_entry(
+            tar_decoder(kind, BufReader::new(file))?,
+            wanted,
+            decode_legacy,
+            sink,
+            cap,
+        ),
+        ArchiveKind::Rar => Err(ArchiveError::NeedsFile {
+            format: kind.label(),
+        }),
+    }
+}
+
+fn tar_entry(
+    reader: impl Read,
+    wanted: &str,
+    decode_legacy: &dyn Fn(&[u8]) -> String,
+    sink: &mut dyn io::Write,
+    cap: EntryCap,
+) -> Result<EntryRead, ArchiveError> {
+    let mut archive = tar::Archive::new(reader);
+    let entries = archive
+        .entries()
+        .map_err(|source| ArchiveError::NotTar { source })?;
+    for entry in entries {
+        let mut entry = entry.map_err(|source| ArchiveError::CorruptTar { source })?;
+        if entry.header().entry_type() != tar::EntryType::Regular
+            || display_name(&entry.path_bytes(), decode_legacy) != wanted
+        {
+            continue;
+        }
+        let size = entry.header().size().unwrap_or(0);
+        return pipe_entry(&mut entry, size, sink, cap)
+            .map_err(|source| ArchiveError::CorruptTar { source });
+    }
+    Ok(EntryRead::Missing)
+}
+
 /// Turns a name inside an archive into a safe relative path; `None` if unsafe.
 pub fn safe_relative_path(raw: &[u8], decode_legacy: &dyn Fn(&[u8]) -> String) -> Option<PathBuf> {
     let name = match std::str::from_utf8(raw) {

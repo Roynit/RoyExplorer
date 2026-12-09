@@ -518,10 +518,9 @@ fn app_main(mut args: Args) {
         follow_api_changes(&store, cx);
         let remotes = remote_shell::start(&store, cx);
         let services = Services {
-            fs: Arc::new(royexplorer_remote::RoutingFs::new(
-                Arc::new(RealFs),
-                Arc::clone(&remotes),
-            )),
+            fs: Arc::new(royexplorer_core::archive_fs::ArchiveFs::new(Arc::new(
+                royexplorer_remote::RoutingFs::new(Arc::new(RealFs), Arc::clone(&remotes)),
+            ))),
             shell: Arc::new(remote_shell::RemoteShell::new(
                 Arc::new(SystemShell),
                 Arc::clone(&remotes),
