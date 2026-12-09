@@ -16,6 +16,7 @@ use rust_i18n::t;
 use super::Workspace;
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
+use crate::components::{Button, ButtonVariant};
 use crate::shell::{PlaceKind, Shell};
 use crate::theme;
 use royexplorer_core::dirsize;
@@ -86,6 +87,8 @@ pub(crate) enum StorageEvent {
     Close,
     /// Show this folder in the tab under the page.
     Open(PathBuf),
+    /// Delete what is in this folder, once the user confirms.
+    Clean(PathBuf),
 }
 
 pub(crate) struct StoragePage {
@@ -171,15 +174,6 @@ impl StoragePage {
                 }
             });
         }
-        for (i, (_, path)) in cleanable_at.into_iter().enumerate() {
-            let (tx, quit) = (tx.clone(), Arc::clone(&quit));
-            crate::explorer::spawn_thread("storage-cleanable", move || {
-                let bytes = dirsize::dir_size(&RealFs, &path, &quit).map_or(0, |s| s.bytes);
-                if !quit.load(Ordering::Relaxed) {
-                    let _ = tx.send(Found::Cleanable(i, bytes));
-                }
-            });
-        }
         let page = Self {
             drives: None,
             picked: 0,
@@ -192,8 +186,22 @@ impl StoragePage {
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
         };
+        page.measure_cleanable();
         Self::listen(rx, cx);
         page
+    }
+
+    /// Measures every folder of the cleanable list again, each on a thread of its own.
+    fn measure_cleanable(&self) {
+        for (i, c) in self.cleanable.iter().enumerate() {
+            let (tx, quit, path) = (self.tx.clone(), Arc::clone(&self.quit), c.path.clone());
+            crate::explorer::spawn_thread("storage-cleanable", move || {
+                let bytes = dirsize::dir_size(&RealFs, &path, &quit).map_or(0, |s| s.bytes);
+                if !quit.load(Ordering::Relaxed) {
+                    let _ = tx.send(Found::Cleanable(i, bytes));
+                }
+            });
+        }
     }
 
     /// Applies what the background threads find as it arrives.
@@ -461,6 +469,7 @@ impl Render for StoragePage {
                 .child(note(t!("storage.cleanable_hint").into_owned()));
             for (i, c) in found {
                 let open = c.path.clone();
+                let clean = c.path.clone();
                 page = page.child(
                     div()
                         .id(("storage-clean", i))
@@ -470,11 +479,6 @@ impl Render for StoragePage {
                         .items_center()
                         .gap(theme::s_8())
                         .rounded(theme::r_8())
-                        .cursor_pointer()
-                        .hover(|s| s.bg(theme::wash()))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(StorageEvent::Open(open.clone()));
-                        }))
                         .child(
                             div()
                                 .flex_1()
@@ -494,6 +498,27 @@ impl Render for StoragePage {
                             div()
                                 .text_color(theme::text_muted())
                                 .child(c.bytes.map_or_else(|| "…".to_owned(), format_size)),
+                        )
+                        .child(
+                            Button::new(("storage-open", i), t!("storage.open").into_owned())
+                                .variant(ButtonVariant::Subtle)
+                                .key_stop()
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    cx.emit(StorageEvent::Open(open.clone()));
+                                })),
+                        )
+                        .child(
+                            Button::new(
+                                ("storage-clean-button", i),
+                                t!("storage.clean").into_owned(),
+                            )
+                            .variant(ButtonVariant::DangerOutline)
+                            .key_stop()
+                            .on_click(cx.listener(
+                                move |_, _, _, cx| {
+                                    cx.emit(StorageEvent::Clean(clean.clone()));
+                                },
+                            )),
                         ),
                 );
             }
@@ -586,20 +611,59 @@ impl Workspace {
     ) {
         match event {
             StorageEvent::Close => self.close_storage(window, cx),
-            StorageEvent::Open(path) => {
-                // The folder opens in the tab the page was opened over, and the page goes.
-                if let Some(page) = self.pages.storage.take() {
-                    let view = self.active_view().clone();
-                    let path = path.clone();
-                    view.update(cx, |e, cx| {
-                        e.navigate(path, royexplorer_core::NavKind::New, cx);
-                    });
-                    self.focus_active(window, cx);
-                    drop(page);
-                    cx.notify();
-                }
+            StorageEvent::Open(path) => self.show_folder_from_storage(path, window, cx),
+            StorageEvent::Clean(path) => {
+                // Cleaning shows the folder first: the confirmation belongs to the folder's pane,
+                // which the page covers, and the user should see what is going.
+                self.show_folder_from_storage(path, window, cx);
+                self.delete_contents_of(path.clone(), window, cx);
             }
         }
+    }
+
+    /// The folder opens in the tab the page was opened over, and the page goes.
+    fn show_folder_from_storage(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pages.storage.take().is_none() {
+            return;
+        }
+        let (view, path) = (self.active_view().clone(), path.to_path_buf());
+        view.update(cx, |e, cx| {
+            e.navigate(path, royexplorer_core::NavKind::New, cx);
+        });
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    /// Asks to delete what is in `folder` (the folder stays), as pressing Shift+Delete on all of
+    /// it would: the same confirmation, operation queue and progress, so the user can cancel, and
+    /// files in use are reported by the queue instead of being skipped silently.
+    fn delete_contents_of(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.active_view().clone();
+        let (tx, rx) = flume::bounded(1);
+        crate::explorer::spawn_thread("storage-children", move || {
+            let items: Vec<PathBuf> = std::fs::read_dir(&folder).map_or_else(
+                |_| Vec::new(),
+                |read| read.filter_map(Result::ok).map(|e| e.path()).collect(),
+            );
+            let _ = tx.send(items);
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(items) = rx.recv_async().await else {
+                return;
+            };
+            if items.is_empty() {
+                return;
+            }
+            let _ = this.update_in(cx, |_, window, cx| {
+                view.update(cx, |e, cx| e.delete_dropped(items, false, window, cx));
+            });
+        })
+        .detach();
     }
 
     /// Called before paint: closes the page once its tab is gone or has navigated elsewhere.

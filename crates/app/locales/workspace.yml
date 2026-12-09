@@ -2602,16 +2602,16 @@ storage.title:
   fr: "Stockage"
   ko: "저장 공간"
 storage.subtitle:
-  en: Where your drive's space went. Nothing is deleted from this page.
-  zh-TW: 看看磁碟空間用到哪裡去了。此頁面不會刪除任何東西。
-  zh-CN: 看看磁盘空间用到哪里去了。此页面不会删除任何内容。
-  de: Wohin der Speicherplatz Ihres Laufwerks gegangen ist. Auf dieser Seite wird nichts gelöscht.
-  es: Dónde se fue el espacio de tu unidad. En esta página no se elimina nada.
-  pt-BR: Para onde foi o espaço da sua unidade. Nada é excluído nesta página.
-  ja: ドライブの空き容量がどこで使われたかを確認できます。このページでは何も削除されません。
-  ru: "Куда ушло место на диске. На этой странице ничего не удаляется."
-  fr: "Où est passé l'espace de votre lecteur. Rien n'est supprimé depuis cette page."
-  ko: "드라이브 공간이 어디에 쓰였는지 보여 줍니다. 이 페이지에서는 아무것도 삭제되지 않습니다."
+  en: Where your drive's space went. Nothing is deleted without your confirmation.
+  zh-TW: 看看磁碟空間用到哪裡去了。未經您確認，不會刪除任何東西。
+  zh-CN: 看看磁盘空间用到哪里去了。未经您确认，不会删除任何内容。
+  de: Wohin der Speicherplatz Ihres Laufwerks gegangen ist. Ohne Ihre Bestätigung wird nichts gelöscht.
+  es: Dónde se fue el espacio de tu unidad. No se elimina nada sin tu confirmación.
+  pt-BR: Para onde foi o espaço da sua unidade. Nada é excluído sem a sua confirmação.
+  ja: ドライブの容量がどこで使われたかを確認できます。確認なしに削除されることはありません。
+  ru: "Куда ушло место на диске. Ничего не удаляется без вашего подтверждения."
+  fr: "Où est passé l'espace de votre lecteur. Rien n'est supprimé sans votre confirmation."
+  ko: "드라이브 공간이 어디에 쓰였는지 보여 줍니다. 확인 없이는 아무것도 삭제되지 않습니다."
 storage.drives:
   en: Drives
   zh-TW: 磁碟機
@@ -2690,16 +2690,16 @@ storage.cleanable:
   fr: "Espace que l'on peut en général libérer"
   ko: "보통 비울 수 있는 공간"
 storage.cleanable_hint:
-  en: Click a row to open its folder and look before you delete anything.
-  zh-TW: 點選一列即可開啟該資料夾，刪除前請先查看。
-  zh-CN: 点击一行即可打开该文件夹，删除前请先查看。
-  de: Klicken Sie auf eine Zeile, um den Ordner zu öffnen und nachzusehen, bevor Sie etwas löschen.
-  es: Haz clic en una fila para abrir su carpeta y revisar antes de eliminar nada.
-  pt-BR: Clique em uma linha para abrir a pasta e conferir antes de excluir qualquer coisa.
-  ja: 行をクリックするとそのフォルダーが開きます。削除する前に中身を確認してください。
-  ru: "Нажмите на строку, чтобы открыть папку и посмотреть, что в ней, прежде чем что-либо удалять."
-  fr: "Cliquez sur une ligne pour ouvrir son dossier et regarder avant de supprimer quoi que ce soit."
-  ko: "행을 클릭하면 해당 폴더가 열립니다. 삭제하기 전에 내용을 확인하세요."
+  en: "Open a folder to look inside, or clean it up: you see the files and confirm before anything is deleted."
+  zh-TW: 可開啟資料夾查看內容，或直接清理：刪除前會顯示檔案並請您確認。
+  zh-CN: 可打开文件夹查看内容，或直接清理：删除前会显示文件并请您确认。
+  de: "Öffnen Sie einen Ordner, um hineinzusehen, oder bereinigen Sie ihn: Sie sehen die Dateien und bestätigen, bevor etwas gelöscht wird."
+  es: "Abre una carpeta para ver su contenido o límpiala: verás los archivos y confirmarás antes de eliminar nada."
+  pt-BR: "Abra uma pasta para ver o conteúdo ou limpe-a: você vê os arquivos e confirma antes de excluir qualquer coisa."
+  ja: フォルダーを開いて中身を確認するか、クリーンアップします。削除する前にファイルが表示され、確認が求められます。
+  ru: "Откройте папку, чтобы посмотреть содержимое, или очистите её: вы увидите файлы и подтвердите удаление."
+  fr: "Ouvrez un dossier pour voir son contenu, ou nettoyez-le : vous voyez les fichiers et confirmez avant toute suppression."
+  ko: "폴더를 열어 내용을 확인하거나 정리하세요. 삭제 전에 파일이 표시되고 확인을 거칩니다."
 storage.c.temp:
   en: Temporary files
   zh-TW: 暫存檔
@@ -2799,3 +2799,25 @@ storage.c.nuget:
   ru: "Пакеты NuGet"
   fr: "Paquets NuGet"
   ko: "NuGet 패키지"
+storage.open:
+  en: Open
+  zh-TW: 開啟
+  zh-CN: 打开
+  de: Öffnen
+  es: Abrir
+  pt-BR: Abrir
+  ja: 開く
+  ru: "Открыть"
+  fr: "Ouvrir"
+  ko: "열기"
+storage.clean:
+  en: Clean up
+  zh-TW: 清理
+  zh-CN: 清理
+  de: Bereinigen
+  es: Limpiar
+  pt-BR: Limpar
+  ja: クリーンアップ
+  ru: "Очистить"
+  fr: "Nettoyer"
+  ko: "정리"
