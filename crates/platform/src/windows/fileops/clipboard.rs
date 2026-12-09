@@ -24,7 +24,7 @@ use windows::core::{PCWSTR, w};
 
 use super::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, lazy_clipboard};
 use crate::error::PlatformError;
-use crate::types::{ClipboardData, ClipboardFiles};
+use crate::types::{ClipboardData, ClipboardFiles, PathResolver};
 use crate::windows::long_path;
 
 /// CF_HDROP payload: a DROPFILES header plus a double-NUL-terminated list of wide paths.
@@ -282,7 +282,7 @@ fn set_clipboard_shell(files: &ClipboardFiles) -> Result<(), PlatformError> {
 pub fn set_clipboard_files(files: &ClipboardFiles) -> Result<u32, PlatformError> {
     // Paths and drop effect at once, shell IDs only when a program asks for them: nothing is
     // parsed here, so thousands of files cost no more than a few.
-    match lazy_clipboard::set(files) {
+    match lazy_clipboard::set(files, None) {
         Ok(seq) => return Ok(seq),
         Err(err) => log::info!("clipboard without delayed rendering: {err}"),
     }
@@ -320,6 +320,16 @@ pub fn set_clipboard_files(files: &ClipboardFiles) -> Result<u32, PlatformError>
     }
     // SAFETY: only reads the sequence number.
     Ok(unsafe { GetClipboardSequenceNumber() })
+}
+
+/// Puts files that are not on the disk yet on the clipboard, as copied: `resolve` makes the real
+/// paths when a program pastes (so copying costs nothing), and a paste waits for it. A copy only,
+/// and the files are gone from the clipboard when RoyExplorer exits before they are pasted.
+pub fn set_clipboard_files_resolving(
+    files: &ClipboardFiles,
+    resolve: PathResolver,
+) -> Result<u32, PlatformError> {
+    lazy_clipboard::set(files, Some(resolve))
 }
 
 /// Before RoyExplorer exits: renders the clipboard formats no program has asked for yet, so the files

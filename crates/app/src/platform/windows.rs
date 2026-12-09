@@ -1232,6 +1232,16 @@ impl Shell for WinShell {
         fileops::set_clipboard_files(files).map_err(ShellError::from)
     }
 
+    fn set_clipboard_files_resolving(
+        &self,
+        files: &ClipboardFiles,
+        resolve: &crate::shell::PathResolver,
+    ) -> Result<u32, ShellError> {
+        debug_assert!(!royexplorer_core::fs::is_ui_thread());
+        fileops::set_clipboard_files_resolving(files, std::sync::Arc::clone(resolve))
+            .map_err(ShellError::from)
+    }
+
     fn clipboard_files(&self) -> Result<Option<(ClipboardFiles, u32)>, ShellError> {
         debug_assert!(!royexplorer_core::fs::is_ui_thread());
         fileops::clipboard_files().map_err(ShellError::from)

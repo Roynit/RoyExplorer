@@ -30,9 +30,9 @@ pub(crate) use crate::platform::types::Holder;
 pub(crate) use crate::platform::types::{
     Access, AssocApp, ClipboardData, ClipboardFiles, CloudScan, DragImage, DragImageRequest,
     DragOffers, FileDetails, FileOp, FolderVisit, Found, ItemFailure, Landing, NetConnect,
-    OpOutcome, OpProgress, OsError, PdfRender, PickRequest, Placed, PutBack, RecycleIds,
-    RecycledItem, Seen, SettledOp, ShellMenu, ShellMenuEntry, TypeApp, Undo, VolumeInfo, WindowRef,
-    tidy_separators,
+    OpOutcome, OpProgress, OsError, PathResolver, PdfRender, PickRequest, Placed, PutBack,
+    RecycleIds, RecycledItem, Seen, SettledOp, ShellMenu, ShellMenuEntry, TypeApp, Undo,
+    VolumeInfo, WindowRef, tidy_separators,
 };
 
 /// The system window GPUI draws `window` in, where the platform has one.
@@ -1008,6 +1008,16 @@ pub(crate) trait Shell: Send + Sync + 'static {
     /// Puts files on the system clipboard and returns the resulting clipboard sequence number.
     /// Background thread; retries while another program holds the clipboard.
     fn set_clipboard_files(&self, files: &ClipboardFiles) -> Result<u32, ShellError>;
+    /// [`Shell::set_clipboard_files`] for files that are not on the disk yet: `resolve` makes the
+    /// real paths when a program pastes, where the system can wait for it; elsewhere it runs now.
+    fn set_clipboard_files_resolving(
+        &self,
+        files: &ClipboardFiles,
+        resolve: &PathResolver,
+    ) -> Result<u32, ShellError> {
+        let paths = resolve(&files.paths).map_err(std::io::Error::other)?;
+        self.set_clipboard_files(&ClipboardFiles { paths, cut: false })
+    }
     /// Reads files from the clipboard with the sequence number at read time; `None` if there are no files. Background thread.
     fn clipboard_files(&self) -> Result<Option<(ClipboardFiles, u32)>, ShellError>;
     /// Reads virtual files from the clipboard (Remote Desktop, Outlook attachments, files in a zip

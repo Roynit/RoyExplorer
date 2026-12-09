@@ -8,7 +8,6 @@
 //! none are selected); `{folder}` for the folder shown.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 use serde::Deserialize;
 

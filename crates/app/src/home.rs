@@ -469,6 +469,10 @@ fn card_label(label: CardName) -> AnyElement {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent view flags, not states of one machine"
+)]
 pub(crate) struct HomePage {
     shell: Arc<dyn Shell>,
     /// `None` while loading

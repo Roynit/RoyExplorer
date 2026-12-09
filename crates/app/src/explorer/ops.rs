@@ -1329,34 +1329,32 @@ impl Explorer {
             paths: targets.into_iter().map(|(p, _)| p).collect(),
             cut,
         };
+        // Files in an archive are taken out only when a program pastes them, as File Explorer
+        // does: copying costs nothing, and an archive is read-only, so a cut is a copy.
         let from_archive = files.paths.iter().any(|p| {
             p.ancestors()
                 .skip(1)
                 .any(royexplorer_core::archive_fs::opens_as_folder)
         });
-        if from_archive {
-            self.clipboard_preparing = true;
-            self.notice.text = Some(t!("clip.preparing").into_owned());
-        }
+        let cut = cut && !from_archive;
+        let files = ClipboardFiles { cut, ..files };
         let fs = Arc::clone(&self.services.fs);
         let count = files.paths.len();
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         spawn_thread("clipboard", move || {
-            // Files in an archive are taken out first, and can only be copied from it.
-            let mut files = files;
-            let taken: std::io::Result<Vec<PathBuf>> = files
-                .paths
-                .iter()
-                .map(|p| Ok(fs.materialize(p)?.unwrap_or_else(|| p.clone())))
-                .collect();
-            let result = taken
-                .map_err(crate::shell::ShellError::from)
-                .and_then(|paths| {
-                    files.cut &= paths == files.paths;
-                    files.paths = paths;
-                    shell.set_clipboard_files(&files)
+            let result = if from_archive {
+                let resolve: crate::shell::PathResolver = Arc::new(move |paths| {
+                    paths
+                        .iter()
+                        .map(|p| Ok(fs.materialize(p)?.unwrap_or_else(|| p.clone())))
+                        .collect::<std::io::Result<Vec<PathBuf>>>()
+                        .map_err(|e| e.to_string())
                 });
+                shell.set_clipboard_files_resolving(&files, &resolve)
+            } else {
+                shell.set_clipboard_files(&files)
+            };
             let _ = tx.send(AppEvent::ClipboardSet {
                 result,
                 cut,
@@ -1377,7 +1375,6 @@ impl Explorer {
         names: HashSet<Arc<str>>,
         cx: &mut Context<Self>,
     ) {
-        self.clipboard_preparing = false;
         match result {
             Ok(seq) => {
                 // No toast: cut items are drawn faded until they are pasted, and copied ones
@@ -1443,11 +1440,6 @@ impl Explorer {
     }
 
     pub(super) fn paste_files(&mut self, _: &PasteFiles, _: &mut Window, cx: &mut Context<Self>) {
-        if self.clipboard_preparing {
-            self.notice.text = Some(t!("clip.still_preparing").into_owned());
-            cx.notify();
-            return;
-        }
         let Some(dest) = self.current_path().map(PathBuf::from) else {
             return;
         };

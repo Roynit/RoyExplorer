@@ -3366,25 +3366,3 @@ error.archive_read_only:
   ru: "Архив здесь можно только читать: скопируйте файлы из него"
   fr: "Une archive ne peut être que lue ici : copiez plutôt les éléments à l'extérieur"
   ko: "압축 파일은 여기서 읽기만 할 수 있습니다. 대신 항목을 밖으로 복사하세요"
-clip.preparing:
-  en: "Getting the files out of the archive… paste once this goes away"
-  zh-TW: 正在從封存檔取出檔案… 完成後再貼上
-  zh-CN: 正在从压缩包取出文件… 完成后再粘贴
-  de: "Dateien werden aus dem Archiv geholt … danach einfügen"
-  es: "Sacando los archivos del archivo comprimido… pega cuando termine"
-  pt-BR: "Retirando os arquivos do arquivo compactado… cole quando terminar"
-  ja: アーカイブからファイルを取り出しています… 終わってから貼り付けてください
-  ru: "Файлы извлекаются из архива… вставьте после завершения"
-  fr: "Extraction des fichiers de l'archive… collez une fois terminé"
-  ko: "압축 파일에서 파일을 꺼내는 중… 끝난 뒤에 붙여넣으세요"
-clip.still_preparing:
-  en: "Still getting the files out of the archive: paste again in a moment"
-  zh-TW: 仍在從封存檔取出檔案，請稍後再貼上
-  zh-CN: 仍在从压缩包取出文件，请稍后再粘贴
-  de: "Die Dateien werden noch aus dem Archiv geholt: gleich erneut einfügen"
-  es: "Aún se sacan los archivos del archivo comprimido: vuelve a pegar en un momento"
-  pt-BR: "Ainda retirando os arquivos do arquivo compactado: cole de novo em instantes"
-  ja: まだアーカイブから取り出し中です。しばらくしてからもう一度貼り付けてください
-  ru: "Файлы ещё извлекаются из архива: вставьте снова через мгновение"
-  fr: "Extraction encore en cours : collez de nouveau dans un instant"
-  ko: "아직 압축 파일에서 파일을 꺼내는 중입니다. 잠시 후 다시 붙여넣으세요"

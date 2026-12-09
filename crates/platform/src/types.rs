@@ -631,6 +631,12 @@ impl SettledOp {
     }
 }
 
+/// Makes the real paths of files that are not on the disk yet (inside an archive), when a program
+/// pastes them. May take long; the error is why it could not.
+pub type PathResolver = std::sync::Arc<
+    dyn Fn(&[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>, String> + Send + Sync,
+>;
+
 /// File list on the clipboard, interoperable with Explorer (CF_HDROP + Preferred DropEffect).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardFiles {

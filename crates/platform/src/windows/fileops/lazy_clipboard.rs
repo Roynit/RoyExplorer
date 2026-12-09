@@ -36,7 +36,7 @@ use windows::core::{PCWSTR, w};
 use super::clipboard::{OpenedClipboard, drop_effect_format, hdrop_bytes};
 use super::{Com, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, Global};
 use crate::error::PlatformError;
-use crate::types::ClipboardFiles;
+use crate::types::{ClipboardFiles, PathResolver};
 
 /// A format this module puts on the clipboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +62,13 @@ pub(super) struct Payload {
     eager_ids: bool,
     build_ids: IdListBuilder,
     ids: Ids,
+    /// Makes the real paths of `paths` when a program asks for them (files inside an archive are
+    /// taken out then, not when they are copied). With it, every path format is lazy.
+    resolve: Option<PathResolver>,
+    /// What `resolve` made, once it ran and worked.
+    real: Option<Vec<PathBuf>>,
+    /// `resolve` ran (it is not run again after a failure).
+    resolved: bool,
 }
 
 /// Whether the ID list was made yet.
@@ -84,12 +91,47 @@ impl Payload {
             eager_ids,
             build_ids,
             ids: Ids::NotMade,
+            resolve: None,
+            real: None,
+            resolved: false,
         }
+    }
+
+    /// A payload whose paths are made real only when asked for: the drop effect goes on at once,
+    /// the paths and the IDs wait for a paste.
+    pub(super) fn resolving(
+        paths: Vec<PathBuf>,
+        cut: bool,
+        build_ids: IdListBuilder,
+        resolve: PathResolver,
+    ) -> Self {
+        let mut payload = Self::new(paths, cut, false, build_ids);
+        payload.resolve = Some(resolve);
+        payload
+    }
+
+    /// The paths to hand a program: those copied, or what `resolve` made of them (made on the
+    /// first call, which can take long; `None` if it failed).
+    fn effective_paths(&mut self) -> Option<Vec<PathBuf>> {
+        let Some(resolve) = self.resolve.clone() else {
+            return Some(self.paths.clone());
+        };
+        if !self.resolved {
+            self.resolved = true;
+            match resolve(&self.paths) {
+                Ok(made) => self.real = Some(made),
+                Err(err) => log::warn!("clipboard: the files could not be made: {err}"),
+            }
+        }
+        self.real.clone()
     }
 
     /// The formats to put on the clipboard now, with their bytes. The ID list is among them only
     /// when it is eager.
     pub(super) fn immediate(&mut self) -> Vec<(Format, Vec<u8>)> {
+        if self.resolve.is_some() {
+            return vec![(Format::DropEffect, drop_effect_bytes(self.cut))];
+        }
         let mut formats = vec![
             (Format::Hdrop, hdrop_bytes(&self.paths)),
             (Format::DropEffect, drop_effect_bytes(self.cut)),
@@ -106,7 +148,14 @@ impl Payload {
     }
 
     /// The formats promised and not made yet: asked for later through `WM_RENDERFORMAT`.
-    pub(super) const fn lazy_formats(&self) -> &'static [Format] {
+    pub(super) fn lazy_formats(&self) -> &'static [Format] {
+        if self.resolve.is_some() {
+            return if self.paths.len() == 1 {
+                &[Format::Hdrop, Format::FileNameW, Format::IdList]
+            } else {
+                &[Format::Hdrop, Format::IdList]
+            };
+        }
         if self.eager_ids {
             &[]
         } else {
@@ -116,6 +165,11 @@ impl Payload {
 
     /// The lazy formats nobody has asked for yet (what must still be rendered before exit).
     pub(super) fn pending(&self) -> Vec<Format> {
+        // Files still to be taken out of an archive are not taken out at exit: they would hold
+        // the exit up for as long as the copying takes. They are gone from the clipboard then.
+        if self.resolve.is_some() {
+            return Vec::new();
+        }
         self.lazy_formats()
             .iter()
             .copied()
@@ -125,6 +179,22 @@ impl Payload {
 
     /// The bytes of a lazy format, made on the first call and kept.
     pub(super) fn render(&mut self, format: Format) -> Option<Vec<u8>> {
+        if self.resolve.is_some() && format != Format::DropEffect {
+            let real = self.effective_paths()?;
+            return match format {
+                Format::Hdrop => Some(hdrop_bytes(&real)),
+                Format::FileNameW => real.first().map(|p| file_name_bytes(p)),
+                _ => {
+                    if matches!(self.ids, Ids::NotMade) {
+                        self.ids = Ids::Made((self.build_ids)(&real));
+                    }
+                    match &self.ids {
+                        Ids::Made(ids) => ids.clone(),
+                        Ids::NotMade => None,
+                    }
+                }
+            };
+        }
         match format {
             Format::Hdrop => Some(hdrop_bytes(&self.paths)),
             Format::DropEffect => Some(drop_effect_bytes(self.cut)),
@@ -261,6 +331,7 @@ enum Request {
     Set {
         paths: Vec<PathBuf>,
         cut: bool,
+        resolve: Option<PathResolver>,
         reply: flume::Sender<Result<u32, PlatformError>>,
     },
     /// Render every promised format that was not asked for yet.
@@ -412,8 +483,13 @@ fn drain(hwnd: HWND) {
     };
     while let Ok(request) = queue.try_recv() {
         match request {
-            Request::Set { paths, cut, reply } => {
-                let _ = reply.send(set_on_owner(hwnd, paths, cut));
+            Request::Set {
+                paths,
+                cut,
+                resolve,
+                reply,
+            } => {
+                let _ = reply.send(set_on_owner(hwnd, paths, cut, resolve));
             }
             Request::RenderAll { reply } => {
                 render_pending(hwnd);
@@ -469,12 +545,20 @@ fn put(format: Format, bytes: &[u8]) -> Result<(), PlatformError> {
     Ok(())
 }
 
-fn set_on_owner(hwnd: HWND, paths: Vec<PathBuf>, cut: bool) -> Result<u32, PlatformError> {
+fn set_on_owner(
+    hwnd: HWND,
+    paths: Vec<PathBuf>,
+    cut: bool,
+    resolve: Option<PathResolver>,
+) -> Result<u32, PlatformError> {
     if paths.is_empty() {
         return Err(PlatformError::ClipboardEmpty);
     }
     let eager = paths.iter().any(|p| crate::windows::is_network_path(p));
-    let mut payload = Payload::new(paths, cut, eager, Box::new(ids_for_paths));
+    let mut payload = match resolve {
+        Some(resolve) => Payload::resolving(paths, cut, Box::new(ids_for_paths), resolve),
+        None => Payload::new(paths, cut, eager, Box::new(ids_for_paths)),
+    };
     // Made before the clipboard is opened, so a slow one doesn't hold it.
     let immediate = payload.immediate();
     let lazy = payload.lazy_formats();
@@ -555,12 +639,16 @@ fn render_pending(hwnd: HWND) {
 
 /// Puts the files on the clipboard: paths and drop effect now, shell IDs when asked for.
 /// Background thread.
-pub(super) fn set(files: &ClipboardFiles) -> Result<u32, PlatformError> {
+pub(super) fn set(
+    files: &ClipboardFiles,
+    resolve: Option<PathResolver>,
+) -> Result<u32, PlatformError> {
     let owner = owner().ok_or(PlatformError::ClipboardBusy)?;
     let (reply, answer) = flume::bounded(1);
     owner.send(Request::Set {
         paths: files.paths.clone(),
         cut: files.cut,
+        resolve,
         reply,
     })?;
     answer.recv().map_err(|err| {
@@ -751,5 +839,77 @@ mod tests {
         assert!((word(12) as usize) < bytes.len());
         assert_eq!(ids_for_paths(&[]), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn files_that_are_made_on_paste_cost_nothing_until_asked() {
+        let made = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = std::sync::Arc::clone(&made);
+        let resolve: PathResolver = std::sync::Arc::new(move |paths: &[PathBuf]| {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(paths
+                .iter()
+                .map(|p| PathBuf::from(r"C:\temp").join(p.file_name().unwrap()))
+                .collect())
+        });
+        let mut payload = Payload::resolving(
+            vec![PathBuf::from(r"C:\z.zip\x.txt")],
+            false,
+            Box::new(|_| None),
+            resolve,
+        );
+        let immediate = payload.immediate();
+        assert_eq!(immediate.len(), 1, "only the drop effect goes on at once");
+        assert_eq!(
+            made.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "nothing was taken out to copy"
+        );
+        assert!(payload.pending().is_empty(), "nothing is taken out at exit");
+        let hdrop = payload.render(Format::Hdrop).unwrap();
+        assert_eq!(hdrop, hdrop_bytes(&[PathBuf::from(r"C:\temp\x.txt")]));
+        payload.render(Format::FileNameW).unwrap();
+        assert_eq!(
+            made.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "taken out once for every format"
+        );
+    }
+
+    #[test]
+    fn a_failed_take_out_renders_nothing_and_is_not_retried() {
+        let tries = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = std::sync::Arc::clone(&tries);
+        let resolve: PathResolver = std::sync::Arc::new(move |_: &[PathBuf]| {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Err("encrypted".to_owned())
+        });
+        let mut payload = Payload::resolving(paths(), false, Box::new(|_| None), resolve);
+        assert!(payload.render(Format::Hdrop).is_none());
+        assert!(payload.render(Format::IdList).is_none());
+        assert_eq!(tries.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// By hand: `cargo test -p royexplorer-platform manual_resolving_clipboard -- --ignored`, then
+    /// paste (or `Get-Clipboard -Format FileDropList`) within 40 seconds. The files are made only then.
+    #[test]
+    #[ignore = "puts files on the real clipboard and waits for a paste"]
+    fn manual_resolving_clipboard() {
+        let dir = std::env::temp_dir().join("roy-lazy-clip-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let made = dir.clone();
+        let resolve: PathResolver = std::sync::Arc::new(move |_: &[PathBuf]| {
+            std::fs::create_dir_all(&made).map_err(|e| e.to_string())?;
+            let file = made.join("lazy.txt");
+            std::fs::write(&file, "made on paste").map_err(|e| e.to_string())?;
+            Ok(vec![file])
+        });
+        let files = ClipboardFiles {
+            paths: vec![PathBuf::from(r"C:\nowhere.zip\lazy.txt")],
+            cut: false,
+        };
+        set(&files, Some(resolve)).unwrap();
+        assert!(!dir.exists(), "nothing is made when copying");
+        std::thread::sleep(std::time::Duration::from_secs(40));
     }
 }

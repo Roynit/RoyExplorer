@@ -1339,6 +1339,14 @@ impl Shell for RemoteShell {
     ) -> Result<OpOutcome, ShellError> {
         self.inner.recycle_purge(items, progress)
     }
+    fn set_clipboard_files_resolving(
+        &self,
+        files: &ClipboardFiles,
+        resolve: &crate::shell::PathResolver,
+    ) -> Result<u32, ShellError> {
+        *self.clip.lock() = None;
+        self.inner.set_clipboard_files_resolving(files, resolve)
+    }
     fn set_clipboard_files(&self, files: &ClipboardFiles) -> Result<u32, ShellError> {
         if !files.paths.iter().any(|p| remote(p).is_some()) {
             *self.clip.lock() = None;
