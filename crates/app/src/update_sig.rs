@@ -15,7 +15,7 @@ use minisign_verify::{PublicKey, Signature};
 
 /// RoyExplorer's update keys (minisign public keys). While a key is being replaced, the old and the new
 /// one are both here for a few releases.
-const KEYS: [&str; 1] = ["RWRKmuy6pCGcoZffphg+0C5dLXsr3aMXl6nSq7Xw5bWBf9Kc+82HHCoO"];
+const KEYS: [&str; 1] = ["RWSMm5K/9DrstZ7uFJrzPSOE51po/3YvX27y9C1cf3abh0m017MMfjUR"];
 
 /// Why a download wasn't accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
