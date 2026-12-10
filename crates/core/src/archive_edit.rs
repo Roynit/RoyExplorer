@@ -12,11 +12,21 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 /// One change to the inside of a zip. Names are paths inside it, `/`-separated.
 pub enum Change {
     /// `source` (a file, or a folder with everything in it) becomes `inner`.
-    Add { source: PathBuf, inner: String },
+    Add {
+        /// The file or folder on the disk.
+        source: PathBuf,
+        /// Its name in the zip.
+        inner: String,
+    },
     /// `inner` goes, with what is in it when it is a folder.
     Remove(String),
     /// `from` and what is in it take the name `to`.
-    Rename { from: String, to: String },
+    Rename {
+        /// The old name.
+        from: String,
+        /// The new name.
+        to: String,
+    },
     /// An empty folder `inner`.
     NewFolder(String),
 }
@@ -132,15 +142,27 @@ fn write_new(
 pub enum ArchiveEdit {
     /// Copy `sources` (files and folders of the disk) into the folder `dest`.
     Add {
+        /// The folder they go into.
         dest: PathBuf,
+        /// What is copied.
         sources: Vec<PathBuf>,
     },
     /// Delete these items.
     Remove(Vec<PathBuf>),
     /// Give `path` the name `new_name`.
-    Rename { path: PathBuf, new_name: String },
+    Rename {
+        /// The item.
+        path: PathBuf,
+        /// Its new name (no folders).
+        new_name: String,
+    },
     /// Make the folder `name` in `parent`.
-    NewFolder { parent: PathBuf, name: String },
+    NewFolder {
+        /// The folder it goes in.
+        parent: PathBuf,
+        /// Its name.
+        name: String,
+    },
 }
 
 #[cfg(test)]

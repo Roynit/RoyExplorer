@@ -6,9 +6,10 @@
 //! keeps the ids it has seen by path, so a path resolves without listing every folder above it
 //! each time.
 //!
-//! This first version only reads: browsing, copying to the PC, opening a file (downloaded to the
-//! cache first, like any remote file). Nothing on the phone is changed ([`RemoteError::ReadOnly`]),
-//! so a mistake here can't cost anyone their photos.
+//! Browsing, copying to the PC and opening a file (downloaded to the cache first, like any remote
+//! file), and changing the phone: copying files in, making folders, renaming and deleting. A
+//! delete is for good (the device has no recycle bin) and an item can only be renamed within its
+//! folder.
 //!
 //! MTP does one thing at a time and is slow; a phone with its screen locked refuses access
 //! ([`RemoteError::Locked`]), and an Android phone shares its files only in "File transfer" mode.
@@ -85,6 +86,35 @@ pub trait Portable: Send + Sync {
         max: u64,
         sink: &dyn TransferSink,
     ) -> RemoteResult<u64>;
+    /// Makes the folder `path` (its parent exists).
+    fn mkdir(&self, device: &str, path: &str) -> RemoteResult<()> {
+        let _ = (device, path);
+        Err(RemoteError::ReadOnly)
+    }
+    /// Deletes the file or folder at `path` (a folder with what is in it), for good: a device
+    /// has no recycle bin.
+    fn delete(&self, device: &str, path: &str) -> RemoteResult<()> {
+        let _ = (device, path);
+        Err(RemoteError::ReadOnly)
+    }
+    /// Gives the item at `path` another name in the same folder.
+    fn rename(&self, device: &str, path: &str, new_name: &str) -> RemoteResult<()> {
+        let _ = (device, path, new_name);
+        Err(RemoteError::ReadOnly)
+    }
+    /// Makes the file `path` of `len` bytes from `reader`, reporting to `sink`. The name is free
+    /// (the caller checked); a copy that stops early leaves nothing behind.
+    fn write(
+        &self,
+        device: &str,
+        path: &str,
+        reader: &mut dyn std::io::Read,
+        len: u64,
+        sink: &dyn TransferSink,
+    ) -> RemoteResult<()> {
+        let _ = (device, path, reader, len, sink);
+        Err(RemoteError::ReadOnly)
+    }
 }
 
 /// No devices (other platforms; tests that don't need any).
