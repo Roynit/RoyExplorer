@@ -9,8 +9,8 @@
     <radialGradient id="glow"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".8"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></radialGradient>
   </defs>
   <!-- a folder: the one ear on the left is its tab -->
-  <path d="M56 218H200Q230 218 230 188V116Q230 92 206 92H122Q110 92 100 84L58 36Q50 26 44 38L34 84Q26 90 26 106V188Q26 218 56 218Z" fill="url(#body)" stroke="url(#rim)" stroke-width="11" stroke-linejoin="round"/>
-  <path d="M52 70L56 52L72 70Z" fill="#8b8fe0" fill-opacity=".35" stroke="#8b8fe0" stroke-opacity=".5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M56 218H200Q230 218 230 188V116Q230 92 206 92H122Q110 92 100 84L84 58C76 40 66 24 52 26C38 28 36 62 34 84Q26 90 26 106V188Q26 218 56 218Z" fill="url(#body)" stroke="url(#rim)" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M52 74Q50 56 56 46Q64 54 70 74Z" fill="#8b8fe0" fill-opacity=".35"/>
   <circle cx="98" cy="156" r="34" fill="url(#glow)"/><circle cx="158" cy="156" r="34" fill="url(#glow)"/>
   <ellipse cx="98" cy="156" rx="12" ry="17" fill="#f5fbff"/><ellipse cx="158" cy="156" rx="12" ry="17" fill="#f5fbff"/>
   <g stroke="#8b8fe0" stroke-opacity=".5" stroke-width="4.5" stroke-linecap="round" fill="none">
