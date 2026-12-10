@@ -21,6 +21,8 @@ use crate::fs::{ChangeCallback, ChangeEvent, DirIter, Fs, ReadSeek, WatchCallbac
 
 /// Items of one archive listed at most; a bigger archive shows what fits.
 const MAX_ITEMS: usize = 500_000;
+/// Files taken out of a tar one at a time before the whole of it is taken out instead.
+const TAR_SINGLE_READS: u32 = 2;
 /// Archives whose listings are kept.
 const KEPT: usize = 8;
 
@@ -85,6 +87,8 @@ pub struct ArchiveFs {
     /// Passwords the user gave for protected archives, for this run only.
     passwords: Mutex<HashMap<PathBuf, String>>,
     kept: Mutex<HashMap<PathBuf, Arc<Contents>>>,
+    /// How many files were taken out of each tar one by one.
+    taken: Mutex<HashMap<PathBuf, u32>>,
 }
 
 impl ArchiveFs {
@@ -103,7 +107,50 @@ impl ArchiveFs {
             decode,
             passwords: Mutex::new(HashMap::new()),
             kept: Mutex::new(HashMap::new()),
+            taken: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// The whole of `at.archive` taken out to a folder of its own (once), returning that folder.
+    fn take_all(
+        &self,
+        at: &Inside,
+        key: u64,
+        cancel: &std::sync::atomic::AtomicBool,
+        report: &(dyn Fn(u64, u64) + Sync),
+    ) -> io::Result<PathBuf> {
+        let base = temp_base();
+        let all = base.join(format!("{key:016x}-all"));
+        if !all.is_dir() {
+            // Room first: old extractions go before a new whole archive does.
+            clean_dir(
+                &base,
+                std::time::Duration::from_hours(7 * 24),
+                TEMP_LIMIT / 2,
+            );
+            let part = base.join(format!("{key:016x}-part"));
+            let _ = std::fs::remove_dir_all(&part);
+            let progress = |p: crate::archive::ExtractProgress| report(p.done, p.total);
+            let decode = |raw: &[u8]| (self.decode)(raw);
+            crate::archive::extract(
+                &at.archive,
+                &part,
+                at.kind,
+                &crate::archive::ExtractOptions {
+                    cancel,
+                    progress: &progress,
+                    decode_legacy: &decode,
+                    password: self.password(&at.archive).as_deref(),
+                    workers: 1,
+                },
+            )
+            .map_err(|e| {
+                let _ = std::fs::remove_dir_all(&part);
+                failure(&at.archive, e)
+            })?;
+            std::fs::rename(&part, &all)?;
+        }
+        Ok(all)
     }
 
     /// `path` with an archive inside an archive taken out to the disk: `a.zip/b.zip/f` becomes
@@ -468,37 +515,41 @@ impl Fs for ArchiveFs {
             .get(&at.path)
             .is_some_and(|&(dir, ..)| dir)
         {
-            let base = temp_base();
-            let all = base.join(format!("{key:016x}-all"));
-            if !all.is_dir() {
-                let part = base.join(format!("{key:016x}-part"));
-                let _ = std::fs::remove_dir_all(&part);
-                let progress = |p: crate::archive::ExtractProgress| report(p.done, p.total);
-                let decode = |raw: &[u8]| (self.decode)(raw);
-                crate::archive::extract(
-                    &at.archive,
-                    &part,
-                    at.kind,
-                    &crate::archive::ExtractOptions {
-                        cancel,
-                        progress: &progress,
-                        decode_legacy: &decode,
-                        password: self.password(&at.archive).as_deref(),
-                        workers: 1,
-                    },
-                )
-                .map_err(|e| {
-                    let _ = std::fs::remove_dir_all(&part);
-                    failure(&at.archive, e)
-                })?;
-                std::fs::rename(&part, &all)?;
-            }
+            let all = self.take_all(&at, key, cancel, report)?;
             let target = at.path.split('/').fold(all, |p, part| p.join(part));
             return if target.is_dir() {
                 Ok(Some(target))
             } else {
                 Err(io::Error::from(io::ErrorKind::NotFound))
             };
+        }
+        // A tar can only be read from its start, so a file costs the whole decoding: after a few
+        // of them the archive is taken out once and the rest are just files.
+        if matches!(
+            at.kind,
+            ArchiveKind::Tar
+                | ArchiveKind::TarGz
+                | ArchiveKind::TarXz
+                | ArchiveKind::TarBz2
+                | ArchiveKind::TarZst
+        ) {
+            let reads = {
+                let mut taken = self.taken.lock();
+                let n = taken.entry(at.archive.clone()).or_insert(0);
+                *n += 1;
+                *n
+            };
+            if reads > TAR_SINGLE_READS {
+                let target = at
+                    .path
+                    .split('/')
+                    .fold(self.take_all(&at, key, cancel, report)?, |p, part| {
+                        p.join(part)
+                    });
+                if target.is_file() {
+                    return Ok(Some(target));
+                }
+            }
         }
         let name = at.path.rsplit('/').next().unwrap_or("file");
         let dir = temp_base()
@@ -535,6 +586,10 @@ impl Fs for ArchiveFs {
         }
     }
 }
+
+/// What taken-out files may add up to before the oldest go (at startup and before an archive is
+/// taken out whole, which leaves half of it free).
+pub const TEMP_LIMIT: u64 = 5 << 30;
 
 /// Where files and folders taken out of archives are kept ([`Fs::materialize`]).
 fn temp_base() -> PathBuf {
@@ -703,6 +758,22 @@ mod tests {
             rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap(),
             "the archive changed"
         );
+    }
+
+    #[test]
+    fn a_tar_is_taken_out_whole_after_a_few_single_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("many.tar.xz");
+        std::fs::write(&archive, include_bytes!("archive/fixtures/hello.tar.xz")).unwrap();
+        let fs = ArchiveFs::new(Arc::new(RealFs));
+        let file = archive.join("dir").join("greeting.txt");
+        let paths: Vec<_> = (0..=TAR_SINGLE_READS)
+            .map(|_| fs.materialize(&file).unwrap().unwrap())
+            .collect();
+        assert!(!paths[0].to_string_lossy().contains("-all"));
+        let last = paths.last().unwrap();
+        assert!(last.to_string_lossy().contains("-all"), "{last:?}");
+        assert_eq!(std::fs::read(last).unwrap(), b"hello from xz\n");
     }
 
     #[test]

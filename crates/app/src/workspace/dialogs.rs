@@ -112,7 +112,8 @@ impl Workspace {
             |n| n.to_string_lossy().into_owned(),
         );
         let wrong = ask.wrong;
-        let dialog = cx.new(|cx| ArchivePasswordDialog::new(name, wrong, window, cx));
+        let file = ask.open.is_some().then_some(ask.copy);
+        let dialog = cx.new(|cx| ArchivePasswordDialog::new(name, wrong, file, window, cx));
         let events = cx.subscribe_in(&dialog, window, Self::on_archive_password);
         self.dialogs.archive_password = Some(ArchivePasswordSlot {
             dialog,
@@ -138,6 +139,12 @@ impl Workspace {
         };
         self.focus_active(window, cx);
         match event {
+            ArchivePasswordEvent::SubmitExtract(password) => {
+                let password = password.clone();
+                slot.view.update(cx, |v, cx| {
+                    v.extract_archive(slot.archive, false, Some(password), cx);
+                });
+            }
             ArchivePasswordEvent::Submit(password) => {
                 let password = password.clone();
                 slot.view.update(cx, |v, cx| match slot.open {

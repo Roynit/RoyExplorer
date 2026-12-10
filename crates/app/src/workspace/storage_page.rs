@@ -786,9 +786,9 @@ const NOT_WALKED: [&str; 8] = [
 ];
 
 /// How deep below a root the walk looks for project folders.
-const PROJECT_DEPTH: usize = 6;
+const PROJECT_DEPTH: usize = 12;
 /// The walk gives up after this long (a drive with millions of folders).
-const PROJECT_WALK: std::time::Duration = std::time::Duration::from_secs(90);
+const PROJECT_WALK: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// The signature a `CACHEDIR.TAG` starts with (bford.info/cachedir): the folder holds only what
 /// can be made again.
@@ -1043,6 +1043,8 @@ fn personal_folders() -> Vec<PathBuf> {
         "Pictures",
         "Videos",
         "Music",
+        "OneDrive",
+        "source",
     ]
     .iter()
     .map(|name| home.join(name))

@@ -46,6 +46,8 @@ pub(crate) struct PasswordAsk {
 pub(crate) enum ArchivePasswordEvent {
     /// Extract with this password.
     Submit(String),
+    /// Extract the whole archive with this password (the ask was for one file).
+    SubmitExtract(String),
     /// Cancelled or closed.
     Closed,
 }
@@ -59,6 +61,8 @@ pub(crate) struct ArchivePasswordDialog {
     appear: bool,
     /// Cancelled, and fading out until the window drops it.
     leaving: bool,
+    /// What the password is for: a file to open or copy rather than an extraction.
+    file: Option<bool>,
     focus: FocusHandle,
     password: Entity<TextInput>,
     _input: Subscription,
@@ -76,6 +80,7 @@ impl ArchivePasswordDialog {
     pub(crate) fn new(
         name: String,
         wrong: bool,
+        file: Option<bool>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -91,6 +96,7 @@ impl ArchivePasswordDialog {
             wrong,
             appear: !wrong,
             leaving: false,
+            file,
             focus: cx.focus_handle(),
             password,
             _input: input,
@@ -119,13 +125,21 @@ impl ArchivePasswordDialog {
     /// Extracts with the password. Without one the keyboard goes to the field, so the button isn't
     /// silent to a screen reader.
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.send(false, window, cx);
+    }
+
+    fn send(&mut self, whole: bool, window: &mut Window, cx: &mut Context<Self>) {
         let password = self.password.read(cx).text().to_owned();
         if password.is_empty() {
             window.focus(&self.password.focus_handle(cx), cx);
             return;
         }
         self.password.update(cx, |input, cx| input.set_text("", cx));
-        cx.emit(ArchivePasswordEvent::Submit(password));
+        cx.emit(if whole {
+            ArchivePasswordEvent::SubmitExtract(password)
+        } else {
+            ArchivePasswordEvent::Submit(password)
+        });
     }
 
     fn cancel(&mut self, cx: &mut Context<Self>) {
@@ -184,12 +198,29 @@ impl Render for ArchivePasswordDialog {
                     .a11y_live(gpui::Role::Alert, wrong),
             )
         })
+        .when(self.file.is_some(), |d| {
+            d.child(
+                Button::new(
+                    "archive-password-extract",
+                    t!("archive_password.ok").into_owned(),
+                )
+                .variant(crate::components::ButtonVariant::Subtle)
+                .on_click(
+                    cx.listener(|this, _: &ClickEvent, window, cx| this.send(true, window, cx)),
+                ),
+            )
+        })
         .buttons(DialogButtons::new(
             Button::new("archive-password-cancel", t!("confirm.cancel").into_owned())
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel(cx))),
             Button::new(
                 "archive-password-ok",
-                t!("archive_password.ok").into_owned(),
+                match self.file {
+                    Some(true) => t!("archive_password.copy"),
+                    Some(false) => t!("archive_password.open"),
+                    None => t!("archive_password.ok"),
+                }
+                .into_owned(),
             )
             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.submit(window, cx))),
         ))

@@ -358,6 +358,28 @@ archive_password.ok:
   ru: "Извлечь"
   fr: "Extraire"
   ko: "압축 풀기"
+archive_password.open:
+  en: Open
+  zh-TW: 開啟
+  zh-CN: 打开
+  de: Öffnen
+  es: Abrir
+  pt-BR: Abrir
+  ja: 開く
+  ru: "Открыть"
+  fr: "Ouvrir"
+  ko: "열기"
+archive_password.copy:
+  en: Copy
+  zh-TW: 複製
+  zh-CN: 复制
+  de: Kopieren
+  es: Copiar
+  pt-BR: Copiar
+  ja: コピー
+  ru: "Копировать"
+  fr: "Copier"
+  ko: "복사"
 archive_password.wrong:
   en: The password is incorrect. Try again.
   zh-TW: 密碼不正確，請再試一次。
