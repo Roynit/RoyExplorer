@@ -355,3 +355,23 @@ fn share_roots_are_never_changed() {
         name: "New folder".into(),
     }));
 }
+
+/// Home's Drives section has a Map network drive button that opens the same dialog as the sidebar's.
+#[gpui::test]
+fn home_has_a_map_drive_button(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    open_home(cx, false);
+    cx.run_until_parked();
+    let at = cx
+        .debug_bounds("home-map-drive")
+        .expect("the button is drawn")
+        .center();
+    cx.simulate_click(at, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_some());
+}

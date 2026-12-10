@@ -392,6 +392,7 @@ impl Workspace {
             }
             HomeEvent::OpenRecycle => self.open_recycle(false, window, cx),
             HomeEvent::OpenStorage => self.open_storage(&super::OpenStorage, window, cx),
+            HomeEvent::MapDrive => self.map_drive(window, cx),
             HomeEvent::OpenInNewTab { .. }
             | HomeEvent::PlaceMenu { .. }
             | HomeEvent::FavoriteMenu { .. }
@@ -450,6 +451,7 @@ impl Workspace {
             },
             HomeEvent::OpenRecycle
             | HomeEvent::OpenStorage
+            | HomeEvent::MapDrive
             | HomeEvent::OpenInNewTab { .. }
             | HomeEvent::PlaceMenu { .. }
             | HomeEvent::FavoriteMenu { .. }

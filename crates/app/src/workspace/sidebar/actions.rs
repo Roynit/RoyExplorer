@@ -258,25 +258,7 @@ impl Workspace {
                     );
                 });
             }
-            SidebarAction::MapDrive => {
-                // Free drive letters (D to Z), derived from the drives already listed instead of asking the system.
-                let used: Vec<char> = self
-                    .active_view()
-                    .read(cx)
-                    .places
-                    .iter()
-                    .filter(|p| matches!(p.kind, PlaceKind::Drive { .. }))
-                    .filter_map(|p| p.path.to_string_lossy().chars().next())
-                    .map(|c| c.to_ascii_uppercase())
-                    .collect();
-                let letters = ('D'..='Z').filter(|c| !used.contains(c)).collect();
-                self.open_net_dialog(
-                    crate::net_dialog::NetDialogKind::Map { letters },
-                    None,
-                    window,
-                    cx,
-                );
-            }
+            SidebarAction::MapDrive => self.map_drive(window, cx),
             SidebarAction::DisconnectDrive(drive) => self.disconnect_drive(drive, cx),
             SidebarAction::EjectDrive(drive) => self.eject_drive(drive, cx),
             SidebarAction::ToggleSearchNetwork(path) => {
@@ -377,6 +359,27 @@ impl Workspace {
             });
         })
         .detach();
+    }
+
+    /// Opens the Map network drive dialog, offering the free drive letters.
+    pub(crate) fn map_drive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Free drive letters (D to Z), derived from the drives already listed instead of asking the system.
+        let used: Vec<char> = self
+            .active_view()
+            .read(cx)
+            .places
+            .iter()
+            .filter(|p| matches!(p.kind, PlaceKind::Drive { .. }))
+            .filter_map(|p| p.path.to_string_lossy().chars().next())
+            .map(|c| c.to_ascii_uppercase())
+            .collect();
+        let letters = ('D'..='Z').filter(|c| !used.contains(c)).collect();
+        self.open_net_dialog(
+            crate::net_dialog::NetDialogKind::Map { letters },
+            None,
+            window,
+            cx,
+        );
     }
 
     fn disconnect_drive(&mut self, drive: PathBuf, cx: &mut Context<Self>) {

@@ -366,6 +366,8 @@ pub(crate) enum HomeEvent {
     OpenRecycle,
     /// Open the Storage page (from the note about a nearly full system drive).
     OpenStorage,
+    /// Open the Map network drive dialog (the button by the drives).
+    MapDrive,
     /// Right click on a drive or network card: the workspace opens its menu, as in the sidebar.
     PlaceMenu {
         path: PathBuf,
@@ -2041,7 +2043,25 @@ impl Render for HomePage {
                                 d.child(Self::section(t!("sidebar.favorites")))
                                     .child(cards(quick))
                             })
-                            .child(Self::section(t!("home.drives")))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_end()
+                                    .justify_between()
+                                    .child(Self::section(t!("home.drives")))
+                                    .child(
+                                        div().pb(theme::s_8()).child(
+                                            crate::components::Button::new(
+                                                "home-map-drive",
+                                                t!("sidebar.map_drive").into_owned(),
+                                            )
+                                            .variant(crate::components::ButtonVariant::Subtle)
+                                            .on_click(cx.listener(|_, _, _, cx| {
+                                                cx.emit(HomeEvent::MapDrive);
+                                            })),
+                                        ),
+                                    ),
+                            )
                             .child(cards(drives))
                             .when(has_net, |d| {
                                 d.child(Self::section(t!("home.network"))).child(cards(net))
