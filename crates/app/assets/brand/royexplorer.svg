@@ -3,25 +3,18 @@
     <linearGradient id="rim" x1="24" y1="30" x2="232" y2="220" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#52c7ff"/><stop offset="0.55" stop-color="#6f9bff"/><stop offset="1" stop-color="#a07bff"/>
     </linearGradient>
-    <linearGradient id="back" x1="0" y1="30" x2="0" y2="216" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0c0d1b"/><stop offset="1" stop-color="#13112a"/>
-    </linearGradient>
-    <linearGradient id="front" x1="0" y1="96" x2="0" y2="216" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1b1b38"/><stop offset="1" stop-color="#0f0f24"/>
+    <linearGradient id="body" x1="0" y1="30" x2="0" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0d0e1c"/><stop offset="1" stop-color="#15132c"/>
     </linearGradient>
     <radialGradient id="glow"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".8"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></radialGradient>
   </defs>
-  <!-- the folder with a cat's ears: the left ear is its tab -->
-  <path d="M56 216H200Q230 216 230 186V114Q230 102 222 94L214 46Q211 36 202 42L164 80Q157 88 146 88H116Q107 88 101 79L72 32Q64 20 53 31Q40 46 37 80Q26 88 26 104V186Q26 216 56 216Z" fill="url(#back)" stroke="url(#rim)" stroke-width="11" stroke-linejoin="round"/>
-  <!-- the folder's front: a lighter sheet, its top edge a line across the face -->
-  <path d="M34 106Q34 98 44 98H212Q222 98 222 106V186Q222 208 200 208H56Q34 208 34 186Z" fill="url(#front)"/>
-  <path d="M40 98H216" stroke="url(#rim)" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
-  <path d="M58 76Q54 58 64 47" fill="none" stroke="#8b8fe0" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
-  <path d="M195 78Q199 66 195 56" fill="none" stroke="#8b8fe0" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="98" cy="152" r="34" fill="url(#glow)"/><circle cx="158" cy="152" r="34" fill="url(#glow)"/>
-  <ellipse cx="98" cy="152" rx="12" ry="17" fill="#f5fbff"/><ellipse cx="158" cy="152" rx="12" ry="17" fill="#f5fbff"/>
+  <!-- a folder: the one ear on the left is its tab -->
+  <path d="M56 218H200Q230 218 230 188V116Q230 92 206 92H124Q112 92 106 80L88 44Q80 28 64 34Q46 42 42 78Q26 84 26 104V188Q26 218 56 218Z" fill="url(#body)" stroke="url(#rim)" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M62 76Q60 58 70 48" fill="none" stroke="#8b8fe0" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="98" cy="156" r="34" fill="url(#glow)"/><circle cx="158" cy="156" r="34" fill="url(#glow)"/>
+  <ellipse cx="98" cy="156" rx="12" ry="17" fill="#f5fbff"/><ellipse cx="158" cy="156" rx="12" ry="17" fill="#f5fbff"/>
   <g stroke="#8b8fe0" stroke-opacity=".5" stroke-width="4.5" stroke-linecap="round" fill="none">
-    <path d="M38 150Q60 148 76 160"/><path d="M42 182Q60 174 76 176"/>
-    <path d="M218 150Q196 148 180 160"/><path d="M214 182Q196 174 180 176"/>
+    <path d="M38 154Q60 152 76 164"/><path d="M42 186Q60 178 76 180"/>
+    <path d="M218 154Q196 152 180 164"/><path d="M214 186Q196 178 180 180"/>
   </g>
 </svg>
