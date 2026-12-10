@@ -686,6 +686,12 @@ impl Explorer {
                     return;
                 }
             };
+            if crate::search_ms::is_saved_search(&path)
+                && let Some(folder) = crate::search_ms::scope_of(&path)
+            {
+                let _ = tx.send(AppEvent::OpenFolder(folder));
+                return;
+            }
             if shortcut && let Some((target, true)) = shell.shortcut_target(&path) {
                 let _ = tx.send(AppEvent::OpenFolder(target));
                 return;

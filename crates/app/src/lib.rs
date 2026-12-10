@@ -99,6 +99,7 @@ mod op_queue;
 mod open_request;
 mod page_filter;
 mod palette;
+mod search_ms;
 // Where RoyExplorer keeps its files; part of the platform layer (`platform/src/paths.rs`)
 use platform::paths;
 mod place_names;
