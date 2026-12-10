@@ -190,7 +190,7 @@ fn done_keeps_the_changes_and_esc_puts_them_back(cx: &mut TestAppContext) {
             "delete"
         ]
     );
-    assert!(told(cx, &crate::layout::moved_text(Item::Cut, 3, 8)));
+    assert!(told(cx, &crate::layout::moved_text(Item::Cut, 3, 12)));
     assert_eq!(focused(cx), Some(cut.clone()), "the keyboard stays on it");
     assert!(
         bounds(cx, "sel-cut").left() < bounds(cx, "sel-open").left(),
@@ -259,7 +259,7 @@ fn a_drag_moves_a_real_button_live_with_an_insertion_line(cx: &mut TestAppContex
     settle(cx);
     assert!(!drawn(cx, "layout-insertion"));
     assert_eq!(actions(cx), moved);
-    assert!(told(cx, &crate::layout::moved_text(Item::Delete, 3, 8)));
+    assert!(told(cx, &crate::layout::moved_text(Item::Delete, 3, 12)));
 }
 
 /// With nothing selected, the pane doesn't draw the selection's buttons nor the split view's:

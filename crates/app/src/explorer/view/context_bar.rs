@@ -252,11 +252,7 @@ impl Explorer {
     /// selection's, or paste and new folder.
     pub(in crate::explorer) fn actions_present(&self) -> Vec<Item> {
         if !self.search.mode && !self.selection.is_empty() {
-            let peer = self.peer_target().is_some();
-            let mut items: Vec<Item> = hide_order(peer, self.selection.len())
-                .iter()
-                .map(|act| act.item())
-                .collect();
+            let mut items: Vec<Item> = self.selection_acts().iter().map(|act| act.item()).collect();
             items.dedup();
             return items;
         }
@@ -526,12 +522,40 @@ impl Explorer {
         .into_any_element()
     }
 
+    /// The selection's buttons: those that fit what is selected (Print, Share, Burn to disc,
+    /// BitLocker) go into "⋯" first, then [`hide_order`]'s.
+    fn selection_acts(&self) -> Vec<Act> {
+        let names: Vec<&str> = self.selection.names().map(|n| &**n).collect();
+        let ext = |n: &str| {
+            std::path::Path::new(n)
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+        };
+        let mut acts = Vec::new();
+        if !self.on_remote() && !names.is_empty() {
+            if names.len() == 1 && ext(names[0]).is_some_and(|e| e == "iso" || e == "img") {
+                acts.push(Act::Burn);
+            }
+            if names.len() == 1 && names[0].ends_with(":\\") {
+                acts.push(Act::BitLocker);
+            }
+            acts.push(Act::Share);
+            if names.iter().all(|n| ext(n).is_some()) {
+                acts.push(Act::Print);
+            }
+        }
+        acts.extend_from_slice(hide_order(
+            self.peer_target().is_some(),
+            self.selection.len(),
+        ));
+        acts
+    }
+
     /// The selection's buttons in the order they move into "⋯" ([`hide_order`]), without the
     /// ones the user hid.
     fn selection_order(&self) -> Vec<Act> {
-        hide_order(self.peer_target().is_some(), self.selection.len())
-            .iter()
-            .copied()
+        self.selection_acts()
+            .into_iter()
             .filter(|act| self.display.bar.shows(act.item()))
             .collect()
     }
@@ -594,6 +618,44 @@ impl Explorer {
                 Tone::Danger,
                 compact,
                 cx.listener(Self::delete_clicked),
+            )
+            .into_any_element(),
+            Act::Print => action_button(
+                "sel-print",
+                Icon::Print,
+                t!("sel.print"),
+                Tone::Normal,
+                compact,
+                cx.listener(|this, _: &ClickEvent, _, cx| this.run_selection_verb("print", cx)),
+            )
+            .into_any_element(),
+            Act::Share => action_button(
+                "sel-share",
+                Icon::Share,
+                t!("sel.share"),
+                Tone::Normal,
+                compact,
+                cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.run_selection_verb("ModernSharing", cx);
+                }),
+            )
+            .into_any_element(),
+            Act::Burn => action_button(
+                "sel-burn",
+                Icon::Disc,
+                t!("sel.burn"),
+                Tone::Normal,
+                compact,
+                cx.listener(|this, _: &ClickEvent, _, cx| this.run_selection_verb("burn", cx)),
+            )
+            .into_any_element(),
+            Act::BitLocker => action_button(
+                "sel-bitlocker",
+                Icon::Lock,
+                t!("sel.bitlocker"),
+                Tone::Normal,
+                compact,
+                cx.listener(|this, _: &ClickEvent, _, cx| this.open_bitlocker(cx)),
             )
             .into_any_element(),
             // Drawn together, with their divider (`render_peer_actions`).
@@ -992,6 +1054,10 @@ enum Act {
     MoveToPeer,
     CopyToPeer,
     Delete,
+    Print,
+    Share,
+    Burn,
+    BitLocker,
 }
 
 impl Act {
@@ -1004,6 +1070,10 @@ impl Act {
             Self::Copy => Item::Copy,
             Self::MoveToPeer | Self::CopyToPeer => Item::Peer,
             Self::Delete => Item::Delete,
+            Self::Print => Item::Print,
+            Self::Share => Item::Share,
+            Self::Burn => Item::Burn,
+            Self::BitLocker => Item::BitLocker,
         }
     }
 
@@ -1016,6 +1086,10 @@ impl Act {
             Item::Cut => Self::Cut,
             Item::Copy => Self::Copy,
             Item::Delete => Self::Delete,
+            Item::Print => Self::Print,
+            Item::Share => Self::Share,
+            Item::Burn => Self::Burn,
+            Item::BitLocker => Self::BitLocker,
             _ => return None,
         })
     }

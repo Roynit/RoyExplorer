@@ -77,6 +77,10 @@ pub(in crate::workspace) const fn item_icon(item: Item) -> Icon {
         Item::Open => Icon::Open,
         Item::Cut => Icon::Cut,
         Item::Delete => Icon::Trash,
+        Item::Print => Icon::Print,
+        Item::Share => Icon::Share,
+        Item::Burn => Icon::Disc,
+        Item::BitLocker => Icon::Lock,
         Item::Sort => Icon::Sort,
         Item::View => Icon::ViewList,
         Item::Sync => Icon::Link,
@@ -114,7 +118,15 @@ impl Scene {
         let folder = matches!(item, Item::Paste | Item::NewFolder);
         let selection = matches!(
             item,
-            Item::Open | Item::Cut | Item::Copy | Item::Rename | Item::Delete
+            Item::Open
+                | Item::Cut
+                | Item::Copy
+                | Item::Rename
+                | Item::Delete
+                | Item::Print
+                | Item::Share
+                | Item::Burn
+                | Item::BitLocker
         );
         let split = matches!(item, Item::Peer | Item::Sync | Item::Compare);
         match self {
@@ -632,7 +644,15 @@ fn over<E: Styled>(el: E, bounds: Bounds<Pixels>) -> E {
 /// locale key saying which.
 const fn context(item: Item) -> Option<&'static str> {
     Some(match item {
-        Item::Open | Item::Cut | Item::Copy | Item::Rename | Item::Delete => "layout.tag_selection",
+        Item::Open
+        | Item::Cut
+        | Item::Copy
+        | Item::Rename
+        | Item::Delete
+        | Item::Print
+        | Item::Share
+        | Item::Burn
+        | Item::BitLocker => "layout.tag_selection",
         Item::Peer | Item::Sync | Item::Compare => "layout.tag_split",
         Item::Paste => "layout.tag_paste",
         _ => return None,
@@ -2407,7 +2427,7 @@ mod tests {
         let all = Scene::All;
         assert_eq!(
             shift(&mut s, Item::Cut, KeyMove::Earlier, all),
-            Some(layout::moved_text(Item::Cut, 3, 8))
+            Some(layout::moved_text(Item::Cut, 3, 12))
         );
         assert_eq!(shift(&mut s, Item::Paste, KeyMove::Earlier, all), None);
         // Forward before Back in the sidebar's top row.
@@ -2437,13 +2457,17 @@ mod tests {
                 Item::Cut,
                 Item::Copy,
                 Item::Rename,
-                Item::Delete
+                Item::Delete,
+                Item::Print,
+                Item::Share,
+                Item::Burn,
+                Item::BitLocker
             ]
         );
         assert!(!selected.tools.contains(&Item::Sync));
         let split = Arrangement::of(&s, Scene::Split);
         assert!(split.actions.contains(&Item::Peer) && split.tools.contains(&Item::Compare));
-        assert_eq!(Arrangement::of(&s, Scene::All).actions.len(), 8);
+        assert_eq!(Arrangement::of(&s, Scene::All).actions.len(), 12);
     }
 
     /// Tab walks the sidebar's column first (its top row, its sections), the pane bar, the

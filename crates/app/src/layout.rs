@@ -85,6 +85,11 @@ pub(crate) enum Item {
     Copy,
     Rename,
     Delete,
+    /// The selection's Print, Share, Burn and BitLocker: drawn only for what they fit.
+    Print,
+    Share,
+    Burn,
+    BitLocker,
     Sort,
     /// The view switcher (Details, Icons, Columns); hidden, View options stands in for it.
     View,
@@ -119,6 +124,10 @@ impl Region {
                 Item::Copy,
                 Item::Rename,
                 Item::Delete,
+                Item::Print,
+                Item::Share,
+                Item::Burn,
+                Item::BitLocker,
             ],
             Self::PaneTools => &[
                 Item::Sort,
@@ -191,7 +200,7 @@ impl Area {
 
 impl Item {
     /// Every item.
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 28] = [
         Self::Back,
         Self::Forward,
         Self::Refresh,
@@ -204,6 +213,10 @@ impl Item {
         Self::Copy,
         Self::Rename,
         Self::Delete,
+        Self::Print,
+        Self::Share,
+        Self::Burn,
+        Self::BitLocker,
         Self::Sort,
         Self::View,
         Self::Sync,
@@ -233,6 +246,10 @@ impl Item {
             Self::Copy => "copy",
             Self::Rename => "rename",
             Self::Delete => "delete",
+            Self::Print => "print",
+            Self::Share => "share",
+            Self::Burn => "burn",
+            Self::BitLocker => "bitlocker",
             Self::Sort => "sort",
             Self::View => "view",
             Self::Sync => "sync",
@@ -259,7 +276,11 @@ impl Item {
             | Self::Cut
             | Self::Copy
             | Self::Rename
-            | Self::Delete => Region::PaneActions,
+            | Self::Delete
+            | Self::Print
+            | Self::Share
+            | Self::Burn
+            | Self::BitLocker => Region::PaneActions,
             Self::Sort | Self::View | Self::Sync | Self::Compare | Self::Preview | Self::Split => {
                 Region::PaneTools
             }
@@ -300,6 +321,10 @@ impl Item {
             Self::Copy => t!("sel.copy"),
             Self::Rename => t!("sel.rename"),
             Self::Delete => t!("sel.delete"),
+            Self::Print => t!("sel.print"),
+            Self::Share => t!("sel.share"),
+            Self::Burn => t!("sel.burn"),
+            Self::BitLocker => t!("sel.bitlocker"),
             Self::Sort => t!("view.sort"),
             Self::View => t!("layout.view"),
             Self::Sync => t!("compare.sync_tip"),
@@ -354,6 +379,10 @@ impl Item {
             "sel-copy" => Self::Copy,
             "sel-rename" => Self::Rename,
             "sel-delete" => Self::Delete,
+            "sel-print" => Self::Print,
+            "sel-share" => Self::Share,
+            "sel-burn" => Self::Burn,
+            "sel-bitlocker" => Self::BitLocker,
             "sort-options" => Self::Sort,
             // View options is part of the switcher, and stands in for it when it is hidden.
             "view-details" | "view-icons" | "view-columns" | "view-photos" | "view-options" => {
@@ -923,13 +952,17 @@ mod tests {
             keys(&order(Region::PaneActions, &s)),
             [
                 "delete",
+                "print",
+                "share",
+                "burn",
+                "bitlocker",
                 "paste",
                 "new_folder",
                 "peer",
                 "open",
                 "cut",
                 "copy",
-                "rename"
+                "rename",
             ]
         );
         assert_eq!(
@@ -965,7 +998,11 @@ mod tests {
                 "cut",
                 "copy",
                 "delete",
-                "rename"
+                "rename",
+                "print",
+                "share",
+                "burn",
+                "bitlocker"
             ]
         );
         let shown = [
@@ -989,7 +1026,11 @@ mod tests {
                 "open",
                 "cut",
                 "copy",
-                "rename"
+                "rename",
+                "print",
+                "share",
+                "burn",
+                "bitlocker"
             ]
         );
         // Already first: it stays.
@@ -1037,7 +1078,7 @@ mod tests {
     fn an_item_moves_to_a_place_among_the_ones_drawn() {
         let mut s = Settings::default();
         let shown = Region::PaneActions.items();
-        assert_eq!(move_to(&mut s, Item::Delete, shown, 3), Some((3, 8)));
+        assert_eq!(move_to(&mut s, Item::Delete, shown, 3), Some((3, 12)));
         assert_eq!(
             keys(&order(Region::PaneActions, &s)),
             [
@@ -1048,18 +1089,22 @@ mod tests {
                 "open",
                 "cut",
                 "copy",
-                "rename"
+                "rename",
+                "print",
+                "share",
+                "burn",
+                "bitlocker"
             ]
         );
         let shown = order(Region::PaneActions, &s);
-        assert_eq!(move_to(&mut s, Item::Paste, &shown, 5), Some((5, 8)));
+        assert_eq!(move_to(&mut s, Item::Paste, &shown, 5), Some((5, 12)));
         assert_eq!(
             keys(&order(Region::PaneActions, &s))[..6],
             ["new_folder", "peer", "delete", "open", "cut", "paste"]
         );
         let shown = order(Region::PaneActions, &s);
         assert_eq!(move_to(&mut s, Item::Paste, &shown, 5), None);
-        assert_eq!(move_to(&mut s, Item::Paste, &shown, 8), None);
+        assert_eq!(move_to(&mut s, Item::Paste, &shown, 12), None);
         assert_eq!(move_to(&mut s, Item::Refresh, &[Item::Refresh], 0), None);
     }
 

@@ -655,6 +655,43 @@ impl Explorer {
         self.put_on_clipboard(false, cx);
     }
 
+    /// Runs the Windows menu's `verb` (Print, Share, Burn to disc) on the selection, as the classic
+    /// menu would; a selection with no such item says so.
+    pub(in crate::explorer) fn run_selection_verb(&self, verb: &'static str, cx: &mut App) {
+        let paths = self.selected_paths();
+        let Some(first) = paths.first().cloned() else {
+            return;
+        };
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        let _ = cx;
+        spawn_thread("shell-verb", move || {
+            let error = match crate::shell::run_menu_verb(&*shell, &paths, verb, None) {
+                Ok(true) => return,
+                Ok(false) => crate::shell::ShellError::Unsupported,
+                Err(error) => error,
+            };
+            let _ = tx.send(AppEvent::OpenFailed { path: first, error });
+        });
+    }
+
+    /// Opens Windows' BitLocker page, where the drive selected is turned on or managed.
+    pub(in crate::explorer) fn open_bitlocker(&self, cx: &mut App) {
+        let shell = Arc::clone(&self.services.shell);
+        let tx = self.events_tx.clone();
+        let path = self.selected_paths().into_iter().next().unwrap_or_default();
+        let _ = cx;
+        spawn_thread("shell-bitlocker", move || {
+            let result = shell.run_program(
+                Path::new("control.exe"),
+                std::ffi::OsStr::new("/name Microsoft.BitLockerDriveEncryption"),
+            );
+            if let Err(error) = result {
+                let _ = tx.send(AppEvent::OpenFailed { path, error });
+            }
+        });
+    }
+
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
         // Opened files rank first among same-name results in "This PC" search.
         crate::search_history::SearchHistory::record(&path, false, cx);

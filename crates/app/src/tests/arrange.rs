@@ -121,7 +121,7 @@ fn actions_stored(cx: &mut VisualTestContext) -> Vec<String> {
 
 /// Shift+Alt with Left moves the button the keyboard is on one place among the ones drawn, Home
 /// to the first: the order is saved for both panes, the keyboard stays on it, and a screen reader
-/// hears its name and new place ("Delete, 4 of 5").
+/// hears its name and new place ("Delete, 4 of 7").
 #[gpui::test]
 fn shift_alt_moves_a_pane_bar_button_and_says_where(cx: &mut TestAppContext) {
     let (_ws, view, cx) = open(cx);
@@ -147,7 +147,7 @@ fn shift_alt_moves_a_pane_bar_button_and_says_where(cx: &mut TestAppContext) {
         "drawn where it went"
     );
     assert!(keyboard_on(cx, "sel-delete"), "the keyboard stays on it");
-    assert!(told(cx, &crate::layout::moved_text(Item::Delete, 3, 5)));
+    assert!(told(cx, &crate::layout::moved_text(Item::Delete, 3, 7)));
 
     cx.simulate_keystrokes("alt-shift-home");
     settle(cx);
@@ -165,7 +165,7 @@ fn shift_alt_moves_a_pane_bar_button_and_says_where(cx: &mut TestAppContext) {
         ]
     );
     assert!(bounds(cx, "sel-delete").left() < bounds(cx, "sel-open").left());
-    assert!(told(cx, &crate::layout::moved_text(Item::Delete, 0, 5)));
+    assert!(told(cx, &crate::layout::moved_text(Item::Delete, 0, 7)));
     // Already first: nothing moves.
     cx.simulate_keystrokes("alt-shift-left");
     settle(cx);
