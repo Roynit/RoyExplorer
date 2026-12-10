@@ -17,7 +17,7 @@ use rust_i18n::t;
 
 use crate::archive::{ArchiveKind, EntryCap, EntryRead, archive_kind};
 use crate::entry::{Entry, EntryKind};
-use crate::fs::{ChangeCallback, DirIter, Fs, ReadSeek, WatchCallback};
+use crate::fs::{ChangeCallback, ChangeEvent, DirIter, Fs, ReadSeek, WatchCallback, WatchEvent};
 
 /// Items of one archive listed at most; a bigger archive shows what fits.
 const MAX_ITEMS: usize = 500_000;
@@ -337,11 +337,28 @@ impl Fs for ArchiveFs {
         }
     }
 
+    /// An archive's folder is relisted when the archive file changes (the folder it is in is
+    /// watched, and only changes to the archive count).
     fn watch(&self, path: &Path, on_event: WatchCallback) -> io::Result<Box<dyn Send>> {
-        if self.split(path).is_some() {
-            return Err(unsupported());
-        }
-        self.inner.watch(path, on_event)
+        let Some(at) = self.split(path) else {
+            return self.inner.watch(path, on_event);
+        };
+        let archive = at.archive;
+        let folder = archive.parent().ok_or_else(unsupported)?.to_path_buf();
+        self.inner.watch(
+            &folder,
+            Box::new(move |event| match event {
+                WatchEvent::Rescan => on_event(WatchEvent::Rescan),
+                WatchEvent::Changed(paths) => {
+                    if paths
+                        .iter()
+                        .any(|p| p.as_os_str().eq_ignore_ascii_case(archive.as_os_str()))
+                    {
+                        on_event(WatchEvent::Rescan);
+                    }
+                }
+            }),
+        )
     }
 
     fn watch_tree(&self, path: &Path, on_event: WatchCallback) -> io::Result<Box<dyn Send>> {
@@ -352,10 +369,10 @@ impl Fs for ArchiveFs {
     }
 
     fn watch_changes(&self, path: &Path, on_change: ChangeCallback) -> io::Result<Box<dyn Send>> {
-        if self.split(path).is_some() {
-            return Err(unsupported());
-        }
-        self.inner.watch_changes(path, on_change)
+        self.watch(
+            path,
+            Box::new(move |event| on_change(ChangeEvent::from(event))),
+        )
     }
 
     fn read(&self, path: &Path, max_len: u64) -> io::Result<Vec<u8>> {
@@ -662,6 +679,30 @@ mod tests {
         clean_dir(base.path(), std::time::Duration::from_hours(24), 150);
         assert!(!base.path().join("old").exists());
         assert!(base.path().join("new").exists());
+    }
+
+    #[test]
+    fn an_archive_folder_is_told_when_its_archive_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("a.tar.xz");
+        std::fs::write(&archive, include_bytes!("archive/fixtures/hello.tar.xz")).unwrap();
+        let fs = ArchiveFs::new(Arc::new(RealFs));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tx = parking_lot::Mutex::new(tx);
+        let _watch = fs
+            .watch(
+                &archive.join("dir"),
+                Box::new(move |e| {
+                    let _ = tx.lock().send(matches!(e, WatchEvent::Rescan));
+                }),
+            )
+            .unwrap();
+        std::fs::write(dir.path().join("other.txt"), b"x").unwrap();
+        std::fs::write(&archive, include_bytes!("archive/fixtures/hello.tar.bz2")).unwrap();
+        assert!(
+            rx.recv_timeout(std::time::Duration::from_secs(10)).unwrap(),
+            "the archive changed"
+        );
     }
 
     #[test]
