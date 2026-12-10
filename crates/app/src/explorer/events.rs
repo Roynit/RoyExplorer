@@ -21,7 +21,7 @@ use crate::shell::Place;
 
 impl Explorer {
     #[expect(clippy::too_many_lines, reason = "one short arm per background event")]
-    pub(super) fn handle_event(&mut self, event: AppEvent, cx: &mut Context<Self>) {
+    pub(crate) fn handle_event(&mut self, event: AppEvent, cx: &mut Context<Self>) {
         match event {
             AppEvent::Places(places) => {
                 // The first places of a window: Quick Access pins from File Explorer (#45).
@@ -81,6 +81,18 @@ impl Explorer {
                 cx.notify();
             }
             AppEvent::OpenFolder(path) => self.navigate(path, NavKind::New, cx),
+            AppEvent::OpenSearch { folder, words } => {
+                self.navigate(folder.clone(), NavKind::New, cx);
+                let end = words.len();
+                self.filter_input.update(cx, |input, cx| {
+                    input.replace_text(words.clone(), cx);
+                    input.select_range(end..end, cx);
+                });
+                self.query = words;
+                self.search.within = Some(folder);
+                self.set_search_mode(true, cx);
+                self.on_query_changed(cx);
+            }
             AppEvent::ShortcutTarget { target, token } => {
                 // Not when another folder was opened while a slow server answered.
                 if self.retry_token == token {

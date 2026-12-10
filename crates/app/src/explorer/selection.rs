@@ -726,7 +726,12 @@ impl Explorer {
             if crate::search_ms::is_saved_search(&path)
                 && let Some(folder) = crate::search_ms::scope_of(&path)
             {
-                let _ = tx.send(AppEvent::OpenFolder(folder));
+                let words = crate::search_ms::words_of(&path);
+                let _ = tx.send(if words.is_empty() {
+                    AppEvent::OpenFolder(folder)
+                } else {
+                    AppEvent::OpenSearch { folder, words }
+                });
                 return;
             }
             if shortcut && let Some((target, true)) = shell.shortcut_target(&path) {

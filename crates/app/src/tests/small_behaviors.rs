@@ -321,3 +321,30 @@ fn clicking_the_search_box_starts_on_the_default_scope(cx: &mut TestAppContext) 
     assert_eq!(scope(cx), Scope::Here, "the query's scope stays");
     assert_eq!(view.update(cx, |v, _| v.query.clone()), "abc");
 }
+
+/// A saved search opens its folder with its words searched for (the search stays on after the
+/// folder loads).
+#[gpui::test]
+fn a_saved_search_opens_with_its_words(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\t", vec![file("a.txt", 1)]);
+    fs.insert_dir(r"C:\s", vec![file("tax.txt", 1), file("b.txt", 1)]);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\t");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\t"));
+    view.update(cx, |v, cx| {
+        v.handle_event(
+            crate::explorer::AppEvent::OpenSearch {
+                folder: r"C:\s".into(),
+                words: "tax".into(),
+            },
+            cx,
+        );
+    });
+    wait_until(cx, &view, "load", loaded(r"C:\s"));
+    cx.run_until_parked();
+    view.update(cx, |v, _| {
+        assert_eq!(v.query, "tax");
+        assert!(v.search.mode, "the search is on");
+    });
+}

@@ -394,6 +394,11 @@ pub(crate) enum AppEvent {
     Notice(Result<String, String>),
     /// Open this folder in RoyExplorer (e.g. a shortcut to a folder).
     OpenFolder(PathBuf),
+    /// A saved search: this folder, searched for `words` (subfolders included).
+    OpenSearch {
+        folder: PathBuf,
+        words: String,
+    },
     /// Where the folder shortcut just opened leads; `token` is the pane's `retry_token` when it was
     /// looked up.
     ShortcutTarget {
