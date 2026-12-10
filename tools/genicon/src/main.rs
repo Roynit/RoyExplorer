@@ -118,6 +118,7 @@ fn installer_images(tree: &usvg::Tree) {
         let small = render(tree, px(55));
         write_bmp(&out.join(format!("wizard-small-{tag}.bmp")), &small);
         let mut panel = tiny_skia::Pixmap::new(px(164), px(314)).expect("pixmap");
+        night_sky(&mut panel);
         let mark = render(tree, px(112));
         panel.draw_pixmap(
             i32::try_from(px(26)).expect("fits"),
@@ -129,6 +130,46 @@ fn installer_images(tree: &usvg::Tree) {
         );
         write_bmp(&out.join(format!("wizard-{tag}.bmp")), &panel);
     }
+}
+
+/// The side panel's backdrop: deep indigo fading to near-black, with a soft blue glow behind the mark,
+/// the same night the Roynit site sits in.
+fn night_sky(panel: &mut tiny_skia::Pixmap) {
+    let (w, h) = (panel.width() as f32, panel.height() as f32);
+    let stop = |at: f32, r: u8, g: u8, b: u8, a: u8| {
+        tiny_skia::GradientStop::new(at, tiny_skia::Color::from_rgba8(r, g, b, a))
+    };
+    let rect = tiny_skia::Rect::from_xywh(0.0, 0.0, w, h).expect("rect");
+    let mut paint = tiny_skia::Paint {
+        shader: tiny_skia::LinearGradient::new(
+            tiny_skia::Point::from_xy(0.0, 0.0),
+            tiny_skia::Point::from_xy(w * 0.4, h),
+            vec![
+                stop(0.0, 0x2a, 0x1f, 0x6b, 255),
+                stop(0.55, 0x12, 0x14, 0x35, 255),
+                stop(1.0, 0x07, 0x08, 0x14, 255),
+            ],
+            tiny_skia::SpreadMode::Pad,
+            tiny_skia::Transform::identity(),
+        )
+        .expect("gradient"),
+        ..Default::default()
+    };
+    panel.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+    paint.shader = tiny_skia::RadialGradient::new(
+        tiny_skia::Point::from_xy(w / 2.0, h * 0.29),
+        0.0,
+        tiny_skia::Point::from_xy(w / 2.0, h * 0.29),
+        w * 0.75,
+        vec![
+            stop(0.0, 0x52, 0xc7, 0xff, 90),
+            stop(1.0, 0x52, 0xc7, 0xff, 0),
+        ],
+        tiny_skia::SpreadMode::Pad,
+        tiny_skia::Transform::identity(),
+    )
+    .expect("gradient");
+    panel.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
 }
 
 /// A 32-bit bottom-up BMP with straight alpha (`WizardImageAlphaFormat=defined`).
