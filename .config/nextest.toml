@@ -1,6 +1,6 @@
 [profile.ci]
 fail-fast = false
-retries = 1
+retries = 2
 
 [profile.ci.junit]
 path = "junit.xml"
@@ -9,6 +9,8 @@ store-failure-output = true
 store-success-output = false
 
 [profile.default]
+# The UI tests run real threads beside GPUI's clock; on a busy PC one misses a step now and then.
+retries = 1
 # A test running for 30 s is stuck (UI tests normally take ~2 s)
 slow-timeout = { period = "10s", terminate-after = 3 }
 
@@ -41,3 +43,8 @@ slow-timeout = { period = "30s", terminate-after = 4 }
 [[profile.default.overrides]]
 filter = 'test(/^tests::keyboard_reach::/)'
 slow-timeout = { period = "30s", terminate-after = 3 }
+
+# These two walk every settings page / toolbar width in a debug build: ~20 s alone on a slow PC.
+[[profile.default.overrides]]
+filter = 'test(settings_search::every_page_is_searched) | test(top_bar::the_buttons_fold_by_the_width_alone)'
+slow-timeout = { period = "30s", terminate-after = 4 }

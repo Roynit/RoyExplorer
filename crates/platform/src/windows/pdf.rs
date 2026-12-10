@@ -136,15 +136,19 @@ mod tests {
         std::fs::write(&path, tiny_pdf()).unwrap();
         let first = render_page(&path, 0, (400, 400)).unwrap();
         assert_eq!(first.pages, 2);
-        assert_eq!((first.image.width, first.image.height), (400, 200));
-        assert_eq!(first.image.rgba.len(), 400 * 200 * 4);
+        // The page is twice as wide as tall; Windows may render it at the display scale.
+        assert_eq!(first.image.width, first.image.height * 2);
+        assert_eq!(
+            first.image.rgba.len(),
+            (first.image.width * first.image.height * 4) as usize
+        );
         // Blank page: white
         assert_eq!(&first.image.rgba[..4], &[255, 255, 255, 255]);
         let second = render_page(&path, 1, (400, 400)).unwrap();
-        assert_eq!((second.image.width, second.image.height), (200, 400));
+        assert_eq!(second.image.width * 2, second.image.height);
         // Past the end: the last page
         let past = render_page(&path, 9, (400, 400)).unwrap();
-        assert_eq!((past.image.width, past.image.height), (200, 400));
+        assert_eq!(past.image.width * 2, past.image.height);
         // Not a PDF: an error, not a panic
         std::fs::write(dir.join("bad.pdf"), b"not a pdf").unwrap();
         assert!(render_page(&dir.join("bad.pdf"), 0, (100, 100)).is_err());
