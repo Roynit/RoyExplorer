@@ -119,8 +119,8 @@ used. Feedback in issues is welcome.
 - Quiet when idle: nothing on screen changing means nothing redrawn, minimized included. Folder sizes,
   indexing and the search service run at low priority in Windows' efficiency mode, and with only the
   tray icon left RoyExplorer frees its caches.
-- Taskbar jump list, safe USB eject, system tray, settings backup. x64 and ARM64 builds, both tested
-  on real hardware.
+- Taskbar jump list, safe USB eject, system tray, settings backup. x64 builds (ARM64 is built but not
+  tested on real hardware).
 
 ## Accessibility
 

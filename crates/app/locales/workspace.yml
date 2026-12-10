@@ -2911,15 +2911,15 @@ storage.dups:
   ko: "여러 번 저장된 파일"
 storage.dups_hint:
   en: "Big files (1 MB or more) with exactly the same content in your Documents, Desktop, Downloads, Pictures, Videos and Music folders. Show one to see it in its folder, and delete the copies you do not need."
-  zh-TW: 在「文件」、「桌面」、「下載」、「圖片」、「影片」與「音樂」資料夾中，內容完全相同的大型檔案（1 MB 以上）。請開啟資料夾並刪除不需要的複本。
-  zh-CN: 在“文档”、“桌面”、“下载”、“图片”、“视频”和“音乐”文件夹中，内容完全相同的大文件（1 MB 以上）。请打开文件夹并删除不需要的副本。
-  de: "Große Dateien (ab 1 MB) mit genau gleichem Inhalt in Ihren Ordnern Dokumente, Desktop, Downloads, Bilder, Videos und Musik. Öffnen Sie einen Ordner und löschen Sie die Kopien, die Sie nicht brauchen."
-  es: "Archivos grandes (de 1 MB o más) con exactamente el mismo contenido en tus carpetas Documentos, Escritorio, Descargas, Imágenes, Vídeos y Música. Abre una carpeta y elimina las copias que no necesites."
-  pt-BR: "Arquivos grandes (de 1 MB ou mais) com exatamente o mesmo conteúdo nas suas pastas Documentos, Área de Trabalho, Downloads, Imagens, Vídeos e Música. Abra uma pasta e exclua as cópias de que não precisa."
-  ja: ドキュメント、デスクトップ、ダウンロード、ピクチャ、ビデオ、ミュージックの各フォルダーにある、内容がまったく同じ大きなファイル（1 MB 以上）です。フォルダーを開いて、不要なコピーを削除してください。
-  ru: "Крупные файлы (от 1 МБ) с абсолютно одинаковым содержимым в папках «Документы», «Рабочий стол», «Загрузки», «Изображения», «Видео» и «Музыка». Откройте папку и удалите ненужные копии."
-  fr: "Gros fichiers (1 Mo ou plus) au contenu strictement identique dans vos dossiers Documents, Bureau, Téléchargements, Images, Vidéos et Musique. Ouvrez un dossier et supprimez les copies dont vous n'avez pas besoin."
-  ko: "문서, 바탕 화면, 다운로드, 사진, 동영상, 음악 폴더에서 내용이 완전히 같은 큰 파일(1MB 이상)입니다. 폴더를 열어 필요 없는 복사본을 삭제하세요."
+  zh-TW: 在「文件」、「桌面」、「下載」、「圖片」、「影片」與「音樂」資料夾中，內容完全相同的大型檔案（1 MB 以上）。請在其資料夾中顯示其中一個，並刪除不需要的複本。
+  zh-CN: 在“文档”、“桌面”、“下载”、“图片”、“视频”和“音乐”文件夹中，内容完全相同的大文件（1 MB 以上）。请在其文件夹中显示其中一个，并删除不需要的副本。
+  de: "Große Dateien (ab 1 MB) mit genau gleichem Inhalt in Ihren Ordnern Dokumente, Desktop, Downloads, Bilder, Videos und Musik. Zeigen Sie eine Datei in ihrem Ordner an und löschen Sie die Kopien, die Sie nicht brauchen."
+  es: "Archivos grandes (de 1 MB o más) con exactamente el mismo contenido en tus carpetas Documentos, Escritorio, Descargas, Imágenes, Vídeos y Música. Muestra una en su carpeta y elimina las copias que no necesites."
+  pt-BR: "Arquivos grandes (de 1 MB ou mais) com exatamente o mesmo conteúdo nas suas pastas Documentos, Área de Trabalho, Downloads, Imagens, Vídeos e Música. Mostre um na pasta dele e exclua as cópias de que não precisa."
+  ja: ドキュメント、デスクトップ、ダウンロード、ピクチャ、ビデオ、ミュージックの各フォルダーにある、内容がまったく同じ大きなファイル（1 MB 以上）です。いずれかをそのフォルダーで表示して、不要なコピーを削除してください。
+  ru: "Крупные файлы (от 1 МБ) с абсолютно одинаковым содержимым в папках «Документы», «Рабочий стол», «Загрузки», «Изображения», «Видео» и «Музыка». Покажите один из них в его папке и удалите ненужные копии."
+  fr: "Gros fichiers (1 Mo ou plus) au contenu strictement identique dans vos dossiers Documents, Bureau, Téléchargements, Images, Vidéos et Musique. Affichez-en un dans son dossier et supprimez les copies dont vous n'avez pas besoin."
+  ko: "문서, 바탕 화면, 다운로드, 사진, 동영상, 음악 폴더에서 내용이 완전히 같은 큰 파일(1MB 이상)입니다. 하나를 골라 해당 폴더에서 확인하고 필요 없는 복사본을 삭제하세요."
 storage.dups_looking:
   en: Looking for copies…
   zh-TW: 正在尋找重複的檔案…

@@ -65,7 +65,7 @@ fn extracting_leaves_links_there_alone() {
 }
 use zip::CompressionMethod;
 
-const BODY: &[u8] = b"Arke reads this back unchanged. ";
+const BODY: &[u8] = b"RoyExplorer reads this back unchanged. ";
 
 fn body() -> Vec<u8> {
     BODY.repeat(500)

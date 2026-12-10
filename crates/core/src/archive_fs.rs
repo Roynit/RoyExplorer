@@ -524,25 +524,50 @@ fn temp_base() -> PathBuf {
     std::env::temp_dir().join("RoyExplorer-archives")
 }
 
-/// Deletes what was taken out of archives more than `older_than` ago. One still open in a program
-/// can't be deleted and stays for next time. Background thread, at startup.
-pub fn clean_temp(older_than: std::time::Duration) {
-    clean_dir(&temp_base(), older_than);
+/// Deletes what was taken out of archives more than `older_than` ago, then the oldest of the rest
+/// until what is left fits in `max_bytes`. One still open in a program can't be deleted and stays
+/// for next time. Background thread, at startup.
+pub fn clean_temp(older_than: std::time::Duration, max_bytes: u64) {
+    clean_dir(&temp_base(), older_than, max_bytes);
 }
 
-fn clean_dir(base: &Path, older_than: std::time::Duration) {
+fn dir_bytes(path: &Path) -> u64 {
+    let Ok(read) = std::fs::read_dir(path) else {
+        return std::fs::metadata(path).map_or(0, |m| m.len());
+    };
+    read.filter_map(Result::ok)
+        .map(|e| dir_bytes(&e.path()))
+        .sum()
+}
+
+fn clean_dir(base: &Path, older_than: std::time::Duration, max_bytes: u64) {
     let Ok(read) = std::fs::read_dir(base) else {
         return;
     };
+    let mut kept = Vec::new();
     for entry in read.filter_map(Result::ok) {
-        let old = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
+        let modified = entry.metadata().and_then(|m| m.modified()).ok();
+        let old = modified
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|age| age > older_than);
         if old {
             let _ = std::fs::remove_dir_all(entry.path());
+        } else {
+            kept.push((modified, entry.path()));
+        }
+    }
+    let mut kept: Vec<_> = kept
+        .into_iter()
+        .map(|(time, path)| (time, dir_bytes(&path), path))
+        .collect();
+    let mut total: u64 = kept.iter().map(|k| k.1).sum();
+    kept.sort_by_key(|k| k.0);
+    for (_, bytes, path) in kept {
+        if total <= max_bytes {
+            break;
+        }
+        if std::fs::remove_dir_all(&path).is_ok() {
+            total -= bytes;
         }
     }
 }
@@ -618,12 +643,25 @@ mod tests {
         std::fs::create_dir_all(base.path().join("one/sub")).unwrap();
         std::fs::write(base.path().join("one/sub/a.txt"), b"x").unwrap();
         // Nothing is older than a day yet.
-        clean_dir(base.path(), std::time::Duration::from_hours(24));
+        clean_dir(base.path(), std::time::Duration::from_hours(24), u64::MAX);
         assert!(base.path().join("one/sub/a.txt").exists());
         // Everything is older than nothing.
         std::thread::sleep(std::time::Duration::from_millis(20));
-        clean_dir(base.path(), std::time::Duration::ZERO);
+        clean_dir(base.path(), std::time::Duration::ZERO, u64::MAX);
         assert!(!base.path().join("one").exists());
+    }
+
+    #[test]
+    fn the_oldest_extractions_go_first_when_over_the_size_limit() {
+        let base = tempfile::tempdir().unwrap();
+        for name in ["old", "new"] {
+            std::fs::create_dir_all(base.path().join(name)).unwrap();
+            std::fs::write(base.path().join(name).join("f"), [0u8; 100]).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        clean_dir(base.path(), std::time::Duration::from_hours(24), 150);
+        assert!(!base.path().join("old").exists());
+        assert!(base.path().join("new").exists());
     }
 
     #[test]

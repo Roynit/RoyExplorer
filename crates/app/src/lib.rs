@@ -521,7 +521,7 @@ fn app_main(mut args: Args) {
             let _ = std::thread::Builder::new()
                 .name("archive-temp-clean".into())
                 .spawn(|| {
-                    royexplorer_core::archive_fs::clean_temp(Duration::from_hours(7 * 24));
+                    royexplorer_core::archive_fs::clean_temp(Duration::from_hours(7 * 24), 5 << 30);
                 });
         }
         let remotes = remote_shell::start(&store, cx);
