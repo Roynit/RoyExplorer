@@ -285,6 +285,7 @@ fn every_page_is_searched(cx: &mut TestAppContext) {
                 "settings.external_copy",
                 "settings.api_changes",
                 "settings.api_clients",
+                "settings.commands_file",
             ],
         ),
         (

@@ -584,9 +584,17 @@ fn stat_json(path: &Path) -> Result<Value, ApiError> {
 }
 
 fn commands_json() -> Value {
-    let commands: Vec<Value> = crate::commands::runnable(changes_allowed())
+    let allowed = changes_allowed();
+    let mut commands: Vec<Value> = crate::commands::runnable(allowed)
         .map(|c| json!({ "id": c.id, "name": c.label() }))
         .collect();
+    if allowed {
+        commands.extend(
+            crate::custom_commands::all()
+                .iter()
+                .map(|c| json!({ "id": c.id, "name": c.name })),
+        );
+    }
     json!({ "v": VERSION, "commands": commands })
 }
 
@@ -814,13 +822,18 @@ fn respond(
             ))
         }
         Request::Run { id } => {
-            let Some(command) = crate::commands::find(&id) else {
+            // A command of `commands.json` starts a program: it counts as changing files.
+            let (run_id, changes_files) = if let Some(custom) = crate::custom_commands::find(&id) {
+                (custom.id, true)
+            } else if let Some(command) = crate::commands::find(&id) {
+                (command.id, command.changes_files)
+            } else {
                 return Err(ApiError::new(
                     ErrorCode::UnknownCommand,
                     format!("no command has the id \"{id}\""),
                 ));
             };
-            if command.changes_files && !changes_allowed() {
+            if changes_files && !changes_allowed() {
                 return Err(ApiError::new(
                     ErrorCode::NotAllowed,
                     format!(
@@ -828,9 +841,7 @@ fn respond(
                     ),
                 ));
             }
-            if command.changes_files
-                && let Err(program) = crate::api_caller::check()
-            {
+            if changes_files && let Err(program) = crate::api_caller::check() {
                 return Err(ApiError::new(
                     ErrorCode::NotAllowed,
                     format!(
@@ -838,13 +849,7 @@ fn respond(
                     ),
                 ));
             }
-            Ok((
-                ok_json(),
-                Some(Action::Run {
-                    target,
-                    id: command.id,
-                }),
-            ))
+            Ok((ok_json(), Some(Action::Run { target, id: run_id })))
         }
     }
 }

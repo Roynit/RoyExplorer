@@ -34,6 +34,24 @@ pub(super) fn settings_file(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> An
     )
 }
 
+/// Where the user adds commands of their own (`custom_commands.rs`).
+pub(super) fn commands_file(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::FileExt,
+        t!("settings.commands_file"),
+        Some(t!("settings.commands_file_desc")),
+        text_button(
+            "reveal-commands",
+            t!("settings.commands_show"),
+            cx.listener(|_, _: &ClickEvent, _, cx| {
+                if let Some(path) = crate::custom_commands::ensure_file() {
+                    cx.emit(SettingsEvent::Reveal(path));
+                }
+            }),
+        ),
+    )
+}
+
 pub(super) fn update(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     super::super::update_page::update_card(
         p.s,

@@ -52,6 +52,15 @@ pub(crate) fn all() -> &'static [Custom] {
     list
 }
 
+/// The commands file, made empty first when it isn't there, for the user to fill in.
+pub(crate) fn ensure_file() -> Option<PathBuf> {
+    let path = crate::paths::roaming_file("commands.json")?;
+    if !path.exists() {
+        std::fs::write(&path, "[]\n").ok()?;
+    }
+    Some(path)
+}
+
 fn parse(text: &str) -> Vec<Custom> {
     serde_json::from_str::<Vec<Custom>>(text)
         .unwrap_or_default()

@@ -1240,6 +1240,13 @@ pub(super) static ROWS: &[Row] = &[
     .sub()
     .words(&["api", "mcp", "script", "program", "allow"])
     .holds(plain!(api_clients, |s| command_words(&s.api_clients))),
+    Row::new(
+        (P::Integration, G::Programs, 40),
+        "commands-file",
+        "settings.commands_file",
+        about::commands_file,
+    )
+    .words(&["commands.json", "custom", "palette", "program"]),
     // About and updates.
     Row::new(
         (P::About, G::AboutHead, 10),

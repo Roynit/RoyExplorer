@@ -76,21 +76,28 @@ fn apply_api(cx: &mut App, services: &Services, action: api::Action) {
             open_target(cx, services, Target::Folder(path), &select, None);
         }
         api::Action::Run { target, id } => {
-            let Some(command) = commands::find(id) else {
+            let custom = crate::custom_commands::find(id).is_some();
+            let command = commands::find(id);
+            if !custom && command.is_none() {
                 return;
-            };
+            }
             let host = api_window(cx, target).or_else(|| {
                 open_fresh(cx, services, Instant::now())
                     .then(|| last_window(cx))
                     .flatten()
             });
             if let Some(host) = host {
-                let front = commands::moves_focus(command.id);
+                let front = command.is_some_and(|c| commands::moves_focus(c.id));
                 let _ = host.update(cx, |workspace, window, cx| {
                     if front {
                         bring_to_front(window, None);
                     }
-                    workspace.api_run(command, window, cx);
+                    match command {
+                        Some(command) => workspace.api_run(command, window, cx),
+                        None => {
+                            workspace.run_custom(id, cx);
+                        }
+                    }
                 });
                 if front {
                     cx.activate(true);

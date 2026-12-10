@@ -4508,3 +4508,36 @@ settings.api_clients_desc:
   ru: "Имена программ через запятую, например claude.exe, python.exe. Пусто: любая программа. Если скрипт или ИИ-инструмент запускает командную строку RoyExplorer, учитывается программа, которая его запустила, поэтому скрипт из PowerShell считается как powershell."
   fr: "Noms de programmes séparés par des virgules, par exemple claude.exe, python.exe. Vide : n'importe quel programme. Quand un script ou un outil d'IA lance la ligne de commande de RoyExplorer, c'est le programme qui l'a lancé qui compte : un script exécuté depuis PowerShell est donc powershell."
   ko: "쉼표로 구분한 프로그램 이름(예: claude.exe, python.exe). 비어 있으면 모든 프로그램. 스크립트나 AI 도구가 RoyExplorer 명령줄을 쓰면 그것을 시작한 프로그램이 기준이므로, PowerShell에서 실행한 스크립트는 powershell로 봅니다."
+settings.commands_file:
+  en: Your own commands
+  zh-TW: 自訂命令
+  zh-CN: 自定义命令
+  de: Eigene Befehle
+  es: Comandos propios
+  pt-BR: Comandos próprios
+  ja: 独自のコマンド
+  ru: "Свои команды"
+  fr: "Vos propres commandes"
+  ko: "사용자 명령"
+settings.commands_file_desc:
+  en: "Add commands to commands.json: a name, a program and its arguments, such as {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files} stands for the selected items and {folder} for the folder shown. They appear in the command palette."
+  zh-TW: "在 commands.json 中加入命令：名稱、程式及其引數，例如 {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}。{files} 代表選取的項目，{folder} 代表目前顯示的資料夾。它們會出現在命令面板中。"
+  zh-CN: "在 commands.json 中添加命令：名称、程序及其参数，例如 {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}。{files} 代表所选项目，{folder} 代表当前显示的文件夹。它们会出现在命令面板中。"
+  de: "Befehle in commands.json hinzufügen: Name, Programm und Argumente, z. B. {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files} steht für die ausgewählten Elemente, {folder} für den angezeigten Ordner. Sie erscheinen in der Befehlspalette."
+  es: "Añade comandos a commands.json: un nombre, un programa y sus argumentos, como {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files} representa los elementos seleccionados y {folder} la carpeta mostrada. Aparecen en la paleta de comandos."
+  pt-BR: "Adicione comandos ao commands.json: um nome, um programa e seus argumentos, como {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files} representa os itens selecionados e {folder} a pasta exibida. Eles aparecem na paleta de comandos."
+  ja: "commands.json にコマンドを追加します。名前、プログラム、引数を指定します(例: {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]})。{files} は選択中の項目、{folder} は表示中のフォルダーを表します。コマンド パレットに表示されます。"
+  ru: "Добавьте команды в commands.json: имя, программа и её аргументы, например {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files} — выбранные элементы, {folder} — открытая папка. Команды появятся в палитре команд."
+  fr: "Ajoutez des commandes dans commands.json : un nom, un programme et ses arguments, par exemple {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files} désigne les éléments sélectionnés et {folder} le dossier affiché. Elles apparaissent dans la palette de commandes."
+  ko: "commands.json에 명령을 추가합니다. 이름, 프로그램, 인수를 지정하며 예: {\"name\":\"Open in VS Code\",\"program\":\"code\",\"args\":[\"{folder}\"]}. {files}는 선택한 항목, {folder}는 표시된 폴더를 뜻합니다. 명령 팔레트에 나타납니다."
+settings.commands_show:
+  en: Show commands file
+  zh-TW: 顯示命令檔
+  zh-CN: 显示命令文件
+  de: Befehlsdatei anzeigen
+  es: Mostrar archivo de comandos
+  pt-BR: Mostrar arquivo de comandos
+  ja: コマンド ファイルを表示
+  ru: "Показать файл команд"
+  fr: "Afficher le fichier des commandes"
+  ko: "명령 파일 보기"

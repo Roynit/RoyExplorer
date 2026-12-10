@@ -63,7 +63,7 @@ pub fn opens_as_folder(path: &Path) -> bool {
     let named = |p: &Path| {
         p.file_name()
             .and_then(|n| archive_kind(&n.to_string_lossy()))
-            .is_some_and(|k| !k.needs_path())
+            .is_some()
     };
     named(path) && !crate::remote::is_remote(path)
 }
@@ -165,7 +165,7 @@ impl ArchiveFs {
             if i + 1 == parts.len() && !whole {
                 break;
             }
-            if archive_kind(name).is_none_or(super::archive::ArchiveKind::needs_path) {
+            if archive_kind(name).is_none() {
                 continue;
             }
             let prefix = parts[..=i].join("/");
@@ -202,8 +202,7 @@ impl ArchiveFs {
             let Component::Normal(name) = comp else {
                 continue;
             };
-            let Some(kind) = archive_kind(&name.to_string_lossy()).filter(|k| !k.needs_path())
-            else {
+            let Some(kind) = archive_kind(&name.to_string_lossy()) else {
                 continue;
             };
             if self
@@ -277,8 +276,42 @@ impl ArchiveFs {
         self.passwords.lock().get(archive).cloned()
     }
 
+    /// Names the taken-out copies of `at.archive` (its size and time are part of it, so a changed
+    /// archive is taken out again).
+    fn key_of(at: &Inside) -> io::Result<u64> {
+        let stamp = std::fs::metadata(&at.archive)?;
+        Ok(crate::hash::fnv1a(
+            format!(
+                "{}|{}|{:?}",
+                at.archive.display(),
+                stamp.len(),
+                stamp.modified().ok()
+            )
+            .as_bytes(),
+        ))
+    }
+
     /// Writes the file at `at` to `sink`.
     fn read_into(&self, at: &Inside, sink: &mut Vec<u8>, cap: EntryCap) -> io::Result<()> {
+        // A RAR is read by Windows' libarchive from the file, a whole archive at a time: the file is
+        // found in the archive taken out to the disk.
+        if at.kind.needs_path() {
+            let none = std::sync::atomic::AtomicBool::new(false);
+            let all = self.take_all(at, Self::key_of(at)?, &none, &|_, _| {})?;
+            let mut file =
+                std::fs::File::open(at.path.split('/').fold(all, |p, part| p.join(part)))?;
+            match cap {
+                EntryCap::Head(n) => io::copy(&mut io::Read::take(&mut file, n), sink)?,
+                EntryCap::Whole(n) => {
+                    if file.metadata()?.len() > n {
+                        return Err(io::Error::other(t!("io.too_large").into_owned()));
+                    }
+                    io::copy(&mut file, sink)?
+                }
+                EntryCap::All => io::copy(&mut file, sink)?,
+            };
+            return Ok(());
+        }
         let read = crate::archive::read_entry(
             at.kind,
             &at.archive,
@@ -497,16 +530,7 @@ impl Fs for ArchiveFs {
         let Some(at) = self.split(path).filter(|at| !at.path.is_empty()) else {
             return Ok(None);
         };
-        let stamp = std::fs::metadata(&at.archive)?;
-        let key = crate::hash::fnv1a(
-            format!(
-                "{}|{}|{:?}",
-                at.archive.display(),
-                stamp.len(),
-                stamp.modified().ok()
-            )
-            .as_bytes(),
-        );
+        let key = Self::key_of(&at)?;
         // A folder: the whole archive is taken out once (reading one folder out of a tar means
         // decoding it all anyway), and the folder is found in it.
         if self
@@ -525,21 +549,24 @@ impl Fs for ArchiveFs {
         }
         // A tar can only be read from its start, so a file costs the whole decoding: after a few
         // of them the archive is taken out once and the rest are just files.
-        if matches!(
-            at.kind,
-            ArchiveKind::Tar
-                | ArchiveKind::TarGz
-                | ArchiveKind::TarXz
-                | ArchiveKind::TarBz2
-                | ArchiveKind::TarZst
-        ) {
+        // A RAR is always taken out whole.
+        if at.kind.needs_path()
+            || matches!(
+                at.kind,
+                ArchiveKind::Tar
+                    | ArchiveKind::TarGz
+                    | ArchiveKind::TarXz
+                    | ArchiveKind::TarBz2
+                    | ArchiveKind::TarZst
+            )
+        {
             let reads = {
                 let mut taken = self.taken.lock();
                 let n = taken.entry(at.archive.clone()).or_insert(0);
                 *n += 1;
                 *n
             };
-            if reads > TAR_SINGLE_READS {
+            if reads > TAR_SINGLE_READS || at.kind.needs_path() {
                 let target = at
                     .path
                     .split('/')
@@ -828,5 +855,62 @@ mod tests {
         assert_eq!(fs.read(&file, 100).unwrap(), b"nested");
         assert!(fs.materialize(&file).unwrap().is_some_and(|p| p.is_file()));
         assert!(fs.is_read_only(&file, false));
+    }
+
+    /// A RAR5 archive holding one stored file, made by hand (there is no RAR writer to use).
+    fn rar5_with(name: &str, data: &[u8]) -> Vec<u8> {
+        fn vint(mut n: u64) -> Vec<u8> {
+            let mut out = Vec::new();
+            loop {
+                let low = (n & 0x7f) as u8;
+                n >>= 7;
+                if n == 0 {
+                    out.push(low);
+                    return out;
+                }
+                out.push(low | 0x80);
+            }
+        }
+        // A block: CRC32 of everything after it, then its size, then that body.
+        fn block(body: &[u8]) -> Vec<u8> {
+            let mut after = vint(body.len() as u64);
+            after.extend_from_slice(body);
+            let mut out = crc32fast::hash(&after).to_le_bytes().to_vec();
+            out.extend(after);
+            out
+        }
+        let mut out = b"Rar!\x1a\x07\x01\x00".to_vec();
+        out.extend(block(&[1, 0, 0])); // main header: type 1, no flags, no archive flags
+        let mut file = vec![2, 0x02]; // type 2, flags: data follows
+        file.extend(vint(data.len() as u64));
+        file.extend(vint(0x04)); // file flags: has a data CRC32
+        file.extend(vint(data.len() as u64));
+        file.extend(vint(0x20)); // attributes
+        file.extend(crc32fast::hash(data).to_le_bytes());
+        file.extend(vint(0)); // compression: stored
+        file.extend(vint(0)); // host OS
+        file.extend(vint(name.len() as u64));
+        file.extend(name.as_bytes());
+        out.extend(block(&file));
+        out.extend_from_slice(data);
+        out.extend(block(&[5, 0, 0])); // end of archive
+        out
+    }
+
+    #[test]
+    fn a_rar_opens_as_a_folder_and_its_files_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("a.rar");
+        std::fs::write(&archive, rar5_with("note.txt", b"in a rar")).unwrap();
+        assert!(opens_as_folder(&archive));
+        let fs = ArchiveFs::new(Arc::new(RealFs));
+        // Windows' libarchive (11 23H2+) or a tar.exe that reads RAR is needed: skipped without.
+        if fs.read_dir(&archive).is_err() {
+            return;
+        }
+        let file = archive.join("note.txt");
+        assert_eq!(fs.read(&file, 100).unwrap(), b"in a rar");
+        assert_eq!(fs.read_head(&file, 2).unwrap(), b"in");
+        assert!(fs.materialize(&file).unwrap().is_some_and(|p| p.is_file()));
     }
 }

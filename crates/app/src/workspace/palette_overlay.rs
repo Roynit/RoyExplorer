@@ -40,7 +40,8 @@ impl Workspace {
         }
     }
 
-    fn run_custom(&self, id: &str, cx: &mut Context<Self>) -> bool {
+    /// Starts the command of `commands.json` named by `id` (the palette, the integration API).
+    pub(crate) fn run_custom(&self, id: &str, cx: &mut Context<Self>) -> bool {
         let Some(custom) = crate::custom_commands::find(id) else {
             return false;
         };
