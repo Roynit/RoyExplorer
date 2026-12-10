@@ -1,9 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="256" height="256">
-  <path fill="#D99A1E" d="M48 112 Q48 88 72 88 H196 Q212 88 222 100 L246 132 H440 Q464 132 464 156 V210 H48 Z"/>
-  <path fill="#F8C24A" d="M36 204 Q36 180 60 180 H452 Q476 180 476 204 V404 Q476 428 452 428 H60 Q36 428 36 404 Z"/>
-  <path fill="#FFD875" d="M60 180 H452 Q476 180 476 204 V214 H36 V204 Q36 180 60 180 Z"/>
-  <g transform="translate(256 308) scale(0.82) translate(-256 -255.5)">
-    <path fill="#4338CA" d="M112 125 H305 C351 125 383 157 383 201 C383 242 356 272 318 283 L400 385 H323 L202 246 H300 C312 246 320 238 320 227 C320 216 312 208 300 208 H162 Z"/>
-    <path fill="#1E1B4B" d="M148 250 L246 358 H148 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="rim" x1="24" y1="30" x2="232" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#52c7ff"/><stop offset="0.55" stop-color="#6f9bff"/><stop offset="1" stop-color="#a07bff"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="30" x2="0" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c0d1b"/><stop offset="1" stop-color="#13112a"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="96" x2="0" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b1b38"/><stop offset="1" stop-color="#0f0f24"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".8"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <!-- the folder with a cat's ears: the left ear is its tab -->
+  <path d="M56 216H200Q230 216 230 186V114Q230 102 222 94L214 46Q211 36 202 42L164 80Q157 88 146 88H116Q107 88 101 79L72 32Q64 20 53 31Q40 46 37 80Q26 88 26 104V186Q26 216 56 216Z" fill="url(#back)" stroke="url(#rim)" stroke-width="11" stroke-linejoin="round"/>
+  <!-- the folder's front: a lighter sheet, its top edge a line across the face -->
+  <path d="M34 106Q34 98 44 98H212Q222 98 222 106V186Q222 208 200 208H56Q34 208 34 186Z" fill="url(#front)"/>
+  <path d="M40 98H216" stroke="url(#rim)" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+  <path d="M58 76Q54 58 64 47" fill="none" stroke="#8b8fe0" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
+  <path d="M195 78Q199 66 195 56" fill="none" stroke="#8b8fe0" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="98" cy="152" r="34" fill="url(#glow)"/><circle cx="158" cy="152" r="34" fill="url(#glow)"/>
+  <ellipse cx="98" cy="152" rx="12" ry="17" fill="#f5fbff"/><ellipse cx="158" cy="152" rx="12" ry="17" fill="#f5fbff"/>
+  <g stroke="#8b8fe0" stroke-opacity=".5" stroke-width="4.5" stroke-linecap="round" fill="none">
+    <path d="M38 150Q60 148 76 160"/><path d="M42 182Q60 174 76 176"/>
+    <path d="M218 150Q196 148 180 160"/><path d="M214 182Q196 174 180 176"/>
   </g>
 </svg>
