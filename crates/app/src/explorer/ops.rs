@@ -1983,8 +1983,12 @@ impl Explorer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Servers have no Recycle Bin: deleting there is permanent, so it always asks.
-        let recycle = recycle && !paths.iter().any(|p| royexplorer_core::remote::is_remote(p));
+        // Servers, phones and the inside of an archive have no Recycle Bin: deleting there is
+        // permanent, so it always asks.
+        let recycle = recycle
+            && !paths.iter().any(|p| {
+                royexplorer_core::remote::is_remote(p) || self.services.fs.is_read_only(p, false)
+            });
         let follow = OpFollowUp {
             dest: self.current_path().map(PathBuf::from),
             deleted: reselect,

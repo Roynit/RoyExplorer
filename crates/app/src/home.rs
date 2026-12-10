@@ -2050,7 +2050,21 @@ impl Render for HomePage {
                                     .justify_between()
                                     .child(Self::section(t!("home.drives")))
                                     .child(
-                                        div().pb(theme::s_8()).child(
+                                        div()
+                                            .pb(theme::s_8())
+                                            .flex()
+                                            .gap(theme::s_8())
+                                            .child(
+                                                crate::components::Button::new(
+                                                    "home-storage",
+                                                    t!("storage.title").into_owned(),
+                                                )
+                                                .variant(crate::components::ButtonVariant::Subtle)
+                                                .on_click(cx.listener(|_, _, _, cx| {
+                                                    cx.emit(HomeEvent::OpenStorage);
+                                                })),
+                                            )
+                                            .child(
                                             crate::components::Button::new(
                                                 "home-map-drive",
                                                 t!("sidebar.map_drive").into_owned(),
