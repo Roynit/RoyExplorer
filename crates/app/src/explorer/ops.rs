@@ -1343,6 +1343,23 @@ impl Explorer {
         let shell = Arc::clone(&self.services.shell);
         let tx = self.events_tx.clone();
         spawn_thread("clipboard", move || {
+            // A protected file asks for its password now, not when a program pastes.
+            if from_archive {
+                for p in &files.paths {
+                    if let Err(e) = fs.read_head(p, 1)
+                        && let Some((archive, wrong)) =
+                            royexplorer_core::archive_fs::password_needed(&e)
+                    {
+                        let _ = tx.send(AppEvent::ArchiveLocked {
+                            archive,
+                            wrong,
+                            path: p.clone(),
+                            copy: true,
+                        });
+                        return;
+                    }
+                }
+            }
             let result = if from_archive {
                 let resolve: crate::shell::PathResolver = Arc::new(move |paths| {
                     paths

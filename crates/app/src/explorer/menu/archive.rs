@@ -444,6 +444,7 @@ impl Explorer {
                     here,
                     wrong,
                     open: None,
+                    copy: false,
                 },
             ));
             cx.notify();

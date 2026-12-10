@@ -38,6 +38,8 @@ pub(crate) struct PasswordAsk {
     pub(crate) wrong: bool,
     /// A file inside the archive to open once the password is in, instead of extracting.
     pub(crate) open: Option<std::path::PathBuf>,
+    /// With `open`: copy the file to the clipboard instead of opening it.
+    pub(crate) copy: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

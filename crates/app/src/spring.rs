@@ -301,7 +301,7 @@ pub(crate) fn settle(window: &mut Window, cx: &mut App) {
         && let Some(view) = view.upgrade()
     {
         view.update(cx, |e, cx| {
-            e.navigate(path, royexplorer_core::NavKind::New, cx)
+            e.navigate(path, royexplorer_core::NavKind::New, cx);
         });
     }
     for (ws, path, favorite) in state.expanded.into_iter().rev() {

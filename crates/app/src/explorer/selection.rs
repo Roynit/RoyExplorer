@@ -644,6 +644,17 @@ impl Explorer {
         self.open_file(file, cx);
     }
 
+    /// Copies the selection again with the password the user just gave.
+    pub(crate) fn copy_in_archive(
+        &mut self,
+        archive: &Path,
+        password: &str,
+        cx: &mut Context<Self>,
+    ) {
+        self.services.fs.set_password(archive, password);
+        self.put_on_clipboard(false, cx);
+    }
+
     pub(super) fn open_file(&self, path: PathBuf, cx: &mut App) {
         // Opened files rank first among same-name results in "This PC" search.
         crate::search_history::SearchHistory::record(&path, false, cx);
@@ -664,6 +675,7 @@ impl Explorer {
                             archive,
                             wrong,
                             path,
+                            copy: false,
                         },
                         None => AppEvent::OpenFailed {
                             path,

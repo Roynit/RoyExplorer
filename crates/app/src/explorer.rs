@@ -371,6 +371,8 @@ pub(crate) enum AppEvent {
         archive: PathBuf,
         wrong: bool,
         path: PathBuf,
+        /// The file was being copied, not opened.
+        copy: bool,
     },
     ClipboardSet {
         result: Result<u32, crate::shell::ShellError>,

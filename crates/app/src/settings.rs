@@ -1168,6 +1168,8 @@ pub(crate) struct Settings {
     pub(crate) onboarding_done: bool,
     /// What's new has shown, once, the entry offering the welcome page to someone who updated.
     pub(crate) onboarding_offered: bool,
+    /// The note about a nearly full system drive on Home was hidden for good.
+    pub(crate) low_space_hidden: bool,
     /// The tabs of the window used last (the first of `session_windows`), which versions before
     /// 0.7 read as the whole last session.
     pub(crate) session: Session,
@@ -1326,6 +1328,7 @@ impl Default for Settings {
             start_menu_offered: false,
             onboarding_done: false,
             onboarding_offered: false,
+            low_space_hidden: false,
             session: Session::default(),
             session_windows: Vec::new(),
             window: None,

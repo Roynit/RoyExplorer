@@ -56,6 +56,7 @@ impl Explorer {
                 archive,
                 wrong,
                 path,
+                copy,
             } => {
                 cx.emit(ExplorerEvent::ArchivePassword(
                     crate::archive_password::PasswordAsk {
@@ -63,6 +64,7 @@ impl Explorer {
                         here: false,
                         wrong,
                         open: Some(path),
+                        copy,
                     },
                 ));
             }

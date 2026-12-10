@@ -62,6 +62,7 @@ struct ArchivePasswordSlot {
     archive: PathBuf,
     here: bool,
     open: Option<PathBuf>,
+    copy: bool,
     _events: Subscription,
 }
 
@@ -119,6 +120,7 @@ impl Workspace {
             archive: ask.archive,
             here: ask.here,
             open: ask.open,
+            copy: ask.copy,
             _events: events,
         });
         cx.notify();
@@ -139,6 +141,7 @@ impl Workspace {
             ArchivePasswordEvent::Submit(password) => {
                 let password = password.clone();
                 slot.view.update(cx, |v, cx| match slot.open {
+                    Some(_) if slot.copy => v.copy_in_archive(&slot.archive, &password, cx),
                     Some(file) => v.open_in_archive(&slot.archive, &password, file, cx),
                     None => v.extract_archive(slot.archive, slot.here, Some(password), cx),
                 });
@@ -173,6 +176,7 @@ impl Workspace {
             here: false,
             wrong: false,
             open: None,
+            copy: false,
         };
         self.ask_password(&view, &ask, window, cx);
     }

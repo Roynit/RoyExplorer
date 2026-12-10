@@ -1277,7 +1277,7 @@ pub fn read_entry(
                             .map_err(|source| zip_error(source, true, method))?;
                         let size = entry.size();
                         return pipe_entry(&mut entry, size, sink, cap)
-                            .map_err(|_| ArchiveError::WrongPassword);
+                            .map_err(|_err| ArchiveError::WrongPassword);
                     }
                     // zstd is decoded here from the raw bytes (`zstd.rs`), as extraction does.
                     if method == zstd::ZIP_ZSTD {

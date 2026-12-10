@@ -960,6 +960,8 @@ impl HomePage {
                 .variant(crate::components::ButtonVariant::Subtle)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.low_dismissed = true;
+                    SettingsStore::global(cx)
+                        .update(cx, |s, cx| s.update(|st| st.low_space_hidden = true, cx));
                     cx.notify();
                 })),
             )
@@ -1975,8 +1977,9 @@ impl Render for HomePage {
             .collect();
         let cards =
             |items: Vec<AnyElement>| div().flex().flex_wrap().gap(theme::s_12()).children(items);
-        let low = low_space(&places, std::env::var("SystemDrive").ok().as_deref())
-            .filter(|_| !self.low_dismissed);
+        let low = low_space(&places, std::env::var("SystemDrive").ok().as_deref()).filter(|_| {
+            !self.low_dismissed && !SettingsStore::global(cx).read(cx).settings.low_space_hidden
+        });
         let has_quick = !quick.is_empty();
         let has_net = !net.is_empty();
         let page = div()

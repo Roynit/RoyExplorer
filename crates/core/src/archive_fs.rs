@@ -118,15 +118,15 @@ impl ArchiveFs {
             if i + 1 == parts.len() && !whole {
                 break;
             }
-            if !archive_kind(name).is_some_and(|k| !k.needs_path()) {
+            if archive_kind(name).is_none_or(super::archive::ArchiveKind::needs_path) {
                 continue;
             }
             let prefix = parts[..=i].join("/");
-            if !self
+            if self
                 .contents(&at)?
                 .items
                 .get(&prefix)
-                .is_some_and(|&(dir, ..)| !dir)
+                .is_none_or(|&(dir, ..)| dir)
             {
                 continue;
             }
