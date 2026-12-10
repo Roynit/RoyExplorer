@@ -118,7 +118,7 @@ fn a_protected_zip_asks_for_its_password(cx: &mut TestAppContext) {
     });
     assert!(dialog(&ws, cx).is_none());
     let text = std::fs::read_to_string(sandbox.join("secret").join("a.txt")).unwrap();
-    assert!(text.starts_with("RoyExplorer reads this back unchanged."));
+    assert!(text.starts_with("Arke reads this back unchanged."));
     let jobs = finished_jobs(cx);
     assert_eq!(jobs.len(), 1, "{jobs:?}");
     assert!(jobs[0].1, "{jobs:?}");
