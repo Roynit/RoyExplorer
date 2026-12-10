@@ -1134,6 +1134,14 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "api.rs CHANGES_ALLOWED",
         "read by the API threads as it answers; set from the setting, never drawn",
     ),
+    (
+        "api_caller.rs CLIENTS",
+        "read by the API threads as it answers; set from the setting, never drawn",
+    ),
+    (
+        "api_caller.rs CALLER",
+        "the sender of the request a thread is answering; never drawn",
+    ),
     ("workspace/tabdrag.rs NEXT", "id counter; never drawn"),
     (
         "workspace/tabghost.rs SHOWN",

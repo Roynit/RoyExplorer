@@ -432,6 +432,7 @@ pub(crate) fn follow_api_changes(store: &gpui::Entity<settings::SettingsStore>, 
     let apply = |store: &settings::SettingsStore| {
         if store.loaded {
             crate::api::allow_changes(store.settings.api_changes);
+            crate::api_caller::set_clients(&store.settings.api_clients);
         }
     };
     apply(store.read(cx));

@@ -288,11 +288,13 @@ pub(crate) use royexplorer_platform::windows::video::{
 // RoyExplorer's own pipe: the resident process listens on it, later launches send it what to open
 #[cfg(not(windows))]
 pub(crate) use super::unported::sys::{
-    Listener, ask, listen, process_exe, quit_resident_of, resident_exists, send, serve,
+    Listener, ask, listen, parent_pid, process_exe, quit_resident_of, resident_exists, send, serve,
+    window_pid,
 };
 #[cfg(windows)]
 pub(crate) use super::windows::pipe::{
-    Listener, ask, listen, process_exe, quit_resident_of, resident_exists, send, serve,
+    Listener, ask, listen, parent_pid, process_exe, quit_resident_of, resident_exists, send, serve,
+    window_pid,
 };
 
 // OS strings as the system's 16-bit units, exactly (protocols, the command line), and the

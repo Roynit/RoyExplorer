@@ -1023,6 +1023,9 @@ pub(crate) struct Settings {
     /// The integration API may start commands that change files (RoyExplorer still asks as it
     /// always does). Off: it is read-only.
     pub(crate) api_changes: bool,
+    /// Programs (exe names, comma-separated) the API takes file-changing commands from; empty:
+    /// any program (`api_caller.rs`).
+    pub(crate) api_clients: String,
     /// External copy program: copies and moves go to this command line instead of RoyExplorer's engine
     /// (`external.rs`). Empty: off. Before 0.10 `use_teracopy` (see
     /// `legacy_tools::migrate`).
@@ -1270,6 +1273,7 @@ impl Default for Settings {
             queue_same_drive: true,
             verify_copies: false,
             api_changes: false,
+            api_clients: String::new(),
             external_copy: String::new(),
             double_click_up: false,
             folder_sizes: true,

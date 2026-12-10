@@ -244,7 +244,7 @@ Zed's Windows platform crate (Apache-2.0), unchanged except for:
   (`ahk_class RoyExplorerWindow`), and every other kind (menus, tooltips, dialogs) is
   `RoyExplorerWindow.Popup`, so such a search never lands on a menu. The window procedure answers
   `WM_COPYDATA` tagged `COPYDATA_ID` ("ROYEXPLORER") through the handler the app sets: it gets the
-  request bytes, and its reply goes straight back to the sender's window (`wParam`) as a
+  sender's window (`wParam`) too, so the app can tell which program sent it, and the request bytes, and its reply goes straight back to the sender's window (`wParam`) as a
   `WM_COPYDATA` with the same tag (`SendMessageTimeoutW`, so a hung sender can't hang RoyExplorer)
   before the message returns `TRUE`. This runs before the window state is looked at, and the
   handler must not touch GPUI (RoyExplorer answers from a snapshot, see `crates/app/src/api.rs` and

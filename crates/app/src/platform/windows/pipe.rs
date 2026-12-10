@@ -8,16 +8,17 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{
     ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE,
-    GetLastError, HANDLE, INVALID_HANDLE_VALUE,
+    GetLastError, HANDLE, HWND, INVALID_HANDLE_VALUE,
 };
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_MODE,
     FlushFileBuffers, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
 };
 use windows::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId,
-    PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_MESSAGE, PIPE_UNLIMITED_INSTANCES,
-    PIPE_WAIT, SetNamedPipeHandleState, WaitNamedPipeW,
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
+    GetNamedPipeServerProcessId, PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS,
+    PIPE_TYPE_MESSAGE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, SetNamedPipeHandleState,
+    WaitNamedPipeW,
 };
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::GetCurrentProcessId;
@@ -179,7 +180,10 @@ fn handle_connection<R: Into<Reply>>(pipe: &Pipe, handler: &impl Fn(Request) -> 
         log::warn!("resident pipe read failed: {err}");
         Reply::Status(false)
     } else if let Some(req) = decode(&buf[..read as usize]) {
-        handler(req).into()
+        crate::api_caller::set_caller(client_pid(pipe));
+        let reply = handler(req).into();
+        crate::api_caller::set_caller(None);
+        reply
     } else {
         log::warn!("resident pipe got an unparsable message ({read} bytes)");
         Reply::Status(false)
@@ -270,6 +274,15 @@ fn connect(name: &[u16]) -> Result<Pipe, SendOutcome> {
     }
 
     Ok(pipe)
+}
+
+/// The process that connected to a served pipe instance.
+fn client_pid(pipe: &Pipe) -> Option<u32> {
+    let mut pid = 0u32;
+    // SAFETY: pipe.0 is a valid pipe HANDLE; pid is a valid out pointer.
+    unsafe { GetNamedPipeClientProcessId(*pipe.0, &raw mut pid) }
+        .is_ok()
+        .then_some(pid)
 }
 
 /// The process at the other end of a connected client pipe.
@@ -483,6 +496,40 @@ pub(crate) fn process_exe(pid: u32) -> Option<PathBuf> {
     };
     named.ok()?;
     Some(PathBuf::from(OsString::from_wide(&buf[..len as usize])))
+}
+
+/// The process that started `pid`.
+pub(crate) fn parent_pid(pid: u32) -> Option<u32> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    // SAFETY: plain Win32 call.
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }.ok()?;
+    // SAFETY: the call returned a new handle that only this function holds.
+    let snapshot = unsafe { Owned::new(snapshot) };
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `entry` is valid and its size is set.
+    unsafe { Process32FirstW(*snapshot, &raw mut entry) }.ok()?;
+    loop {
+        if entry.th32ProcessID == pid {
+            return Some(entry.th32ParentProcessID);
+        }
+        // SAFETY: as above.
+        unsafe { Process32NextW(*snapshot, &raw mut entry) }.ok()?;
+    }
+}
+
+/// The process owning window `hwnd`.
+pub(crate) fn window_pid(hwnd: isize) -> Option<u32> {
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out pointer; a bad HWND just returns 0.
+    unsafe { GetWindowThreadProcessId(HWND(hwnd as *mut _), Some(&raw mut pid)) };
+    (pid != 0).then_some(pid)
 }
 
 #[cfg(test)]

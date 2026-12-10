@@ -55,6 +55,7 @@ use royexplorer_ui::{
 };
 
 mod api;
+mod api_caller;
 mod api_host;
 mod app_windows;
 mod archive_password;

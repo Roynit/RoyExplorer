@@ -292,6 +292,9 @@ on_off_row!(
 
 // Integration › Other programs.
 
+/// What the programs field shows while empty.
+pub(super) const CLIENTS_PLACEHOLDER: &str = "claude.exe, python.exe";
+
 /// What the external copy program's empty field shows: its syntax by example (`external.rs`).
 pub(super) const COPY_PLACEHOLDER: &str = "program.exe {op} {sources} {dest}";
 /// The same for the external preview program.
@@ -362,13 +365,14 @@ impl SettingsPanel {
     /// The command lines and the download route follow the settings changed elsewhere (a
     /// reset, its undo, an import), while they don't have the keyboard.
     pub(super) fn sync_text_boxes(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let (copy, preview, switch, route) = {
+        let (copy, preview, switch, route, clients) = {
             let s = &SettingsStore::global(cx).read(cx).settings;
             (
                 s.external_copy.clone(),
                 s.external_preview.clone(),
                 s.external_preview_switch.clone(),
                 s.update_route.clone(),
+                s.api_clients.clone(),
             )
         };
         for (input, text) in [
@@ -376,6 +380,7 @@ impl SettingsPanel {
             (self.preview_input.clone(), preview),
             (self.switch_input.clone(), switch),
             (self.route_input.clone(), route),
+            (self.clients_input.clone(), clients),
         ] {
             if input.focus_handle(cx).is_focused(window) {
                 continue;
@@ -411,3 +416,14 @@ on_off_row!(
     "api-changes",
     api_changes
 );
+
+/// The programs that may change files through the API (empty: any).
+pub(super) fn api_clients(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let input = &p.panel.clients_input;
+    let focused = input.focus_handle(cx).is_focused(p.window);
+    sub_row_with(
+        t!("settings.api_clients"),
+        Some(t!("settings.api_clients_desc")),
+        command_field((input, focused)),
+    )
+}

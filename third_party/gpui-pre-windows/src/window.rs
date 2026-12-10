@@ -1864,7 +1864,7 @@ pub const COPYDATA_ID: usize = 0x454B_5241;
 
 /// Answers a `WM_COPYDATA` request: the window it was sent to (HWND) and the request bytes, to the
 /// reply bytes.
-type CopyDataHandler = Box<dyn Fn(isize, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
+type CopyDataHandler = Box<dyn Fn(isize, isize, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
 
 static COPYDATA_HANDLER: std::sync::OnceLock<CopyDataHandler> = std::sync::OnceLock::new();
 
@@ -1872,7 +1872,7 @@ static COPYDATA_HANDLER: std::sync::OnceLock<CopyDataHandler> = std::sync::OnceL
 const COPYDATA_REPLY_TIMEOUT_MS: u32 = 5000;
 
 /// RoyExplorer: answers `WM_COPYDATA` messages tagged [`COPYDATA_ID`] sent to any of this process's
-/// windows. `handler` gets the HWND the message was sent to and the request bytes, and returns
+/// windows. `handler` gets the HWND the message was sent to, the sender's window (`wParam`) and the request bytes, and returns
 /// the reply bytes (`None`: not answered, the message gets the default handling). The reply goes
 /// straight back to the sender's window (the message's `wParam`) as a `WM_COPYDATA` tagged
 /// [`COPYDATA_ID`], before the message returns `TRUE`, as Total Commander does.
@@ -1881,7 +1881,7 @@ const COPYDATA_REPLY_TIMEOUT_MS: u32 = 5000;
 /// deliver a sent message: it must not touch GPUI's app or entities. Only the first handler set
 /// is kept.
 pub fn set_copydata_handler(
-    handler: impl Fn(isize, &[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
+    handler: impl Fn(isize, isize, &[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
 ) {
     let _ = COPYDATA_HANDLER.set(Box::new(handler));
 }
@@ -1921,7 +1921,7 @@ unsafe fn answer_copydata(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<
         // SAFETY: lpData holds cbData bytes, valid during the message.
         unsafe { std::slice::from_raw_parts(data.lpData as *const u8, data.cbData as usize) }
     };
-    let reply = handler(hwnd.0 as isize, request)?;
+    let reply = handler(hwnd.0 as isize, wparam.0 as isize, request)?;
     let sender = HWND(wparam.0 as *mut _);
     let len = u32::try_from(reply.len()).ok();
     if let Some(len) = len

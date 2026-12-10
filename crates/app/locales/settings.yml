@@ -4486,3 +4486,25 @@ settings.api_changes_desc:
   ru: "Тогда API интеграции и MCP-сервер смогут запускать для выделенного такие команды, как «Удалить», «Переименовать» и «Вставить». Перед удалением RoyExplorer по-прежнему спросит, как и при нажатии клавиши."
   fr: "L'API d'intégration et le serveur MCP pourront alors lancer des commandes comme Supprimer, Renommer et Coller sur la sélection. RoyExplorer demande toujours avant de supprimer, comme quand vous appuyez sur la touche."
   ko: "그러면 통합 API와 MCP 서버가 선택 항목에 삭제, 이름 바꾸기, 붙여넣기 같은 명령을 실행할 수 있습니다. 삭제 전에는 키를 눌렀을 때처럼 RoyExplorer가 먼저 확인합니다."
+settings.api_clients:
+  en: Programs allowed to change files
+  zh-TW: 允許變更檔案的程式
+  zh-CN: 允许更改文件的程序
+  de: Programme, die Dateien ändern dürfen
+  es: Programas que pueden cambiar archivos
+  pt-BR: Programas que podem alterar arquivos
+  ja: ファイルの変更を許可するプログラム
+  ru: "Программы, которым разрешено изменять файлы"
+  fr: "Programmes autorisés à modifier des fichiers"
+  ko: "파일 변경이 허용된 프로그램"
+settings.api_clients_desc:
+  en: "Program names separated by commas, such as claude.exe, python.exe. Empty: any program. When a script or AI tool starts RoyExplorer's command line, the program that started it counts, so a script run from PowerShell is powershell."
+  zh-TW: 以逗號分隔的程式名稱，例如 claude.exe, python.exe。留空：任何程式皆可。指令碼或 AI 工具透過 RoyExplorer 命令列啟動時，以啟動它的程式為準，因此從 PowerShell 執行的指令碼會算作 powershell。
+  zh-CN: 以逗号分隔的程序名，例如 claude.exe, python.exe。留空：任何程序均可。脚本或 AI 工具通过 RoyExplorer 命令行启动时，以启动它的程序为准，因此从 PowerShell 运行的脚本算作 powershell。
+  de: "Programmnamen, durch Kommas getrennt, z. B. claude.exe, python.exe. Leer: jedes Programm. Startet ein Skript oder KI-Werkzeug die Befehlszeile von RoyExplorer, zählt das Programm, das es gestartet hat; ein Skript aus PowerShell ist also powershell."
+  es: "Nombres de programas separados por comas, como claude.exe, python.exe. Vacío: cualquier programa. Cuando un script o una herramienta de IA usa la línea de comandos de RoyExplorer, cuenta el programa que lo inició, así que un script ejecutado desde PowerShell es powershell."
+  pt-BR: "Nomes de programas separados por vírgulas, como claude.exe, python.exe. Vazio: qualquer programa. Quando um script ou ferramenta de IA usa a linha de comando do RoyExplorer, vale o programa que o iniciou; um script executado no PowerShell conta como powershell."
+  ja: "プログラム名をカンマで区切ります(例: claude.exe, python.exe)。空欄: すべてのプログラム。スクリプトや AI ツールが RoyExplorer のコマンドラインを使う場合は、それを起動したプログラムが対象になるため、PowerShell から実行したスクリプトは powershell として扱われます。"
+  ru: "Имена программ через запятую, например claude.exe, python.exe. Пусто: любая программа. Если скрипт или ИИ-инструмент запускает командную строку RoyExplorer, учитывается программа, которая его запустила, поэтому скрипт из PowerShell считается как powershell."
+  fr: "Noms de programmes séparés par des virgules, par exemple claude.exe, python.exe. Vide : n'importe quel programme. Quand un script ou un outil d'IA lance la ligne de commande de RoyExplorer, c'est le programme qui l'a lancé qui compte : un script exécuté depuis PowerShell est donc powershell."
+  ko: "쉼표로 구분한 프로그램 이름(예: claude.exe, python.exe). 비어 있으면 모든 프로그램. 스크립트나 AI 도구가 RoyExplorer 명령줄을 쓰면 그것을 시작한 프로그램이 기준이므로, PowerShell에서 실행한 스크립트는 powershell로 봅니다."

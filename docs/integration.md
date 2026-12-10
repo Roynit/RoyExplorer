@@ -297,6 +297,12 @@ tools change files" (off by default). They then appear in `commands` and `run` s
 selection of the window it is aimed at. RoyExplorer asks before it deletes, as it does for the key,
 so the reply to `run` means the command started, not that anything was deleted.
 
+The user can also list the programs allowed to do this (Settings › Integration › "Programs allowed to
+change files", empty: any). RoyExplorer takes the program from Windows, not from the request: the
+process that owns the window a `WM_COPYDATA` came from, or the one on the pipe; for `royexplorer.exe --api`
+and `--mcp` it is the program that started them. A program not on the list gets `not_allowed`.
+This tells programs apart; it isn't a barrier against one that means harm.
+
 ## Examples
 
 ### AutoHotkey v2

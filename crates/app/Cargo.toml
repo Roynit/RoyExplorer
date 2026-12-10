@@ -72,6 +72,8 @@ features = [
     "Win32_System_IO",
     # Crash log: which module faulted
     "Win32_System_Diagnostics_Debug",
+    # Who started an API request: the parent of the process on the pipe (api_caller.rs)
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Kernel",
     "Win32_System_Memory",
     "Win32_System_Ole",

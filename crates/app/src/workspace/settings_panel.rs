@@ -189,6 +189,8 @@ pub(crate) struct SettingsPanel {
     route_input: Entity<TextInput>,
     /// The external copy and preview programs' command lines (`external.rs`).
     copy_input: Entity<TextInput>,
+    /// Integration › Other programs: the programs allowed to change files through the API.
+    clients_input: Entity<TextInput>,
     preview_input: Entity<TextInput>,
     /// The message the external preview program is sent when the selection changes.
     switch_input: Entity<TextInput>,
@@ -674,6 +676,18 @@ impl SettingsPanel {
                 this.on_command_input(input, event, |s| &mut s.external_copy, window, cx);
             },
         ));
+        let clients_input = cx.new(|cx| {
+            let mut input = TextInput::new(files::CLIENTS_PLACEHOLDER.to_owned(), cx).key_stop();
+            input.set_text(settings.api_clients.clone(), cx);
+            input
+        });
+        subscriptions.push(cx.subscribe_in(
+            &clients_input,
+            window,
+            |this, input, event, window, cx| {
+                this.on_command_input(input, event, |s| &mut s.api_clients, window, cx);
+            },
+        ));
         let preview_input = cx.new(|cx| {
             let mut input = TextInput::new(files::PREVIEW_PLACEHOLDER.to_owned(), cx).key_stop();
             input.set_text(settings.external_preview.clone(), cx);
@@ -770,6 +784,7 @@ impl SettingsPanel {
             menu_rows: super::menuprefs::RowKeys::default(),
             route_input,
             copy_input,
+            clients_input,
             preview_input,
             switch_input,
             shortcuts,

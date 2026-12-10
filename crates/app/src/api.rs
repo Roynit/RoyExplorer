@@ -828,6 +828,16 @@ fn respond(
                     ),
                 ));
             }
+            if command.changes_files
+                && let Err(program) = crate::api_caller::check()
+            {
+                return Err(ApiError::new(
+                    ErrorCode::NotAllowed,
+                    format!(
+                        "\"{id}\" changes files, and {program} is not one of the programs allowed to in Settings"
+                    ),
+                ));
+            }
             Ok((
                 ok_json(),
                 Some(Action::Run {

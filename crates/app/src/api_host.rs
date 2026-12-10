@@ -19,8 +19,11 @@ use crate::{api, bench_index, commands, instance, platform};
 pub(crate) fn start_api(cx: &mut App, services: &Services) -> flume::Sender<api::Action> {
     let (tx, rx) = flume::unbounded::<api::Action>();
     let queue = tx.clone();
-    platform::sys::serve_window_requests(move |hwnd, request| {
-        Some(api::serve(request, api::Target::Window(hwnd), &queue))
+    platform::sys::serve_window_requests(move |hwnd, sender, request| {
+        crate::api_caller::set_caller(crate::platform::sys::window_pid(sender));
+        let reply = api::serve(request, api::Target::Window(hwnd), &queue);
+        crate::api_caller::set_caller(None);
+        Some(reply)
     });
     let services = services.clone();
     cx.spawn(async move |cx| {

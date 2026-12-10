@@ -200,7 +200,7 @@ pub(crate) fn restore_window(_window: WindowRef) {}
 
 /// Answers requests other programs send to RoyExplorer's windows: none arrive here.
 pub(crate) fn serve_window_requests(
-    _handler: impl Fn(isize, &[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
+    _handler: impl Fn(isize, isize, &[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
 ) {
 }
 
@@ -600,6 +600,16 @@ pub(crate) fn ask(_json: &str, _timeout: Duration) -> Asked {
 
 /// Becomes the resident RoyExplorer: not here.
 pub(crate) fn listen() -> Option<Listener> {
+    None
+}
+
+/// The process that started `pid`: not read here.
+pub(crate) fn parent_pid(_pid: u32) -> Option<u32> {
+    None
+}
+
+/// The process owning window `hwnd`: not read here.
+pub(crate) fn window_pid(_hwnd: isize) -> Option<u32> {
     None
 }
 
