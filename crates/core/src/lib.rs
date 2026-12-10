@@ -97,6 +97,7 @@ pub use royexplorer_formats::{
 };
 
 pub mod archive;
+pub mod archive_edit;
 pub mod archive_fs;
 pub mod collate;
 pub mod compare;

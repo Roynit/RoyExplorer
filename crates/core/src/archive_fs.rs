@@ -272,6 +272,23 @@ impl ArchiveFs {
         Entry::new(name, kind, size, modified, 0)
     }
 
+    /// A zip item's archive and its name inside it (empty for the zip itself); `None` when it
+    /// isn't in a zip, or is in an archive inside an archive.
+    fn zip_place(&self, path: &Path) -> Option<(PathBuf, String)> {
+        let at = self.split(path).filter(|at| at.kind == ArchiveKind::Zip)?;
+        let parts: Vec<&str> = at.path.split('/').filter(|p| !p.is_empty()).collect();
+        let contents = self.contents(&at).ok()?;
+        for i in 0..parts.len().saturating_sub(1) {
+            let prefix = parts[..=i].join("/");
+            if archive_kind(parts[i]).is_some()
+                && contents.items.get(&prefix).is_some_and(|&(dir, ..)| !dir)
+            {
+                return None;
+            }
+        }
+        Some((at.archive, parts.join("/")))
+    }
+
     fn password(&self, archive: &Path) -> Option<String> {
         self.passwords.lock().get(archive).cloned()
     }
@@ -513,6 +530,74 @@ impl Fs for ArchiveFs {
         self.passwords
             .lock()
             .insert(archive.to_path_buf(), password.to_owned());
+    }
+
+    fn edit_archive(&self, edit: &crate::archive_edit::ArchiveEdit) -> io::Result<bool> {
+        use crate::archive_edit::{ArchiveEdit, Change, edit_zip};
+        let join = |folder: &str, name: &str| {
+            if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{folder}/{name}")
+            }
+        };
+        let plain = |name: &str| !name.is_empty() && !name.contains(['/', '\\']);
+        let mut archive: Option<PathBuf> = None;
+        let mut place = |path: &Path| {
+            let (zip, inner) = self.zip_place(path)?;
+            if archive.get_or_insert_with(|| zip.clone()) != &zip {
+                return None;
+            }
+            Some(inner)
+        };
+        let changes: Vec<Change> = match edit {
+            ArchiveEdit::Add { dest, sources } => {
+                let Some(folder) = place(dest) else {
+                    return Ok(false);
+                };
+                let mut changes = Vec::new();
+                for source in sources {
+                    let Some(name) = source.file_name().map(|n| n.to_string_lossy().into_owned())
+                    else {
+                        return Ok(false);
+                    };
+                    changes.push(Change::Add {
+                        source: source.clone(),
+                        inner: join(&folder, &name),
+                    });
+                }
+                changes
+            }
+            ArchiveEdit::Remove(paths) => {
+                let mut changes = Vec::new();
+                for path in paths {
+                    match place(path) {
+                        Some(inner) if !inner.is_empty() => changes.push(Change::Remove(inner)),
+                        _ => return Ok(false),
+                    }
+                }
+                changes
+            }
+            ArchiveEdit::Rename { path, new_name } => match place(path) {
+                Some(from) if !from.is_empty() && plain(new_name) => {
+                    let parent = from.rsplit_once('/').map_or("", |(parent, _)| parent);
+                    let to = join(parent, new_name);
+                    vec![Change::Rename { from, to }]
+                }
+                _ => return Ok(false),
+            },
+            ArchiveEdit::NewFolder { parent, name } => match place(parent) {
+                Some(folder) if plain(name) => vec![Change::NewFolder(join(&folder, name))],
+                _ => return Ok(false),
+            },
+        };
+        let Some(archive) = archive else {
+            return Ok(false);
+        };
+        edit_zip(&archive, &changes)?;
+        self.kept.lock().remove(&archive);
+        self.taken.lock().remove(&archive);
+        Ok(true)
     }
 
     fn is_read_only(&self, path: &Path, as_folder: bool) -> bool {
@@ -912,5 +997,55 @@ mod tests {
         assert_eq!(fs.read(&file, 100).unwrap(), b"in a rar");
         assert_eq!(fs.read_head(&file, 2).unwrap(), b"in");
         assert!(fs.materialize(&file).unwrap().is_some_and(|p| p.is_file()));
+    }
+
+    #[test]
+    fn a_zip_takes_changes_and_other_archives_do_not() {
+        use crate::archive_edit::ArchiveEdit;
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("a.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
+        zip.start_file("old.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"old").unwrap();
+        zip.finish().unwrap();
+        let new = dir.path().join("new.txt");
+        std::fs::write(&new, b"new").unwrap();
+        let fs = ArchiveFs::new(Arc::new(RealFs));
+        // Listed first, so a stale listing would show.
+        assert_eq!(names(&fs, &archive), ["old.txt"]);
+        assert!(
+            fs.edit_archive(&ArchiveEdit::Add {
+                dest: archive.clone(),
+                sources: vec![new],
+            })
+            .unwrap()
+        );
+        assert_eq!(fs.read(&archive.join("new.txt"), 100).unwrap(), b"new");
+        assert!(
+            fs.edit_archive(&ArchiveEdit::Rename {
+                path: archive.join("old.txt"),
+                new_name: "older.txt".into(),
+            })
+            .unwrap()
+        );
+        assert!(
+            fs.edit_archive(&ArchiveEdit::Remove(vec![archive.join("new.txt")]))
+                .unwrap()
+        );
+        assert_eq!(names(&fs, &archive), ["older.txt"]);
+        // A plain folder is not an archive; a tar is read-only.
+        let plain = ArchiveEdit::NewFolder {
+            parent: dir.path().to_path_buf(),
+            name: "x".into(),
+        };
+        assert!(!fs.edit_archive(&plain).unwrap());
+        let tar = dir.path().join("a.tar.xz");
+        std::fs::write(&tar, include_bytes!("archive/fixtures/hello.tar.xz")).unwrap();
+        assert!(
+            !fs.edit_archive(&ArchiveEdit::Remove(vec![tar.join("dir")]))
+                .unwrap()
+        );
     }
 }

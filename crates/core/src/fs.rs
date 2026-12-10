@@ -177,6 +177,12 @@ pub trait Fs: Send + Sync + 'static {
     fn set_password(&self, archive: &Path, password: &str) {
         let _ = (archive, password);
     }
+    /// Applies a change to the inside of a zip ([`crate::archive_edit`]): `Ok(false)` when the
+    /// paths aren't in a zip that can be changed, so nothing was done.
+    fn edit_archive(&self, edit: &crate::archive_edit::ArchiveEdit) -> io::Result<bool> {
+        let _ = edit;
+        Ok(false)
+    }
     /// Whether `path` is somewhere nothing can be changed because it is inside an archive
     /// ([`crate::archive_fs`]); `as_folder` is for a place to put things in (where the archive
     /// itself counts), otherwise it is an item to rename or delete (the archive file does not).

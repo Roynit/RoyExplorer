@@ -674,10 +674,79 @@ impl JobEnv {
         }
     }
 
+    /// An operation on the inside of a zip, done by writing the zip again
+    /// (`royexplorer_core::archive_edit`). `None` when it isn't one a zip takes (another kind of
+    /// archive, an archive inside an archive): it is refused as read-only. There is no undo, and
+    /// a delete is for good, as the archive has no recycle bin; a move leaves its sources in the
+    /// Recycle Bin.
+    fn edit_archive(
+        &self,
+        op: &FileOp,
+        progress: &Arc<OpProgress>,
+    ) -> std::io::Result<Option<JobOutcome>> {
+        use royexplorer_core::archive_edit::ArchiveEdit;
+        let done = || (Ok(OpOutcome::Done), None, false, None, None);
+        let (edit, leftover) = match op {
+            FileOp::Copy { sources, dest } | FileOp::Move { sources, dest } => {
+                let taken_out = self.out_of_archives(op, progress)?;
+                let (FileOp::Copy { sources: real, .. } | FileOp::Move { sources: real, .. }) =
+                    taken_out.as_ref().unwrap_or(op)
+                else {
+                    return Ok(None);
+                };
+                let leftover = (matches!(op, FileOp::Move { .. }) && taken_out.is_none())
+                    .then(|| sources.clone());
+                (
+                    ArchiveEdit::Add {
+                        dest: dest.clone(),
+                        sources: real.clone(),
+                    },
+                    leftover,
+                )
+            }
+            FileOp::Delete { paths, .. } => (ArchiveEdit::Remove(paths.clone()), None),
+            FileOp::Rename { path, new_name } => (
+                ArchiveEdit::Rename {
+                    path: path.clone(),
+                    new_name: new_name.clone(),
+                },
+                None,
+            ),
+            FileOp::NewFolder { parent, name } => (
+                ArchiveEdit::NewFolder {
+                    parent: parent.clone(),
+                    name: name.clone(),
+                },
+                None,
+            ),
+            FileOp::RenameMany { .. } | FileOp::NewFile { .. } => return Ok(None),
+        };
+        if !self.fs.edit_archive(&edit)? {
+            return Ok(None);
+        }
+        Ok(Some(match leftover {
+            Some(paths) => {
+                let delete = FileOp::Delete {
+                    paths,
+                    recycle: true,
+                };
+                let (result, undo) = self.shell.file_op_tracked(&delete, self.owner, progress);
+                (result, undo, false, None, None)
+            }
+            None => done(),
+        }))
+    }
+
     fn run_job(&self, op: &FileOp, progress: &Arc<OpProgress>) -> JobOutcome {
         if self.changes_archive(op) {
-            let refused = std::io::Error::other(t!("error.archive_read_only").into_owned());
-            return (Err(refused.into()), None, false, None, None);
+            return match self.edit_archive(op, progress) {
+                Ok(Some(outcome)) => outcome,
+                Ok(None) => {
+                    let refused = std::io::Error::other(t!("error.archive_read_only").into_owned());
+                    (Err(refused.into()), None, false, None, None)
+                }
+                Err(error) => (Err(error.into()), None, false, None, None),
+            };
         }
         let taken_out;
         let op = match self.out_of_archives(op, progress) {
