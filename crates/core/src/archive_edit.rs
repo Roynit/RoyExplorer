@@ -29,6 +29,8 @@ pub enum Change {
     },
     /// An empty folder `inner`.
     NewFolder(String),
+    /// An empty file `inner`.
+    NewFile(String),
 }
 
 fn under(name: &str, folder: &str) -> bool {
@@ -61,6 +63,10 @@ pub fn edit_zip(archive: &Path, changes: &[Change]) -> io::Result<()> {
         match change {
             Change::Add { source, inner } => expand(source, inner.trim_matches('/'), &mut added)?,
             Change::NewFolder(inner) => added.push((inner.trim_matches('/').to_owned(), None)),
+            // shortcut: an empty path stands for an empty file; a real source is never empty.
+            Change::NewFile(inner) => {
+                added.push((inner.trim_matches('/').to_owned(), Some(PathBuf::new())));
+            }
             _ => {}
         }
     }
@@ -129,6 +135,9 @@ fn write_new(
                 .map_err(zip_err)?,
             Some(path) => {
                 zip.start_file(name, options).map_err(zip_err)?;
+                if path.as_os_str().is_empty() {
+                    continue;
+                }
                 io::copy(&mut BufReader::new(File::open(path)?), &mut zip)?;
             }
         }
@@ -155,6 +164,15 @@ pub enum ArchiveEdit {
         path: PathBuf,
         /// Its new name (no folders).
         new_name: String,
+    },
+    /// Give each item its new name, all in one write.
+    RenameMany(Vec<(PathBuf, String)>),
+    /// Make the empty file `name` in `parent`.
+    NewFile {
+        /// The folder it goes in.
+        parent: PathBuf,
+        /// Its name.
+        name: String,
     },
     /// Make the folder `name` in `parent`.
     NewFolder {

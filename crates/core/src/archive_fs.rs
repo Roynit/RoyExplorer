@@ -590,6 +590,24 @@ impl Fs for ArchiveFs {
                 Some(folder) if plain(name) => vec![Change::NewFolder(join(&folder, name))],
                 _ => return Ok(false),
             },
+            ArchiveEdit::NewFile { parent, name } => match place(parent) {
+                Some(folder) if plain(name) => vec![Change::NewFile(join(&folder, name))],
+                _ => return Ok(false),
+            },
+            ArchiveEdit::RenameMany(items) => {
+                let mut changes = Vec::new();
+                for (path, new_name) in items {
+                    match place(path) {
+                        Some(from) if !from.is_empty() && plain(new_name) => {
+                            let parent = from.rsplit_once('/').map_or("", |(parent, _)| parent);
+                            let to = join(parent, new_name);
+                            changes.push(Change::Rename { from, to });
+                        }
+                        _ => return Ok(false),
+                    }
+                }
+                changes
+            }
         };
         let Some(archive) = archive else {
             return Ok(false);
@@ -1035,6 +1053,23 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(names(&fs, &archive), ["older.txt"]);
+        // Several renames in one write, even a swap; and an empty file.
+        assert!(
+            fs.edit_archive(&ArchiveEdit::NewFile {
+                parent: archive.clone(),
+                name: "b.txt".into(),
+            })
+            .unwrap()
+        );
+        assert!(
+            fs.edit_archive(&ArchiveEdit::RenameMany(vec![
+                (archive.join("older.txt"), "b.txt".into()),
+                (archive.join("b.txt"), "older.txt".into()),
+            ]))
+            .unwrap()
+        );
+        assert_eq!(fs.read(&archive.join("b.txt"), 100).unwrap(), b"old");
+        assert_eq!(fs.read(&archive.join("older.txt"), 100).unwrap(), b"");
         // A plain folder is not an archive; a tar is read-only.
         let plain = ArchiveEdit::NewFolder {
             parent: dir.path().to_path_buf(),

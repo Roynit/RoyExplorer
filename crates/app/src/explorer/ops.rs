@@ -719,7 +719,15 @@ impl JobEnv {
                 },
                 None,
             ),
-            FileOp::RenameMany { .. } | FileOp::NewFile { .. } => return Ok(None),
+            FileOp::RenameMany { items } => (ArchiveEdit::RenameMany(items.clone()), None),
+            FileOp::NewFile { parent, name } => (
+                ArchiveEdit::NewFile {
+                    parent: parent.clone(),
+                    name: name.clone(),
+                },
+                None,
+            ),
+            FileOp::NewFile { .. } => return Ok(None),
         };
         if !self.fs.edit_archive(&edit)? {
             return Ok(None);
