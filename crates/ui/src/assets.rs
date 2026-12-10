@@ -178,6 +178,7 @@ icons![
     Print => "print",
     Share => "share",
     Disc => "disc",
+    Storage => "storage",
     // The UAC shield on what runs as administrator, as Windows marks it (#586): a light edge,
     // then its blue and gold quarters (see `components::uac_shield`)
     UacShieldBase => "uac-shield-base",

@@ -970,6 +970,63 @@ impl HomePage {
             .into_any_element()
     }
 
+    /// The offer to make RoyExplorer the program that opens folders (and Win+E), until it is: the
+    /// same three settings as the ones in Settings, which turn it off again and bring this back.
+    fn default_note(cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("home-default-note")
+            .debug_selector(|| "home-default-note".to_owned())
+            .mt(theme::s_8())
+            .px(theme::s_16())
+            .py(theme::s_12())
+            .flex()
+            .items_center()
+            .gap(theme::s_12())
+            .rounded(theme::r_8())
+            .bg(theme::card())
+            .border_1()
+            .border_color(theme::line())
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .font_weight(theme::FW_STRONG)
+                            .child(t!("home.default_title").into_owned()),
+                    )
+                    .child(
+                        div()
+                            .text_size(theme::fs_12())
+                            .text_color(theme::text_muted())
+                            .child(t!("home.default_text").into_owned()),
+                    ),
+            )
+            .child(
+                crate::components::Button::new(
+                    "home-make-default",
+                    t!("home.default_button").into_owned(),
+                )
+                .variant(crate::components::ButtonVariant::Primary)
+                .on_click(cx.listener(|_, _, _, cx| {
+                    SettingsStore::global(cx).update(cx, |s, cx| {
+                        s.update(
+                            |st| {
+                                st.open_folders_in_royexplorer = true;
+                                st.win_e_opens_royexplorer = true;
+                                st.keep_running = true;
+                            },
+                            cx,
+                        );
+                    });
+                    cx.notify();
+                })),
+            )
+            .into_any_element()
+    }
+
     /// Recent files: icon, name over a short folder, how long ago, and a reveal button on hover.
     #[expect(
         clippy::too_many_lines,
@@ -1894,6 +1951,33 @@ impl Render for HomePage {
                 .into_any_element()
             })
             .collect();
+        // Where the space went: a card of its own among the drives, with a chart for its icon.
+        {
+            let id = ("home-storage", 0);
+            let card = Self::place_card(
+                id,
+                self.card_picked(id),
+                Icon::Storage,
+                CardName::Text(t!("storage.title").into_owned()),
+                Some(t!("home.storage_detail").into_owned()),
+                None,
+                HomeEvent::OpenStorage,
+                cx,
+            );
+            let card = self.key_spot(
+                card,
+                || {
+                    KeySpot::new(
+                        Spot::Card(card_key(id)),
+                        Section::Drives,
+                        Open::Event(HomeEvent::OpenStorage),
+                        None,
+                    )
+                },
+                cx,
+            );
+            drives.push(card.into_any_element());
+        }
         if !SettingsStore::global(cx).read(cx).settings.recycle_pinned {
             let id = ("home-recycle", 0);
             let card = Self::place_card(
@@ -2038,6 +2122,11 @@ impl Render for HomePage {
                             .flex()
                             .flex_col()
                             // No heading: the path bar above the page already says "Home" (#479).
+                            .children(
+                                (!SettingsStore::global(cx).read(cx).settings.open_folders_in_royexplorer
+                                    && !crate::paths::is_portable())
+                                .then(|| Self::default_note(cx)),
+                            )
                             .children(low.map(|(label, free, total)| Self::low_space_note(label, free, total, cx)))
                             .when(has_quick, |d| {
                                 d.child(Self::section(t!("sidebar.favorites")))
@@ -2054,16 +2143,6 @@ impl Render for HomePage {
                                             .pb(theme::s_8())
                                             .flex()
                                             .gap(theme::s_8())
-                                            .child(
-                                                crate::components::Button::new(
-                                                    "home-storage",
-                                                    t!("storage.title").into_owned(),
-                                                )
-                                                .variant(crate::components::ButtonVariant::Subtle)
-                                                .on_click(cx.listener(|_, _, _, cx| {
-                                                    cx.emit(HomeEvent::OpenStorage);
-                                                })),
-                                            )
                                             .child(
                                             crate::components::Button::new(
                                                 "home-map-drive",

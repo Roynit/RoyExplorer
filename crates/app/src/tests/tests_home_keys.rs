@@ -134,6 +134,7 @@ const MUSIC: &str = "music";
 const WORK: &str = "work";
 const GAMES: &str = "games";
 const DRIVE_C: &str = "Local Disk (C:)";
+const STORAGE: &str = "Storage";
 const DRIVE_D: &str = "Local Disk (D:)";
 const RECENT_A: &str = "a.txt";
 const RECENT_B: &str = "b.txt";
@@ -209,8 +210,9 @@ fn arrows_move_between_the_home_cards(cx: &mut TestAppContext) {
         // Down: the nearest drive under it.
         ("down", DRIVE_C),
         ("right", DRIVE_D),
-        ("right", DRIVE_D),
-        // Up from D: the favorite above it, not the first one.
+        ("right", STORAGE),
+        ("right", STORAGE),
+        // Up from the last card: the favorite above it, not the first one.
         ("up", GAMES),
         ("down", DRIVE_D),
         // On into the recent files, a column: Left and Right do nothing there.

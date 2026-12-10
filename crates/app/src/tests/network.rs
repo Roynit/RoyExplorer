@@ -375,3 +375,49 @@ fn home_has_a_map_drive_button(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_some());
 }
+
+/// Home offers to make RoyExplorer the default until it is; the offer is the same three settings
+/// as in Settings, and comes back when they are turned off.
+#[gpui::test]
+fn home_offers_to_become_the_default_until_it_is(cx: &mut TestAppContext) {
+    use crate::settings::SettingsStore;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    open_home(cx, false);
+    cx.run_until_parked();
+    let at = cx
+        .debug_bounds("home-default-note")
+        .expect("offered")
+        .center();
+    let button = cx.debug_bounds("home-make-default").expect("its button");
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let _ = at;
+    let on = cx.update(|_, cx| {
+        let s = &SettingsStore::global(cx).read(cx).settings;
+        (
+            s.open_folders_in_royexplorer,
+            s.win_e_opens_royexplorer,
+            s.keep_running,
+        )
+    });
+    assert_eq!(on, (true, true, true));
+    assert!(
+        cx.debug_bounds("home-default-note").is_none(),
+        "gone once it is the default"
+    );
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.open_folders_in_royexplorer = false, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("home-default-note").is_some(),
+        "back when turned off"
+    );
+}
