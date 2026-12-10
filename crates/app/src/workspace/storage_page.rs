@@ -1,7 +1,7 @@
 //! The Storage page: where a drive's space went. It lists the local drives with their free space,
 //! the biggest folders of the one picked (measured on a background thread, shown as they are found)
 //! and the folders that usually hold what can be thrown away (temporary files, update downloads,
-//! caches), each with its size. It only reads: nothing is deleted from here.
+//! caches), each with its size. The user ticks what to delete; it goes through the folder pane's own confirmation.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,8 +23,8 @@ use royexplorer_core::dirsize;
 use royexplorer_core::format::format_size;
 use royexplorer_core::fs::RealFs;
 
-/// How many of a drive's biggest folders are listed.
-const BIGGEST: usize = 15;
+/// How many of the biggest items of a folder are listed.
+const BIGGEST: usize = 30;
 
 /// Folders that usually hold what can be thrown away: the label's key, the environment variable
 /// the folder is under and its path from there. Left out when missing or empty.
@@ -59,6 +59,12 @@ struct Drive {
     total: u64,
 }
 
+struct Item {
+    path: PathBuf,
+    bytes: u64,
+    dir: bool,
+}
+
 struct Cleanable {
     label: String,
     path: PathBuf,
@@ -78,7 +84,7 @@ enum Scan {
 
 enum Found {
     Drives(Vec<Drive>),
-    Folder(PathBuf, u64),
+    Item(Item),
     Finished(Option<dirsize::DirSize>),
     Cleanable(usize, u64),
     /// A rebuildable project folder and its size.
@@ -97,14 +103,20 @@ pub(crate) enum StorageEvent {
     Delete(PathBuf),
     /// Delete what is in this folder, once the user confirms.
     Clean(PathBuf),
+    /// Delete these (all in one folder), once the user confirms.
+    DeleteMany(Vec<PathBuf>),
 }
 
 pub(crate) struct StoragePage {
     drives: Option<Vec<Drive>>,
     picked: usize,
     scan: Scan,
-    /// The picked drive's folders, biggest first.
-    folders: Vec<(PathBuf, u64)>,
+    /// The folder being looked into (the picked drive's root to begin with).
+    at: PathBuf,
+    /// What is in it, biggest first.
+    items: Vec<Item>,
+    /// What the user ticked, in `at`.
+    ticked: std::collections::HashSet<PathBuf>,
     cleanable: Vec<Cleanable>,
     /// Build output and package folders of projects found on the local drives.
     projects: Vec<Cleanable>,
@@ -197,7 +209,9 @@ impl StoragePage {
             drives: None,
             picked: 0,
             scan: Scan::Idle,
-            folders: Vec::new(),
+            at: PathBuf::new(),
+            items: Vec::new(),
+            ticked: std::collections::HashSet::new(),
             cleanable,
             projects: Vec::new(),
             duplicates: None,
@@ -260,14 +274,14 @@ impl StoragePage {
                     .unwrap_or(0);
                 self.pick(self.picked);
             }
-            Found::Folder(path, bytes) => {
+            Found::Item(item) => {
                 if let Scan::Running(sum) = &mut self.scan {
-                    *sum += bytes;
+                    *sum += item.bytes;
                 }
-                self.folders.push((path, bytes));
-                self.folders
-                    .sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-                self.folders.truncate(BIGGEST);
+                self.items.push(item);
+                self.items
+                    .sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.path.cmp(&b.path)));
+                self.items.truncate(BIGGEST);
             }
             Found::Finished(total) => {
                 self.scan = Scan::Done {
@@ -305,7 +319,7 @@ impl StoragePage {
         cx.notify();
     }
 
-    /// Measures drive `ix`'s folders, stopping the measuring of the one before.
+    /// Looks into drive `ix`'s root.
     fn pick(&mut self, ix: usize) {
         let Some(root) = self
             .drives
@@ -315,17 +329,44 @@ impl StoragePage {
         else {
             return;
         };
+        self.picked = ix;
+        self.look_into(root);
+    }
+
+    /// Measures what is in `at`, folders and files, stopping the measuring of the one before.
+    fn look_into(&mut self, at: PathBuf) {
         self.cancel.store(true, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancel = Arc::clone(&cancel);
-        self.picked = ix;
-        self.folders.clear();
+        self.items.clear();
+        self.ticked.clear();
         self.scan = Scan::Running(0);
-        let tx = self.tx.clone();
+        self.at = at.clone();
+        let (tx, root) = (self.tx.clone(), at);
         crate::explorer::spawn_thread("storage-scan", move || {
+            // The loose files first: a few big ones (the paging file, a disk image) are often
+            // what a full drive is.
+            if let Ok(read) = std::fs::read_dir(&root) {
+                for entry in read.filter_map(Result::ok) {
+                    if let Ok(meta) = entry.metadata()
+                        && meta.is_file()
+                        && !cancel.load(Ordering::Relaxed)
+                    {
+                        let _ = tx.send(Found::Item(Item {
+                            path: entry.path(),
+                            bytes: meta.len(),
+                            dir: false,
+                        }));
+                    }
+                }
+            }
             let mut found = |sub: dirsize::SubSize| {
                 if !cancel.load(Ordering::Relaxed) {
-                    let _ = tx.send(Found::Folder(sub.path, sub.size.bytes));
+                    let _ = tx.send(Found::Item(Item {
+                        path: sub.path,
+                        bytes: sub.size.bytes,
+                        dir: true,
+                    }));
                 }
             };
             let total = dirsize::dir_size_tree(&RealFs, &root, 1, &cancel, &mut found);
@@ -454,41 +495,41 @@ impl Render for StoragePage {
             }
         }
 
-        // The picked drive's biggest folders.
-        if let Some(drive) = self.drives.as_ref().and_then(|d| d.get(self.picked)) {
+        // What is in the folder being looked into, with the picked drive's root to begin with:
+        // folders open here, and what is ticked goes together.
+        if self
+            .drives
+            .as_ref()
+            .is_some_and(|d| d.get(self.picked).is_some())
+        {
+            let root = self
+                .drives
+                .as_ref()
+                .and_then(|d| d.get(self.picked))
+                .map(|d| d.path.clone())
+                .unwrap_or_default();
+            let up = (self.at != root)
+                .then(|| self.at.parent().map(Path::to_path_buf))
+                .flatten();
             page = page.child(heading(
-                t!("storage.biggest", drive = drive.path.display().to_string()).into_owned(),
+                t!("storage.biggest_in", path = self.at.display().to_string()).into_owned(),
             ));
-            let top = self.folders.first().map_or(1, |f| f.1).max(1);
-            for (i, (path, bytes)) in self.folders.iter().enumerate() {
-                let open = path.clone();
+            if let Some(up) = up {
                 page = page.child(
-                    div()
-                        .id(("storage-folder", i))
-                        .px(theme::s_16())
-                        .py(theme::s_8())
-                        .flex()
-                        .flex_col()
-                        .gap(theme::s_6())
-                        .rounded(theme::r_8())
-                        .cursor_pointer()
-                        .hover(|s| s.bg(theme::wash()))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(StorageEvent::Open(open.clone()));
-                        }))
-                        .child(
-                            div()
-                                .flex()
-                                .gap(theme::s_8())
-                                .child(div().flex_1().min_w_0().truncate().child(short(path)))
-                                .child(
-                                    div()
-                                        .text_color(theme::text_muted())
-                                        .child(format_size(*bytes)),
-                                ),
-                        )
-                        .child(bar(*bytes as f32 / top as f32, theme::signal())),
+                    div().flex().child(
+                        Button::new("storage-up", t!("storage.up").into_owned())
+                            .variant(ButtonVariant::Subtle)
+                            .key_stop()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.look_into(up.clone());
+                                cx.notify();
+                            })),
+                    ),
                 );
+            }
+            let top = self.items.first().map_or(1, |f| f.bytes).max(1);
+            for (i, item) in self.items.iter().enumerate() {
+                page = page.child(self.item_row(i, item, top, cx));
             }
             page = page.child(note(match &self.scan {
                 Scan::Running(sum) => {
@@ -497,6 +538,33 @@ impl Render for StoragePage {
                 Scan::Done { partial: true } => t!("storage.partial").into_owned(),
                 Scan::Idle | Scan::Done { partial: false } => String::new(),
             }));
+            if !self.ticked.is_empty() {
+                let paths: Vec<PathBuf> = self.ticked.iter().cloned().collect();
+                let size: u64 = self
+                    .items
+                    .iter()
+                    .filter(|i| self.ticked.contains(&i.path))
+                    .map(|i| i.bytes)
+                    .sum();
+                page = page.child(
+                    div().flex().child(
+                        Button::new(
+                            "storage-delete-ticked",
+                            t!(
+                                "storage.delete_ticked",
+                                count = paths.len(),
+                                size = format_size(size)
+                            )
+                            .into_owned(),
+                        )
+                        .variant(ButtonVariant::DangerOutline)
+                        .key_stop()
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(StorageEvent::DeleteMany(paths.clone()));
+                        })),
+                    ),
+                );
+            }
         }
 
         // What can usually be thrown away, and the projects' own build output and packages.
@@ -625,6 +693,14 @@ impl Workspace {
                 view.update(cx, |e, cx| {
                     e.delete_dropped(vec![file.clone()], false, window, cx)
                 });
+            }
+            StorageEvent::DeleteMany(paths) => {
+                if let Some(folder) = paths.first().and_then(|p| p.parent()) {
+                    self.show_folder_from_storage(folder, None, window, cx);
+                }
+                let view = self.active_view().clone();
+                let paths = paths.clone();
+                view.update(cx, |e, cx| e.delete_dropped(paths, false, window, cx));
             }
             StorageEvent::Clean(path) => {
                 // Cleaning shows the folder first: the confirmation belongs to the folder's pane,
@@ -759,6 +835,157 @@ impl Workspace {
                 )
                 .into_any_element(),
         )
+    }
+}
+
+/// What Windows needs to run: never offered for deleting from here. Names at a drive's root.
+const SYSTEM_NAMES: [&str; 15] = [
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "users",
+    "system volume information",
+    "$recycle.bin",
+    "recovery",
+    "pagefile.sys",
+    "hiberfil.sys",
+    "swapfile.sys",
+    "boot",
+    "efi",
+    "$winreagent",
+    "documents and settings",
+];
+
+/// Whether `path` is the system's: at a drive's root one of [`SYSTEM_NAMES`], or under the
+/// Windows folder.
+fn is_system(path: &Path) -> bool {
+    let at_root = path.parent().is_some_and(|p| p.parent().is_none());
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if at_root && SYSTEM_NAMES.contains(&name.as_str()) {
+        return true;
+    }
+    std::env::var_os("SystemRoot").is_some_and(|root| {
+        let (a, b) = (
+            path.to_string_lossy().to_lowercase(),
+            PathBuf::from(root).to_string_lossy().to_lowercase(),
+        );
+        a == b || a.starts_with(&format!("{b}\\"))
+    })
+}
+
+/// What a well-known item is, in words (the locale key), by its name.
+fn hint_key(path: &Path) -> Option<&'static str> {
+    let name = path.file_name()?.to_string_lossy().to_lowercase();
+    Some(match name.as_str() {
+        "pagefile.sys" | "swapfile.sys" => "storage.h.pagefile",
+        "hiberfil.sys" => "storage.h.hiberfil",
+        "windows" => "storage.h.windows",
+        "program files" | "program files (x86)" => "storage.h.programs",
+        "programdata" => "storage.h.programdata",
+        "users" => "storage.h.users",
+        "appdata" => "storage.h.appdata",
+        "$recycle.bin" => "storage.h.recycle",
+        _ => return None,
+    })
+}
+
+impl StoragePage {
+    /// One folder or file of the one looked into: a tick box (not for the system's), its name and
+    /// what it is, its size, and Open; a folder opens here to look inside it.
+    fn item_row(
+        &self,
+        i: usize,
+        item: &Item,
+        top: u64,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let system = is_system(&item.path);
+        let (path, open, look) = (item.path.clone(), item.path.clone(), item.path.clone());
+        let this = cx.entity().downgrade();
+        let name = short(&item.path);
+        let dir = item.dir;
+        let ticked = self.ticked.contains(&item.path);
+        let hint = hint_key(&item.path)
+            .map(|key| t!(key).into_owned())
+            .or_else(|| system.then(|| t!("storage.h.system").into_owned()));
+        div()
+            .id(("storage-item", i))
+            .px(theme::s_16())
+            .py(theme::s_8())
+            .flex()
+            .flex_col()
+            .gap(theme::s_6())
+            .rounded(theme::r_8())
+            .hover(|s| s.bg(theme::wash()))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(theme::s_8())
+                    .child(
+                        crate::components::Checkbox::new(("storage-tick", i), name.clone(), ticked)
+                            .disabled(system)
+                            .key_stop()
+                            .on_toggle(move |on, _, cx| {
+                                let _ = this.update(cx, |this, cx| {
+                                    if on {
+                                        this.ticked.insert(path.clone());
+                                    } else {
+                                        this.ticked.remove(&path);
+                                    }
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        div()
+                            .id(("storage-name", i))
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .when(dir, |d| d.cursor_pointer())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if dir {
+                                    this.look_into(look.clone());
+                                    cx.notify();
+                                }
+                            }))
+                            .child(div().truncate().child(if dir {
+                                format!("{name}\\")
+                            } else {
+                                name
+                            }))
+                            .children(hint.map(|h| {
+                                div()
+                                    .text_size(theme::fs_12())
+                                    .text_color(theme::text_subtle())
+                                    .child(h)
+                            })),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme::text_muted())
+                            .child(format_size(item.bytes)),
+                    )
+                    .child(
+                        Button::new(("storage-show", i), t!("storage.open").into_owned())
+                            .variant(ButtonVariant::Subtle)
+                            .key_stop()
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(if dir {
+                                    StorageEvent::Open(open.clone())
+                                } else {
+                                    StorageEvent::Reveal(open.clone())
+                                });
+                            })),
+                    ),
+            )
+            .child(bar(item.bytes as f32 / top as f32, theme::signal()))
     }
 }
 
@@ -1167,6 +1394,24 @@ mod tests {
     fn touch(path: &Path, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn the_systems_own_items_are_not_offered_for_deleting() {
+        assert!(is_system(Path::new(r"C:\pagefile.sys")));
+        assert!(is_system(Path::new(r"C:\Windows")));
+        assert!(is_system(Path::new(r"D:\Program Files")));
+        assert!(!is_system(Path::new(r"C:\Users\me\Downloads")));
+        assert!(!is_system(Path::new(r"D:\test\big.bin")));
+        assert_eq!(
+            hint_key(Path::new(r"C:\hiberfil.sys")),
+            Some("storage.h.hiberfil")
+        );
+        assert_eq!(
+            hint_key(Path::new(r"C:\Users\me\AppData")),
+            Some("storage.h.appdata")
+        );
+        assert_eq!(hint_key(Path::new(r"C:\x")), None);
     }
 
     #[test]
